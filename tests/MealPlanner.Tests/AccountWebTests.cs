@@ -35,6 +35,36 @@ public sealed class AccountWebTests(MealPlannerApp app)
         await Browser.SaveWholePageAsync(page, "name-3-kitchen");
     }
 
+    /// <summary>A phone rounds the icon itself and paints see-through corners black. A browser tab shows it as it is.</summary>
+    [Fact]
+    public async Task The_icon_fits_the_home_screen_and_the_browser_tab()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.NewPageAsync(browser, app.WebUrl);
+        await page.GotoAsync("/");
+        Task<int[]> IconAsync(string address) => page.EvaluateAsync<int[]>("""
+            async address => {
+                const icon = new Image()
+                icon.src = address
+                await icon.decode()
+                const canvas = new OffscreenCanvas(icon.naturalWidth, icon.naturalHeight).getContext('2d')
+                canvas.drawImage(icon, 0, 0)
+                return [icon.naturalWidth, icon.naturalHeight, canvas.getImageData(0, 0, 1, 1).data[3]]
+            }
+            """, address);
+        async Task<string> LinkedAsync(string kind) => (await page.Locator($"link[rel={kind}]").GetAttributeAsync("href"))!;
+
+        const int seeThrough = 0, solid = 255;
+        Assert.Equal(new[] { 180, 180, solid }, await IconAsync(await LinkedAsync("apple-touch-icon")));
+        Assert.Equal(new[] { 512, 512, solid }, await IconAsync("/icon-512.png"));
+        Assert.Equal(seeThrough, (await IconAsync(await LinkedAsync("icon")))[2]);
+
+        await Browser.SaveWholePageAsync(page, "icon-1-sign-in");
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await Browser.SaveWholePageAsync(page, "icon-2-sign-in-dark");
+    }
+
     [Fact]
     public async Task Changing_the_password_keeps_this_device_signed_in()
     {
