@@ -145,17 +145,43 @@ public sealed class RecipeEditingTests(MealPlannerApp app)
         var blocked = await AddAsync(client, Recipe("Private Link") with { SourceUrl = privateLink });
         var allowed = await AddAsync(client, Recipe("Allowed Link") with { SourceUrl = app.RecipeSite.Url("lemon-chicken") });
 
-        for (string? next = ""; next is not null;)
-        {
-            var response = await client.PostAsync($"/api/recipes/enrich-images{(next == "" ? "" : $"?after={next}")}", null, Ct);
-            response.EnsureSuccessStatusCode();
-            next = (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("next").GetString();
-        }
+        await LookUpMissingAsync(client);
 
         Assert.Equal(JsonValueKind.Null, (await GetAsync(client, blocked)).GetProperty("imageUrl").ValueKind);
         Assert.Equal(app.RecipeSite.Url("photo.svg"), (await GetAsync(client, allowed)).GetProperty("imageUrl").GetString());
         await DeleteAsync(client, blocked);
         await DeleteAsync(client, allowed);
+    }
+
+    [Fact]
+    public async Task Missing_times_are_looked_up_however_the_page_writes_them()
+    {
+        using var client = await app.SignInAsync();
+        (string Page, (int Prep, int Cook) Saved, (int Prep, int Cook) Expected)[] recipes =
+        [
+            ("times?prep=PT15M&cook=P0DT0H30M&total=PT45M", (0, 0), (15, 30)),
+            ("times?prep=PT15M&total=PT45M", (0, 0), (15, 30)),
+            ("times?prep=PT15M&total=PT45M", (45, 0), (15, 30)),   // the total was saved as preparation before
+            ("times?cook=PT30M", (0, 0), (0, 30)),
+            ("times?total=PT45M", (0, 0), (45, 0)),
+            ("times?total=PT45M", (0, 20), (0, 20)),               // the total would count the cooking twice
+            ("times?prep=PT15M&total=P1DT15M", (0, 0), (15, 0)),   // a night in the marinade is not cooking
+            ("old-blog", (0, 0), (120, 0)),
+        ];
+        var ids = new List<Guid>();
+        foreach (var (page, saved, _) in recipes)
+            ids.Add(await AddAsync(client, Recipe($"Timed {ids.Count}") with { SourceUrl = app.RecipeSite.Url(page), PrepMinutes = saved.Prep, CookMinutes = saved.Cook }));
+
+        await LookUpMissingAsync(client);
+
+        var found = new List<string>();
+        foreach (var id in ids)
+        {
+            var recipe = await GetAsync(client, id);
+            found.Add($"{recipe.GetProperty("prepMinutes")}/{recipe.GetProperty("cookMinutes")}");
+            await DeleteAsync(client, id);
+        }
+        Assert.Equal(recipes.Select(r => $"{r.Expected.Prep}/{r.Expected.Cook}"), found);
     }
 
     [Fact]
@@ -371,6 +397,17 @@ public sealed class RecipeEditingTests(MealPlannerApp app)
         var response = await client.PostAsJsonAsync("/api/recipes/import", new { url }, Ct);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+    }
+
+    /// <summary>What the "Fill In Missing Cook Times" button does.</summary>
+    private static async Task LookUpMissingAsync(HttpClient client)
+    {
+        for (string? next = ""; next is not null;)
+        {
+            var response = await client.PostAsync($"/api/recipes/enrich-images{(next == "" ? "" : $"?after={next}")}", null, Ct);
+            response.EnsureSuccessStatusCode();
+            next = (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("next").GetString();
+        }
     }
 
     private static Task<JsonElement> GetAsync(HttpClient client, Guid id) => client.GetFromJsonAsync<JsonElement>($"/api/recipes/{id}", Ct);

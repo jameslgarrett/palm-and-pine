@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -21,6 +22,7 @@ public sealed class RecipeSite : IAsyncDisposable
         _site.MapGet("/lemon-chicken", () => Html(LemonChicken));
         _site.MapGet("/old-blog", () => Html(OldBlog));
         _site.MapGet("/wordpress-block", () => Html(WordPressBlock));
+        _site.MapGet("/times", (string? prep, string? cook, string? total) => Html(WithTimes(prep, cook, total)));
         _site.MapGet("/no-robots", () => Results.StatusCode(StatusCodes.Status403Forbidden));
         _site.MapGet("/about-us", () => Html("<title>About us</title><p>We love food.</p>"));
         _site.MapGet("/photo.svg", () => Results.Text(Photo, "image/svg+xml"));
@@ -76,6 +78,17 @@ public sealed class RecipeSite : IAsyncDisposable
         }
         </script>
         """;
+
+    /// <summary>A short recipe with the times a test asks for, written the way the test writes them.</summary>
+    private static string WithTimes(string? prep, string? cook, string? total)
+    {
+        var recipe = new JsonObject
+        {
+            ["@type"] = "Recipe", ["name"] = "Timed Soup", ["recipeIngredient"] = new JsonArray("7 cups water"),
+            ["prepTime"] = prep, ["cookTime"] = cook, ["totalTime"] = total,
+        };
+        return $"""<script type="application/ld+json">{recipe.ToJsonString()}</script>""";
+    }
 
     /// <summary>Microdata, as on older blogs.</summary>
     private const string OldBlog = """

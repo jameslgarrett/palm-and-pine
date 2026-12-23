@@ -11,6 +11,7 @@ it. Sort by name, quickest, recently cooked or most cooked.
 Tap the heart to make a recipe your favorite. Each person has their own, and the names show on the recipe.
 
 If recipes are missing their cooking times, **Fill In Missing Cook Times** looks them up on the recipes' own web pages.
+A recipe with its whole time saved as preparation gets both times, if its page says how long each takes.
 
 ## Add a recipe
 

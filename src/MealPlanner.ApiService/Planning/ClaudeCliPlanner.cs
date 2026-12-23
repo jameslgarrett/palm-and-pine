@@ -135,9 +135,9 @@ public sealed class ClaudeCliPlanner(
         if (toEnrich.Count == 0) return;
         foreach (var r in toEnrich)
         {
-            var (img, mins, prep, cook) = await imageEnricher.FetchAsync(r.SourceUrl!, ct);
+            var (img, prep, cook) = await imageEnricher.FetchAsync(r.SourceUrl!, ct);
             if (r.ImageUrl == null && !string.IsNullOrWhiteSpace(img)) r.ImageUrl = img;
-            RecipeImageEnricher.ApplyTiming(r, mins, prep, cook);
+            RecipeImageEnricher.ApplyTiming(r, prep, cook);
         }
         await db.SaveChangesAsync(ct);
     }

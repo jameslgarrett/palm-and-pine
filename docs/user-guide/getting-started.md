@@ -28,8 +28,8 @@ Anyone on your home network can open that address, but they need to sign in to s
 
 A new database comes with one account, `admin@home.local`. Aspire makes up its password on the first start. To read it:
 
-1. In the [dashboard](aspire-tour.md#the-dashboard), open **Parameters**.
-2. Next to `starter-password`, tap the eye (**Show value**).
+1. In the [dashboard](aspire-tour.md#the-dashboard), select `starter-password`, under **Parameters**.
+2. Under **Value**, tap the eye (**Show value**).
 
 The account opens two households. **Demo Household** has three recipes and a plan for the current week, to try things in.
 **My Household** is empty and yours to fill: choose it under **Switch Household** in the account menu.

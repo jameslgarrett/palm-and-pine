@@ -436,6 +436,28 @@ public sealed class WebTests(MealPlannerApp app)
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "No Plan Yet" })).ToBeVisibleAsync();
     }
 
+    /// <summary>The page gives its cooking time as "P0DT0H30M", as some recipe plugins do.</summary>
+    [Fact]
+    public async Task A_meal_Claude_planned_shows_the_times_from_its_recipe_page()
+    {
+        using var client = await app.SignInAsync();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app);
+
+        await page.GotoAsync("/?week=2099-01-19");
+        await page.GetByLabel("Last-minute instructions").FillAsync($"Use {app.RecipeSite.Url("lemon-chicken")} on Monday.");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Plan This Week for Me" }).ClickAsync();
+        await Assertions.Expect(Meal(page, "Stand-In Dinner From a Page")).ToBeVisibleAsync(new() { Timeout = 30_000 });
+        await Browser.SaveStepAsync(page, "planned-times-1-week");
+        await Meal(page, "Stand-In Dinner From a Page").ClickAsync();
+
+        await Assertions.Expect(page.GetByText("15 min prep · 30 min cook")).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(page, "planned-times-2-recipe");
+        await ClearWeeksAsync(client, new DateOnly(2099, 1, 19));
+        await client.DeleteAsync($"/api/recipes/{await ApiTests.FindRecipeAsync(client, "Stand-In Dinner From a Page")}", Ct);
+    }
+
     [Fact]
     public async Task Groceries_stays_on_the_chosen_week_when_the_latest_week_is_answered_late()
     {
