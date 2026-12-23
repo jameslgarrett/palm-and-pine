@@ -92,7 +92,7 @@ export default function Home() {
         <div className="card space-y-4 p-6 text-center">
           <div>
             <h2 className="text-title font-bold">No Plan Yet</h2>
-            <p className="text-subhead text-secondary">Let Claude plan the week, or choose the meals yourself.</p>
+            <p className="text-subhead text-secondary">Let AI plan the week, or choose the meals yourself.</p>
           </div>
           <textarea aria-label="Last-minute instructions" value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={2}
             placeholder="Anything to know? Guests Saturday, use up the freezer chicken…" className="field text-left" />

@@ -30,6 +30,7 @@ public sealed class ClaudeCliPlanner(
     AppDbContext db,
     IOptions<ClaudeCliOptions> options,
     RecipeImageEnricher imageEnricher,
+    OllamaPlannerClient ollama,
     ILogger<ClaudeCliPlanner> logger) : IDraftPlanner
 {
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
@@ -72,7 +73,7 @@ public sealed class ClaudeCliPlanner(
 
     public async Task<Guid> GenerateDraftAsync(Guid tenantId, DateOnly weekStart, string? instructions = null, Func<string, Task>? report = null, CancellationToken ct = default)
     {
-        var opt = Enabled(options.Value);
+        var opt = ollama.Enabled ? options.Value : Enabled(options.Value);
         await Report(report, "Reading your household preferences…");
         var (profile, members) = await LoadContextAsync(tenantId, ct);
         await Report(report, "Checking who's home each day…");
@@ -81,12 +82,14 @@ public sealed class ClaudeCliPlanner(
         var existingNames = await db.Recipes.IgnoreQueryFilters().Where(r => r.TenantId == tenantId)
             .Select(r => r.Name).Take(100).ToListAsync(ct);
 
-        var prompt = BuildGeneratePrompt(profile, members, weekStart, recent, existingNames);
+        var prompt = BuildGeneratePrompt(profile, members, weekStart, recent, existingNames, ollama.Enabled);
         if (!string.IsNullOrWhiteSpace(instructions))
             prompt += $"\nIMPORTANT one-off instructions for THIS week (apply these, overriding defaults where needed): {instructions}\n";
-        prompt += "\nAlso populate extraRecipes with up to 6 other REAL recipes you came across during your search but did not place this week (real sourceUrl, ingredients, steps) — we save them to the library so the search effort is never wasted.\n";
-        await Report(report, "Asking Claude to compose the week…");
-        var dto = await RunAsync(opt, prompt, report, ct);
+        if (!ollama.Enabled) prompt += "\nAlso populate extraRecipes with up to 6 other REAL recipes you came across during your search but did not place this week (real sourceUrl, ingredients, steps) — we save them to the library so the search effort is never wasted.\n";
+        await Report(report, ollama.Enabled ? $"Planning locally with {ollama.Model}…" : "Asking Claude to compose the week…");
+        var dto = ollama.Enabled
+            ? await LocalAsync(prompt, WeeklySlots(weekStart, profile), ct)
+            : await RunAsync(opt, prompt, report, ct);
         await Report(report, "Saving meals & recipes…");
 
         var plan = new MealPlan { TenantId = tenantId, WeekStart = weekStart, Status = PlanStatus.Draft };
@@ -94,8 +97,11 @@ public sealed class ClaudeCliPlanner(
         var count = await ApplyMealsAsync(plan, tenantId, dto, profile?.LowCarb ?? false, ct);
         await db.SaveChangesAsync(ct);
         await PersistExtrasAsync(tenantId, dto.extraRecipes, profile?.LowCarb ?? false, ct);
-        await Report(report, "Fetching recipe photos…");
-        await EnrichImagesAsync(tenantId, ct);
+        if (!ollama.Enabled)
+        {
+            await Report(report, "Fetching recipe photos…");
+            await EnrichImagesAsync(tenantId, ct);
+        }
         logger.LogInformation("Generated draft plan {PlanId} ({Count} meals)", plan.Id, count);
         return plan.Id;
     }
@@ -144,7 +150,7 @@ public sealed class ClaudeCliPlanner(
 
     public async Task RefineAsync(Guid tenantId, Guid planId, string feedback, Func<string, Task>? report = null, CancellationToken ct = default)
     {
-        var opt = Enabled(options.Value);
+        var opt = ollama.Enabled ? options.Value : Enabled(options.Value);
         await Report(report, "Reviewing your current plan…");
         var plan = await db.MealPlans.IgnoreQueryFilters()
             .FirstOrDefaultAsync(p => p.Id == planId && p.TenantId == tenantId, ct)
@@ -153,8 +159,11 @@ public sealed class ClaudeCliPlanner(
             .Where(e => e.MealPlanId == planId).AsNoTracking().ToListAsync(ct);
         var (profile, members) = await LoadContextAsync(tenantId, ct);
 
-        await Report(report, "Applying your changes with Claude…");
-        var dto = await RunAsync(opt, BuildRefinePrompt(profile, members, plan, current, feedback), report, ct);
+        await Report(report, ollama.Enabled ? $"Updating locally with {ollama.Model}…" : "Applying your changes with Claude…");
+        var prompt = BuildRefinePrompt(profile, members, plan, current, feedback, ollama.Enabled);
+        var dto = ollama.Enabled
+            ? await LocalAsync(prompt, current.Select(e => (e.Date, e.Slot.ToString())), ct)
+            : await RunAsync(opt, prompt, report, ct);
         await Report(report, "Saving the updated week…");
 
         var existingEntries = await db.MealPlanEntries.IgnoreQueryFilters()
@@ -169,8 +178,11 @@ public sealed class ClaudeCliPlanner(
             Summary = SummarizeChanges(current, dto.meals),
         });
         await db.SaveChangesAsync(ct);
-        await Report(report, "Fetching recipe photos…");
-        await EnrichImagesAsync(tenantId, ct);
+        if (!ollama.Enabled)
+        {
+            await Report(report, "Fetching recipe photos…");
+            await EnrichImagesAsync(tenantId, ct);
+        }
         logger.LogInformation("Refined plan {PlanId} ({Count} meals)", plan.Id, count);
     }
 
@@ -222,7 +234,7 @@ public sealed class ClaudeCliPlanner(
     // ---- prompts (fully settings-driven) ----
 
     private static string BuildGeneratePrompt(HouseholdProfile? p, IReadOnlyList<HouseholdMember> members,
-        DateOnly weekStart, IReadOnlyList<string> recent, IEnumerable<string> existing)
+        DateOnly weekStart, IReadOnlyList<string> recent, IEnumerable<string> existing, bool local)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"Plan a week of meals for a household. Week starts {weekStart:yyyy-MM-dd} (Monday).");
@@ -242,7 +254,7 @@ public sealed class ClaudeCliPlanner(
             sb.AppendLine($"Household size: {size}. Appliances available: {string.Join(", ", p.AvailableAppliances)}.");
             if (p.Dislikes.Count > 0) sb.AppendLine($"Household-wide avoid: {string.Join(", ", p.Dislikes)}.");
             if (!string.IsNullOrWhiteSpace(p.Notes)) sb.AppendLine($"Notes: {p.Notes}");
-            if (!string.IsNullOrWhiteSpace(p.SalesAdUrl))
+            if (!local && !string.IsNullOrWhiteSpace(p.SalesAdUrl))
                 sb.AppendLine($"This week's grocery sales ad: {p.SalesAdUrl}. Where it doesn't compromise the diet/preferences, favor proteins and produce that are on sale to maximize savings.");
         }
         sb.AppendLine("On evening-meeting nights use easy crockpot or <=20-minute dinners; set isEasyNight=true.");
@@ -252,13 +264,14 @@ public sealed class ClaudeCliPlanner(
         if (recent.Count > 0) sb.AppendLine($"Avoid repeating recent meals: {string.Join(", ", recent.Distinct())}.");
         var ex = existing.ToList();
         if (ex.Count > 0) sb.AppendLine($"Prefer reusing these saved recipes when they fit: {string.Join(", ", ex)}.");
+        if (local) return sb.ToString();
         sb.AppendLine("IMPORTANT — use REAL recipes: for each meal, use web search to find a real, published recipe from a reputable cooking site, and return that recipe's actual page URL as sourceUrl. Do NOT invent or guess URLs, and do not use a URL you did not actually find. Take the ingredients and steps from that real recipe (adapt amounts to the household size).");
         sb.AppendLine("Each non-leftover meal: name, ISO date, slot, sourceUrl (the real recipe page), ingredients (each with a category), and clear steps. In EVERY step, restate the exact quantity of each ingredient it uses (e.g. 'Add 2 lb chicken and 3 sliced bell peppers') so the cook never has to look back at the ingredient list.");
         sb.AppendLine("For leftover meals (e.g. a lunch that reuses a dinner): set leftoverOf to the EXACT name of that dinner, keep the SAME name (do NOT append '(Leftovers)'), and omit sourceUrl/ingredients/steps.");
         return sb.ToString();
     }
 
-    private static string BuildRefinePrompt(HouseholdProfile? p, IReadOnlyList<HouseholdMember> members, MealPlan plan, IReadOnlyList<MealPlanEntry> current, string feedback)
+    private static string BuildRefinePrompt(HouseholdProfile? p, IReadOnlyList<HouseholdMember> members, MealPlan plan, IReadOnlyList<MealPlanEntry> current, string feedback, bool local)
     {
         var sb = new StringBuilder();
         sb.AppendLine("Revise this existing weekly meal plan based on the user's feedback. Return the FULL revised week.");
@@ -271,6 +284,7 @@ public sealed class ClaudeCliPlanner(
         if (p is not null && p.Dislikes.Count > 0) sb.AppendLine($"Still avoid: {string.Join(", ", p.Dislikes)}.");
         var mc = MemberContext(members, plan.WeekStart);
         if (mc.Length > 0) sb.AppendLine(mc);
+        if (local) return sb.ToString();
         sb.AppendLine("IMPORTANT — use REAL recipes: for each meal, use web search to find a real, published recipe from a reputable cooking site, and return that recipe's actual page URL as sourceUrl. Do NOT invent or guess URLs, and do not use a URL you did not actually find. Take the ingredients and steps from that real recipe (adapt amounts to the household size).");
         sb.AppendLine("Each non-leftover meal: name, ISO date, slot, sourceUrl (the real recipe page), ingredients (each with a category), and clear steps. In EVERY step, restate the exact quantity of each ingredient it uses (e.g. 'Add 2 lb chicken and 3 sliced bell peppers') so the cook never has to look back at the ingredient list.");
         sb.AppendLine("For leftover meals (e.g. a lunch that reuses a dinner): set leftoverOf to the EXACT name of that dinner, keep the SAME name (do NOT append '(Leftovers)'), and omit sourceUrl/ingredients/steps.");
@@ -326,7 +340,9 @@ public sealed class ClaudeCliPlanner(
             {
                 recipe = new Recipe
                 {
-                    TenantId = tenantId, Name = m.name, IsLowCarb = lowCarb, Origin = RecipeOrigin.WebCaptured,
+                    TenantId = tenantId, Name = m.name, IsLowCarb = lowCarb,
+                    Origin = ollama.Enabled ? RecipeOrigin.Custom : RecipeOrigin.WebCaptured,
+                    Notes = ollama.Enabled ? "AI-generated recipe. Review ingredients and instructions before cooking." : null,
                     SourceUrl = string.IsNullOrWhiteSpace(m.sourceUrl) ? null : m.sourceUrl.Trim(),
                     PrepMinutes = m.prepMinutes is > 0 ? m.prepMinutes.Value : 0,
                 CookMinutes = m.cookMinutes is > 0 ? m.cookMinutes.Value : 0,
@@ -358,6 +374,24 @@ public sealed class ClaudeCliPlanner(
     // ---- CLI ----
 
     private static Task Report(Func<string, Task>? report, string message) => report?.Invoke(message) ?? Task.CompletedTask;
+
+    private static IEnumerable<(DateOnly, string)> WeeklySlots(DateOnly start, HouseholdProfile? profile)
+    {
+        for (var day = 0; day < 7; day++)
+        {
+            var date = start.AddDays(day);
+            if (profile?.IncludeBreakfast == true) yield return (date, "Breakfast");
+            if (profile?.IncludeLunch != false) yield return (date, "Lunch");
+            yield return (date, "Dinner");
+        }
+    }
+
+    private async Task<PlanDto> LocalAsync(string prompt, IEnumerable<(DateOnly, string)> slots, CancellationToken ct)
+    {
+        using var step = PlanningTrace.Start("ollama picks the meals");
+        var result = await ollama.GenerateAsync(prompt, slots, ct);
+        return result.Deserialize<PlanDto>(JsonOpts)!;
+    }
 
     private async Task<PlanDto> RunAsync(ClaudeCliOptions opt, string prompt, Func<string, Task>? report, CancellationToken ct)
     {

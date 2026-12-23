@@ -50,7 +50,10 @@ if (!string.IsNullOrWhiteSpace(msCfg["ClientId"]))
 // Background scheduler: advances meal-plan review windows (no AI).
 builder.Services.AddHostedService<PlanningScheduler>();
 
-// Autonomous draft generation via the headless `claude` CLI, which the owner of this computer signed in to.
+// Local inference is opt-in. Never forward a household prompt to a redirect target.
+builder.Services.AddHttpClient<MealPlanner.ApiService.Planning.OllamaPlannerClient>(client =>
+    client.Timeout = TimeSpan.FromMinutes(9))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
 builder.Services.Configure<MealPlanner.ApiService.Planning.ClaudeCliOptions>(
     builder.Configuration.GetSection("ClaudeCli"));
 builder.Services.AddScoped<MealPlanner.ApiService.Planning.IDraftPlanner,

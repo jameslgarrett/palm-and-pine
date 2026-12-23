@@ -8,7 +8,7 @@ export function PlanningFailed({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Planning Didn’t Work" onClose={onClose}>
       <div role="alert" className="space-y-3 px-5 pb-5 short:pb-3">
-        <p>Claude couldn’t finish. Please try again.</p>
+        <p>The planner couldn’t finish. Please try again.</p>
         <p className="text-footnote text-secondary">If it keeps happening, tell the person who runs Palm &amp; Pine for you.</p>
         <button type="button" onClick={onClose} className="btn w-full bg-tint-fill text-white">OK</button>
       </div>

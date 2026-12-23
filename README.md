@@ -45,8 +45,7 @@ aspire run --apphost src/MealPlanner.AppHost
 ```
 
 Brings up Postgres (auto-migrated + seeded), Redis, the API, the MCP server, the React app, and the
-Aspire dashboard. Requires Docker, the .NET 11 SDK, the Aspire CLI and Node 20.19 or newer. AI planning also needs the `claude`
-command; everything else works without it.
+Aspire dashboard. Requires Docker, the .NET 11 SDK, the Aspire CLI and Node 20.19 or newer. AI planning uses the `claude` command by default. You can also [plan with Qwen locally](#local-planning-with-ollama).
 
 - **Dashboard:** https://localhost:18110 — ports are pinned in `AppHost/Properties/launchSettings.json`
   to the `1811x` block so this can run **alongside a second Aspire app** (give the other app a different
@@ -56,6 +55,19 @@ command; everything else works without it.
   fixed so pinned pages and calendar subscriptions keep working. Set `WEB_PORT` to run a second checkout alongside.
 - **First sign-in:** `admin@home.local`. Aspire makes up the password on the first start. Read it in the dashboard, at the
   `starter-password` parameter. It opens a sample household and an empty one of your own.
+
+## Local planning with Ollama
+
+Install [Ollama](https://ollama.com/), start it on the same computer as the API, then run the following from the repository root in a macOS or Linux shell.
+
+```bash
+ollama pull qwen3:14b
+OLLAMA_MODEL=qwen3:14b aspire run --apphost src/MealPlanner.AppHost
+```
+
+This selects Ollama for new plans and revisions across all households on this instance. Leave `OLLAMA_MODEL` unset to use Claude again. The local planner sends preferences and meal details to Ollama at `127.0.0.1:11434`. Use a locally installed model that supports structured output. It never falls back to Claude if Ollama fails.
+
+Qwen drafts recipes without searching the web, checking sales ads or fetching photos. Review generated ingredients, allergens and cooking instructions before use. Revisions keep the existing meal slots. Generating a week can take several minutes. If a large plan times out, try dinners only. Claude Desktop and the MCP server are unchanged.
 
 ## Test it
 

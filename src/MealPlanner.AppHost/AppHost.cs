@@ -23,8 +23,12 @@ var apiService = builder.AddDotnetProject("apiservice", "../MealPlanner.ApiServi
     .WithReference(cache)
     .WaitFor(cache)
     .WithEnvironment("Starter__Password", starterPassword)
-    .WithRequiredCommand("claude", helpLink: "https://code.claude.com/docs/en/setup")   // for planning; without it Aspire only warns
     .WithHttpHealthCheck("/health");   // healthy = migrated, seeded and answering; the web app waits for this
+
+if (builder.Configuration["OLLAMA_MODEL"] is { } model && !string.IsNullOrWhiteSpace(model))
+    apiService.WithEnvironment("OLLAMA_MODEL", model);
+else
+    apiService.WithRequiredCommand("claude", helpLink: "https://code.claude.com/docs/en/setup");
 
 // MCP server (tools + prompts served to Claude Desktop). Claude Desktop keeps its address, so the port is always the one in
 // that project's launchSettings.json (5073).
