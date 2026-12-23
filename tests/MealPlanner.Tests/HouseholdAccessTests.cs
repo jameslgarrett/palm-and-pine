@@ -1,0 +1,282 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace MealPlanner.Tests;
+
+/// <summary>Only the members of a household can read or change what is in it, whatever a request says about itself.</summary>
+public sealed class HouseholdAccessTests(MealPlannerApp app)
+{
+    private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
+
+    /// <summary>What an account without a household may still use: its own name, photo and list of households, and an invitation it was given.</summary>
+    private static readonly string[] OwnAccount =
+        ["/api/me", "/api/me/photo", "/api/my-tenants", "/api/invitations/open", "/api/invitations/accept"];
+
+    [Theory]
+    [InlineData("X-Tenant", "demo")]
+    [InlineData("X-Active-Tenant", "demo")]
+    [InlineData("Host", "demo.mealplan.example")]
+    public async Task A_new_account_cannot_read_change_or_delete_a_households_data(string header, string value)
+    {
+        using var demo = await app.SignInAsync("demo");
+        using var account = await app.SignInWithoutHouseholdAsync();
+        using var outsider = AnyHostClient(account);
+        outsider.DefaultRequestHeaders.Add(header, value);
+        var ours = await AddDataAsync(demo);
+        var before = await SnapshotAsync(demo, ours);
+
+        var answers = new List<string>();
+        foreach (var (method, path, body) in RequestsFor(ours))
+            answers.Add($"{(int)(await SendAsync(outsider, method, path, body)).StatusCode} {method} {path}");
+
+        Assert.Equal(before, await SnapshotAsync(demo, ours));   // first, because a change is worse than a wrong status
+        Assert.DoesNotContain(answers, answer => !answer.StartsWith("403 "));
+        await RemoveDataAsync(demo, ours);
+    }
+
+    [Fact]
+    public async Task Another_households_member_cannot_reach_it_by_id()
+    {
+        using var demo = await app.SignInAsync("demo");
+        using var home = await app.SignInAsync("home");
+        var ours = await AddDataAsync(demo);
+        var before = await SnapshotAsync(demo, ours);
+
+        foreach (var (method, path, body) in RequestsFor(ours).Where(r => r.Path.Split('/', '?') is [_, _, _, var id, ..] && Guid.TryParse(id, out _)))
+        {
+            var answer = (await SendAsync(home, method, path, body)).StatusCode;
+            Assert.True(answer is HttpStatusCode.NotFound or HttpStatusCode.NoContent, $"{answer} {method} {path}"); // 204: nothing there to remove
+        }
+
+        Assert.Equal(before, await SnapshotAsync(demo, ours));
+        await RemoveDataAsync(demo, ours);
+    }
+
+    /// <summary>Goes through the API's own description of itself, so an address that is added later is covered too.</summary>
+    [Fact]
+    public async Task Every_address_with_household_data_refuses_an_account_without_a_household()
+    {
+        using var outsider = await app.SignInWithoutHouseholdAsync();
+        outsider.DefaultRequestHeaders.Add("X-Tenant", "demo");
+
+        var open = new List<string>();
+        foreach (var (method, path) in await AddressesAsync(outsider))
+        {
+            var answer = await SendAsync(outsider, method, path, method == "GET" ? null : new { });
+            if (answer.StatusCode != HttpStatusCode.Forbidden) open.Add($"{(int)answer.StatusCode} {method} {path}");
+        }
+
+        Assert.Empty(open);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("a-sign-in-that-ran-out")]
+    public async Task Every_address_needs_a_sign_in_also_in_development_mode(string? token)
+    {
+        using var visitor = app.CreateApiClient();
+        visitor.DefaultRequestHeaders.Add("X-Tenant", "demo");
+        if (token is not null) visitor.DefaultRequestHeaders.Authorization = new("Bearer", token);
+
+        var open = new List<string>();
+        foreach (var (method, path) in await AddressesAsync(visitor, ownAccountToo: true))
+        {
+            var answer = await SendAsync(visitor, method, path, method == "GET" ? null : new { });
+            if (answer.StatusCode != HttpStatusCode.Unauthorized) open.Add($"{(int)answer.StatusCode} {method} {path}");
+        }
+
+        Assert.Empty(open);
+    }
+
+    [Fact]
+    public async Task A_new_account_can_still_see_and_change_itself()
+    {
+        using var outsider = await app.SignInWithoutHouseholdAsync();
+
+        Assert.Empty((await outsider.GetFromJsonAsync<JsonElement>("/api/my-tenants", Ct)).EnumerateArray());
+        (await outsider.PutAsJsonAsync("/api/me", new { firstName = "New", lastName = "Person" }, Ct)).EnsureSuccessStatusCode();
+        var me = await outsider.GetFromJsonAsync<JsonElement>("/api/me", Ct);
+
+        Assert.Equal("New", me.GetProperty("firstName").GetString());
+        Assert.Equal(JsonValueKind.Null, me.GetProperty("tenantId").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_kitchen_link_opens_for_anyone_who_has_it_also_when_signed_in_elsewhere()
+    {
+        using var demo = await app.SignInAsync("demo");
+        using var outsider = await app.SignInWithoutHouseholdAsync();
+        var link = await (await demo.PostAsync("/api/kitchen-link", null, Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+
+        Assert.Equal(HttpStatusCode.OK, (await outsider.GetAsync($"/kitchen/{link.GetProperty("token").GetString()}", Ct)).StatusCode);
+        (await demo.DeleteAsync("/api/kitchen-link", Ct)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public void A_new_database_has_one_account_with_a_household_to_try_and_one_to_use() =>
+        Assert.Equal(["Demo Household", "My Household"], app.StarterHouseholds);
+
+    /// <summary>
+    /// The app makes its first account and households once. Starting again must not look them up: by then the email can be
+    /// somebody else's, a member can have been removed, and the households can be called something else.
+    /// </summary>
+    [Fact]
+    public async Task Starting_the_app_again_makes_nobody_a_member_and_no_household()
+    {
+        const string everyHousehold = """UPDATE "Households" SET "UpdatedAt" = "UpdatedAt" """;   // answers how many there are
+        using var starter = await app.SignInAsync();
+        await ChangeEmailAsync(starter, $"moved-{Guid.NewGuid():N}@example.com");
+        using var stranger = await app.SignInAsync(await app.RegisterAsync(MealPlannerApp.DemoEmail), MealPlannerApp.NewAccountPassword);
+        var households = await app.ExecuteSqlAsync(everyHousehold);
+        await app.ExecuteSqlAsync("""UPDATE "Households" SET "Subdomain" = 'ours' WHERE "Subdomain" = 'home'""");
+        try
+        {
+            await app.RestartApiAsync();
+
+            Assert.Empty((await stranger.GetFromJsonAsync<JsonElement>("/api/my-tenants", Ct)).EnumerateArray());
+            Assert.False((await stranger.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("isAdmin").GetBoolean());
+            Assert.Single((await starter.GetFromJsonAsync<JsonElement>("/api/my-tenants", Ct)).EnumerateArray());
+            Assert.Equal(households, await app.ExecuteSqlAsync(everyHousehold));
+        }
+        finally
+        {
+            await app.ExecuteSqlAsync("""
+                UPDATE "Households" SET "Subdomain" = 'home'
+                WHERE "Subdomain" = 'ours' AND NOT EXISTS (SELECT 1 FROM "Households" WHERE "Subdomain" = 'home')
+                """);
+            await ChangeEmailAsync(stranger, $"new-{Guid.NewGuid():N}@example.com");
+            await ChangeEmailAsync(starter, MealPlannerApp.DemoEmail);
+        }
+    }
+
+    // ---- Helpers ----
+
+    private static async Task ChangeEmailAsync(HttpClient client, string email) =>
+        (await client.PutAsJsonAsync("/api/me", new { email }, CancellationToken.None)).EnsureSuccessStatusCode();
+
+    /// <summary>The same sign-in, for requests that claim another host name than the one on the development certificate.</summary>
+    private static HttpClient AnyHostClient(HttpClient signedIn) =>
+        new(new HttpClientHandler { ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator })
+        {
+            BaseAddress = signedIn.BaseAddress,
+            DefaultRequestHeaders = { Authorization = signedIn.DefaultRequestHeaders.Authorization },
+        };
+
+    private sealed record HouseholdData(Guid Recipe, Guid Plan, Guid Entry, Guid Line, Guid Member)
+    {
+        public const string Week = "2033-01-03";
+    }
+
+    /// <summary>One of everything a household keeps, with "Private" in each name.</summary>
+    private static async Task<HouseholdData> AddDataAsync(HttpClient client)
+    {
+        var recipe = await RecipeEditingTests.AddAsync(client, RecipeEditingTests.Recipe("Private Stew"));
+        var plan = await ApiTests.CreatePlanAsync(client, DateOnly.Parse(HouseholdData.Week), (0, recipe));
+        var entry = (await client.GetFromJsonAsync<JsonElement>($"/api/plans/{plan}", Ct)).GetProperty("entries")[0].GetProperty("id").GetGuid();
+        await ApiTests.AddLastMinuteItemAsync(client, plan, "Private Shampoo");
+        var line = (await ApiTests.GroceriesAsync(client, plan))["Private Shampoo"].GetProperty("id").GetGuid();
+        var added = await client.PostAsJsonAsync("/api/members", Member("Private Aunt"), Ct);
+        added.EnsureSuccessStatusCode();
+        var member = (await added.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+        (await client.PostAsJsonAsync($"/api/members/{member}/away", new { date = HouseholdData.Week }, Ct)).EnsureSuccessStatusCode();
+        return new(recipe, plan, entry, line, member);
+    }
+
+    private static async Task RemoveDataAsync(HttpClient client, HouseholdData data)
+    {
+        foreach (var path in new[] { $"plans/{data.Plan}", $"recipes/{data.Recipe}", $"members/{data.Member}" })
+            (await client.DeleteAsync($"/api/{path}", Ct)).EnsureSuccessStatusCode();
+    }
+
+    /// <summary>What a member sees of the household, to compare before and after somebody else tried to change it.</summary>
+    private static async Task<string> SnapshotAsync(HttpClient client, HouseholdData data)
+    {
+        var all = new StringBuilder();
+        foreach (var path in new[]
+        {
+            "recipes", $"recipes/{data.Recipe}", $"plans/{data.Plan}", $"plans/week/{HouseholdData.Week}", $"plans/{data.Plan}/shopping-list",
+            $"plans/{data.Plan}/revisions", $"plans/{data.Plan}/order", "plans/generation-status", "history", "members", "profile",
+            "needed-items", "staples", "inbox", "kitchen-link",
+        })
+        {
+            var answer = await client.GetAsync($"/api/{path}", Ct);
+            all.AppendLine($"{path}: {(int)answer.StatusCode} {await answer.Content.ReadAsStringAsync(Ct)}");
+        }
+        return Regex.Replace(all.ToString(), "\"readAt\":\\d+", "");   // when the list was read, so it is never the same twice
+    }
+
+    /// <summary>Everything the web app and the shortcuts can ask for, about this data. The deletes come last.</summary>
+    private static (string Method, string Path, object? Body)[] RequestsFor(HouseholdData d) =>
+    [
+        ("GET", "/api/recipes", null),
+        ("GET", "/api/recipes/proteins", null),
+        ("GET", "/api/history", null),
+        ("GET", "/api/members", null),
+        ("GET", "/api/profile", null),
+        ("GET", "/api/needed-items", null),
+        ("GET", "/api/kitchen-link", null),
+        ("GET", "/api/plans/current", null),
+        ("GET", $"/api/plans/week/{HouseholdData.Week}", null),
+        ("GET", $"/api/recipes/{d.Recipe}", null),
+        ("GET", $"/api/recipes/{d.Recipe}/pdf", null),
+        ("GET", $"/api/recipes/{d.Recipe}/jsonld", null),
+        ("GET", $"/api/recipes/{d.Recipe}/meals", null),
+        ("GET", $"/api/plans/{d.Plan}", null),
+        ("GET", $"/api/plans/{d.Plan}/pdf", null),
+        ("GET", $"/api/plans/{d.Plan}/menu-pdf", null),
+        ("GET", $"/api/plans/{d.Plan}/shopping-list?rebuild=true", null),
+        ("GET", $"/api/plans/{d.Plan}/shopping-list/pdf", null),
+        ("GET", $"/api/plans/{d.Plan}/shopping-list/live", null),
+
+        ("PUT", $"/api/recipes/{d.Recipe}", RecipeEditingTests.Recipe("Changed")),
+        ("PUT", $"/api/plans/{d.Plan}/shopping-list/have", new { lineId = d.Line, alreadyHave = true }),
+        ("PUT", $"/api/plans/{d.Plan}/shopping-list/got", new { lineId = d.Line, got = true }),
+        ("PUT", $"/api/plans/{d.Plan}/shopping-list/claims", new { lineIds = new[] { d.Line }, claimed = true, takeOver = true }),
+        ("PUT", $"/api/plans/{d.Plan}/entries/{d.Entry}/recipe", new { recipeId = d.Recipe }),
+        ("POST", $"/api/plans/{d.Plan}/suggestions", new { type = "AddItem", text = "Changed" }),
+        ("POST", $"/api/plans/{d.Plan}/submit-review", null),
+        ("POST", $"/api/plans/{d.Plan}/finalize", null),
+        ("POST", $"/api/plans/{d.Plan}/dining-out", new { date = HouseholdData.Week, diningOut = true }),
+        ("PUT", $"/api/members/{d.Member}", Member("Changed")),
+        ("POST", $"/api/members/{d.Member}/away", new { date = "2033-01-04" }),
+        ("DELETE", $"/api/members/{d.Member}/away/{HouseholdData.Week}", null),
+        ("POST", "/api/recipes", RecipeEditingTests.Recipe("Added")),
+        ("POST", "/api/members", Member("Added")),
+        ("POST", $"/api/members/{d.Member}/invitation", null),
+        ("POST", "/api/needed-items", new { name = "Added", source = "Voice" }),
+        ("POST", "/api/plans/manual", new { weekStart = "2033-01-10", entries = new[] { new { date = "2033-01-10", slot = "Dinner", recipeId = d.Recipe, isEasyNight = false } } }),
+        ("PUT", "/api/profile", new { lowCarb = false, dislikes = new[] { "Changed" }, appliances = Array.Empty<string>(), pantryStaples = Array.Empty<string>() }),
+        ("POST", "/api/kitchen-link", null),
+
+        ("DELETE", "/api/kitchen-link", null),
+        ("DELETE", $"/api/members/{d.Member}/invitation", null),
+        ("DELETE", $"/api/members/{d.Member}", null),
+        ("DELETE", $"/api/plans/{d.Plan}", null),
+        ("DELETE", $"/api/recipes/{d.Recipe}?removeMeals=true", null),
+    ];
+
+    private static object Member(string name) =>
+        new { name, likes = Array.Empty<string>(), dislikes = Array.Empty<string>(), dietaryRestrictions = Array.Empty<string>() };
+
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string method, string path, object? body)
+    {
+        using var request = new HttpRequestMessage(new(method), path);
+        if (body is not null) request.Content = JsonContent.Create(body);
+        return await client.SendAsync(request, Ct);
+    }
+
+    /// <summary>Every method and address under /api, with made-up ids filled in.</summary>
+    private static async Task<List<(string Method, string Path)>> AddressesAsync(HttpClient client, bool ownAccountToo = false)
+    {
+        var description = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json", Ct);
+        var addresses = (from path in description.GetProperty("paths").EnumerateObject()
+                         where path.Name.StartsWith("/api/") && (ownAccountToo || !OwnAccount.Contains(path.Name))
+                         from method in path.Value.EnumerateObject()
+                         select (method.Name.ToUpperInvariant(), path.Name
+                             .Replace("{weekStart}", HouseholdData.Week).Replace("{date}", HouseholdData.Week)
+                             .Replace("{id}", $"{Guid.NewGuid()}").Replace("{entryId}", $"{Guid.NewGuid()}"))).ToList();
+        Assert.True(addresses.Count > 40, $"Only {addresses.Count} addresses found.");
+        Assert.DoesNotContain(addresses, a => a.Item2.Contains('{'));
+        return addresses;
+    }
+}

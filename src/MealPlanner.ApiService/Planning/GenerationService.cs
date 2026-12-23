@@ -1,0 +1,117 @@
+using System.Text.Json;
+using System.Threading.Channels;
+using Microsoft.Extensions.Caching.Distributed;
+
+namespace MealPlanner.ApiService.Planning;
+
+/// <summary>Rolling list of live progress lines per tenant (Redis) so the UI can show what Claude is doing.</summary>
+public sealed class GenerationProgress(IDistributedCache cache)
+{
+    private static readonly DistributedCacheEntryOptions Ttl = new() { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15) };
+    private static string Key(Guid tenantId) => $"genprog:{tenantId}";
+
+    public Task ResetAsync(Guid tenantId, string first, CancellationToken ct = default) =>
+        cache.SetStringAsync(Key(tenantId), JsonSerializer.Serialize(new List<string> { first }), Ttl, ct);
+
+    // The stable "head" of a message — text before the trailing "(…)" or "— …" detail.
+    private static string Head(string m)
+    {
+        var i = m.IndexOf(" (", StringComparison.Ordinal);
+        var j = m.IndexOf(" —", StringComparison.Ordinal);
+        var cut = i >= 0 && (j < 0 || i < j) ? i : j;
+        return cut >= 0 ? m[..cut] : m;
+    }
+
+    public async Task AddAsync(Guid tenantId, string message, CancellationToken ct = default)
+    {
+        var lines = await GetAsync(tenantId, ct);
+        // Collapse repeated ticks of the same phase: replace the last line in place; only new phases append.
+        if (lines.Count > 0 && Head(lines[^1]) == Head(message))
+            lines[^1] = message;
+        else
+            lines.Add(message);
+        if (lines.Count > 25) lines = lines.GetRange(lines.Count - 25, 25);
+        await cache.SetStringAsync(Key(tenantId), JsonSerializer.Serialize(lines), Ttl, ct);
+    }
+
+    public async Task<List<string>> GetAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        var s = await cache.GetStringAsync(Key(tenantId), ct);
+        return s is null ? [] : JsonSerializer.Deserialize<List<string>>(s) ?? [];
+    }
+
+    public Task ClearAsync(Guid tenantId, CancellationToken ct = default) => cache.RemoveAsync(Key(tenantId), ct);
+}
+
+/// <summary>Per-household "generation in progress" lock in Redis — survives page refreshes / restarts.</summary>
+public sealed class GenerationStatus(IDistributedCache cache)
+{
+    private static readonly DistributedCacheEntryOptions Ttl = new()
+    {
+        AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10), // safety: never lock forever
+    };
+
+    private static string Key(Guid tenantId) => $"gen:{tenantId}";
+
+    public Task SetAsync(Guid tenantId, string weekStart, CancellationToken ct = default) =>
+        cache.SetStringAsync(Key(tenantId), weekStart, Ttl, ct);
+
+    public Task<string?> GetAsync(Guid tenantId, CancellationToken ct = default) =>
+        cache.GetStringAsync(Key(tenantId), ct);
+
+    public Task ClearAsync(Guid tenantId, CancellationToken ct = default) =>
+        cache.RemoveAsync(Key(tenantId), ct);
+}
+
+/// <summary>A generation job. When RefinePlanId is set it's a refine (tweak); otherwise a fresh generate.</summary>
+public sealed record GenerationJob(Guid TenantId, DateOnly WeekStart, string? Instructions,
+    Guid? RefinePlanId = null, string? Feedback = null);
+
+/// <summary>In-process queue of generation jobs consumed by <see cref="GenerationWorker"/>.</summary>
+public sealed class GenerationQueue
+{
+    private readonly Channel<GenerationJob> _channel = Channel.CreateUnbounded<GenerationJob>();
+
+    public ValueTask EnqueueAsync(GenerationJob job, CancellationToken ct = default) =>
+        _channel.Writer.WriteAsync(job, ct);
+
+    public IAsyncEnumerable<GenerationJob> ReadAllAsync(CancellationToken ct) =>
+        _channel.Reader.ReadAllAsync(ct);
+}
+
+/// <summary>Runs queued generations off the request thread, clearing the Redis lock when each finishes.</summary>
+public sealed class GenerationWorker(
+    GenerationQueue queue,
+    IServiceScopeFactory scopeFactory,
+    GenerationStatus status,
+    GenerationProgress progress,
+    ILogger<GenerationWorker> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        await foreach (var job in queue.ReadAllAsync(stoppingToken))
+        {
+            var report = (Func<string, Task>)(msg => progress.AddAsync(job.TenantId, msg, CancellationToken.None));
+            try
+            {
+                await progress.ResetAsync(job.TenantId, "Getting started…", stoppingToken);
+                using var scope = scopeFactory.CreateScope();
+                var planner = scope.ServiceProvider.GetRequiredService<IDraftPlanner>();
+                if (job.RefinePlanId is { } planId)
+                    await planner.RefineAsync(job.TenantId, planId, job.Feedback ?? "", report, stoppingToken);
+                else
+                    await planner.GenerateDraftAsync(job.TenantId, job.WeekStart, job.Instructions, report, stoppingToken);
+                await report("Done ✓");
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Background plan job failed for tenant {TenantId}", job.TenantId);
+                await report("Something went wrong — please try again.");
+            }
+            finally
+            {
+                await status.ClearAsync(job.TenantId, CancellationToken.None);
+            }
+        }
+    }
+}

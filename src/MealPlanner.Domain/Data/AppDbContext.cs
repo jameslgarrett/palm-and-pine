@@ -1,0 +1,242 @@
+using System.Reflection;
+using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Tenancy;
+using Microsoft.EntityFrameworkCore;
+
+namespace MealPlanner.Domain.Data;
+
+public sealed class AppDbContext : DbContext
+{
+    private static readonly MethodInfo TenantFilterMethod = typeof(AppDbContext)
+        .GetMethod(nameof(ApplyTenantFilter), BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+    private readonly ITenantContext _tenant;
+
+    public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant)
+        : base(options)
+    {
+        _tenant = tenant;
+    }
+
+    public DbSet<Household> Households => Set<Household>();
+    public DbSet<HouseholdProfile> Profiles => Set<HouseholdProfile>();
+    public DbSet<Appliance> ApplianceCatalog => Set<Appliance>();
+    public DbSet<HouseholdMember> Members => Set<HouseholdMember>();
+    public DbSet<MemberAwayDay> MemberAwayDays => Set<MemberAwayDay>();
+    public DbSet<HouseholdInvitation> Invitations => Set<HouseholdInvitation>();
+    public DbSet<ClaudeKey> ClaudeKeys => Set<ClaudeKey>();
+    public DbSet<Recipe> Recipes => Set<Recipe>();
+    public DbSet<RecipeIngredient> RecipeIngredients => Set<RecipeIngredient>();
+    public DbSet<RecipeStep> RecipeSteps => Set<RecipeStep>();
+    public DbSet<Staple> Staples => Set<Staple>();
+    public DbSet<NeededItem> NeededItems => Set<NeededItem>();
+    public DbSet<MealPlan> MealPlans => Set<MealPlan>();
+    public DbSet<MealPlanEntry> MealPlanEntries => Set<MealPlanEntry>();
+    public DbSet<PlanSuggestion> PlanSuggestions => Set<PlanSuggestion>();
+    public DbSet<ShoppingList> ShoppingLists => Set<ShoppingList>();
+    public DbSet<ShoppingListLine> ShoppingListLines => Set<ShoppingListLine>();
+    public DbSet<OrderRecord> OrderRecords => Set<OrderRecord>();
+    public DbSet<PurchasedItem> PurchasedItems => Set<PurchasedItem>();
+    public DbSet<OrderRun> OrderRuns => Set<OrderRun>();
+    public DbSet<OrderDecision> OrderDecisions => Set<OrderDecision>();
+    public DbSet<RecipeFavorite> RecipeFavorites => Set<RecipeFavorite>();
+    public DbSet<PlanRevision> PlanRevisions => Set<PlanRevision>();
+
+    /// <summary>
+    /// What people typed in "Add a Last-Minute Item" for a week. It goes with the week and not with one plan, so it stays
+    /// when the week is planned again and never turns up on another week's list after it was bought.
+    /// </summary>
+    public IQueryable<string> LastMinuteItems(DateOnly weekStart) =>
+        PlanSuggestions.AsNoTracking()
+            .Where(s => s.Type == SuggestionType.AddItem && s.Status != SuggestionStatus.Rejected
+                        && s.Text != null && s.Text.Trim() != "" && s.MealPlan!.WeekStart == weekStart)
+            .OrderBy(s => s.CreatedAt).Select(s => s.Text!);
+
+    /// <summary>
+    /// The shortcut items nobody has bought yet that belong on this week's list. An item is on one list at a time: it stays
+    /// there until it is bought, or until it can be bought sooner with another week's list (see <see cref="IsShoppedSooner"/>).
+    /// Put each one on the list with <see cref="PutOnList"/>.
+    /// </summary>
+    public async Task<List<NeededItem>> NeededItemsForListAsync(DateOnly weekStart)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var pending = await NeededItems.Include(n => n.ShoppingListLine!.ShoppingList!.MealPlan)
+            .Where(n => n.Status == NeededItemStatus.Pending && n.Name.Trim() != "").OrderBy(n => n.CreatedAt).ToListAsync();
+        return [.. pending.Where(n => n.ShoppingListLine?.ShoppingList?.MealPlan?.WeekStart is not { } current
+                                      || current == weekStart || IsShoppedSooner(weekStart, current, today))];
+    }
+
+    /// <summary>The next week to begin comes first. A week that has begun was shopped for already, so those come last, newest first.</summary>
+    private static bool IsShoppedSooner(DateOnly week, DateOnly other, DateOnly today) =>
+        week >= today ? other < today || week < other : other < today && week > other;
+
+    /// <summary>Puts an item on a line, and takes it off the list it was on so that nobody buys it twice.</summary>
+    public void PutOnList(NeededItem item, ShoppingListLine line)
+    {
+        if (item.ShoppingListLine is { OnlyNeededItems: true } old && old != line) ShoppingListLines.Remove(old);
+        item.ShoppingListLine = line;
+    }
+
+    /// <summary>Referenced by the per-entity tenant query filter; re-evaluated per query.</summary>
+    public Guid CurrentTenantId => _tenant.TenantId ?? Guid.Empty;
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Household>(e =>
+        {
+            e.HasIndex(h => h.Subdomain).IsUnique();
+            e.Property(h => h.Name).HasMaxLength(200);
+            e.Property(h => h.Subdomain).HasMaxLength(100);
+            e.HasIndex(h => h.KitchenToken).IsUnique();
+            e.Property(h => h.KitchenToken).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<HouseholdProfile>()
+            .HasIndex(p => p.TenantId).IsUnique();   // one profile per tenant
+
+        modelBuilder.Entity<Appliance>()
+            .HasIndex(a => a.Name).IsUnique();        // global catalog
+
+        modelBuilder.Entity<HouseholdMember>()
+            .HasMany(m => m.AwayDays).WithOne(a => a.Member!)
+            .HasForeignKey(a => a.MemberId).OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<HouseholdInvitation>(e =>
+        {
+            e.HasOne(i => i.Member).WithMany().HasForeignKey(i => i.MemberId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(i => i.MemberId).IsUnique();   // one link at a time for each person
+            e.HasIndex(i => i.TokenHash).IsUnique();
+            e.Property(i => i.TokenHash).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<ClaudeKey>(e =>
+        {
+            e.HasIndex(k => k.KeyHash).IsUnique();
+            e.Property(k => k.KeyHash).HasMaxLength(64);
+            e.HasIndex(k => new { k.TenantId, k.IdentityUserId }).IsUnique();   // one each, per household
+            e.HasOne(k => k.Member).WithMany().HasForeignKey(k => k.MemberId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Recipe>(e =>
+        {
+            e.Property(r => r.Name).HasMaxLength(300);
+            e.HasMany(r => r.Ingredients).WithOne(i => i.Recipe!)
+                .HasForeignKey(i => i.RecipeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(r => r.Steps).WithOne(s => s.Recipe!)
+                .HasForeignKey(s => s.RecipeId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MealPlan>(e =>
+        {
+            e.HasMany(p => p.Entries).WithOne(en => en.MealPlan!)
+                .HasForeignKey(en => en.MealPlanId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(p => p.Suggestions).WithOne(s => s.MealPlan!)
+                .HasForeignKey(s => s.MealPlanId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MealPlanEntry>()
+            .HasOne(en => en.Recipe).WithMany()
+            .HasForeignKey(en => en.RecipeId).OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ShoppingList>()
+            .HasMany(l => l.Lines).WithOne(li => li.ShoppingList!)
+            .HasForeignKey(li => li.ShoppingListId).OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ShoppingListLine>(e =>         // removing a member must not lose what is on the list
+        {
+            e.HasOne<HouseholdMember>().WithMany().HasForeignKey(l => l.ClaimedByMemberId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<HouseholdMember>().WithMany().HasForeignKey(l => l.GotByMemberId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<NeededItem>()                  // deleting a list must not lose what nobody bought
+            .HasOne(n => n.ShoppingListLine).WithMany()
+            .HasForeignKey(n => n.ShoppingListLineId).OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<OrderRecord>(e =>
+        {
+            e.HasMany(o => o.Items).WithOne(i => i.OrderRecord!)
+                .HasForeignKey(i => i.OrderRecordId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(o => o.Total).HasPrecision(10, 2);
+        });
+        modelBuilder.Entity<PurchasedItem>().Property(i => i.Price).HasPrecision(10, 2);
+
+        modelBuilder.Entity<OrderRun>(e =>
+        {
+            e.HasMany(o => o.Decisions).WithOne(d => d.OrderRun!)
+                .HasForeignKey(d => d.OrderRunId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<OrderDecision>().Property(d => d.Price).HasPrecision(10, 2);
+
+        modelBuilder.Entity<PlanRevision>()
+            .HasOne(r => r.MealPlan).WithMany().HasForeignKey(r => r.MealPlanId).OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<RecipeFavorite>(e =>
+        {
+            e.HasIndex(f => new { f.RecipeId, f.MemberId }).IsUnique();
+            e.HasOne(f => f.Recipe).WithMany().HasForeignKey(f => f.RecipeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(f => f.Member).WithMany().HasForeignKey(f => f.MemberId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Apply a tenant isolation filter to every TenantEntity-derived type.
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            if (typeof(TenantEntity).IsAssignableFrom(entityType.ClrType))
+            {
+                TenantFilterMethod.MakeGenericMethod(entityType.ClrType)
+                    .Invoke(this, [modelBuilder]);
+            }
+        }
+    }
+
+    private void ApplyTenantFilter<TEntity>(ModelBuilder modelBuilder) where TEntity : TenantEntity
+    {
+        modelBuilder.Entity<TEntity>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+    }
+
+    public override int SaveChanges()
+    {
+        Stamp();
+        return base.SaveChanges();
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        Stamp();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void Stamp()
+    {
+        var now = DateTimeOffset.UtcNow;
+
+        foreach (var entry in ChangeTracker.Entries<TenantEntity>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.Entity.CreatedAt = now;
+                entry.Entity.UpdatedAt = now;
+                if (entry.Entity.TenantId == Guid.Empty && _tenant.TenantId is { } tid)
+                    entry.Entity.TenantId = tid;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Household>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.Entity.CreatedAt = now;
+                entry.Entity.UpdatedAt = now;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+    }
+}

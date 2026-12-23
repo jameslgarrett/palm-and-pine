@@ -1,0 +1,222 @@
+using System.Net.Sockets;
+using MealPlanner.Tests;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using NpgsqlTypes;
+
+// One copy of the whole app serves every test, because starting containers is the slow part.
+// The tests share its database, so they run one after another.
+[assembly: AssemblyFixture(typeof(MealPlannerApp))]
+[assembly: CollectionBehavior(CollectionBehavior.CollectionPerAssembly)]
+
+namespace MealPlanner.Tests;
+
+/// <summary>
+/// Starts the real AppHost (Postgres, Redis, API, MCP server and web app) exactly as `aspire run` does, with three
+/// differences that keep it away from a copy you are using: an empty throwaway database, a free web port, and no way
+/// to call Claude or place an order. Planning runs a stand-in script that answers with a fixed plan, and recipe pages come
+/// from <see cref="RecipeSite"/>.
+/// </summary>
+public sealed class MealPlannerApp : IAsyncLifetime
+{
+    // Generous because the first run also downloads container images and npm packages.
+    private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(5);
+
+    /// <summary>True when the guide screenshots are being taken, which also needs the Aspire dashboard.</summary>
+    public static bool CapturingGuide => Environment.GetEnvironmentVariable("CAPTURE_GUIDE") == "1";
+
+    private DistributedApplication? _app;
+
+    public RecipeSite RecipeSite { get; } = new();
+
+    public DistributedApplication App => _app ?? throw new InvalidOperationException("The app has not started.");
+    public string WebUrl { get; private set; } = "";
+
+    /// <summary>The app model as the tests changed it, for checking that the safety changes were made.</summary>
+    public IReadOnlyList<IResource> Resources { get; private set; } = [];
+
+    public async ValueTask InitializeAsync()
+    {
+        await RecipeSite.StartAsync(FreePort());
+        var webPort = FreePort();
+        WebUrl = $"http://localhost:{webPort}";
+
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MealPlanner_AppHost>(
+            [
+                $"WEB_PORT={webPort}",
+                "DEV_TUNNEL=",   // whatever this computer has saved, a test never opens a way in from outside
+                $"Parameters:starter-password={DemoPassword}",   // instead of one that Aspire makes up and saves
+            ],
+            (options, _) => options.DisableDashboard = !CapturingGuide);
+
+        // Without its volume, Postgres starts empty and everything is gone when the tests end.
+        foreach (var resource in builder.Resources)
+            foreach (var mount in resource.Annotations.OfType<ContainerMountAnnotation>().ToList())
+                resource.Annotations.Remove(mount);
+
+        builder.CreateResourceBuilder<IResourceWithEnvironment>("apiservice")
+            .WithEnvironment("ClaudeCli__ExecutablePath", Path.Combine(Browser.RepositoryRoot, "tests", "MealPlanner.Tests", "claude-stand-in.sh"))
+            .WithEnvironment("Ordering__Enabled", "false")
+            .WithEnvironment("RecipePages__TestSite", RecipeSite.HostAndPort)   // the one private address it may read
+            .WithEnvironment("Kitchen__TimeZone", "UTC");   // the same "today" as the sample plan and the test browser
+
+        builder.Services.AddLogging(logging => logging
+            .AddFilter("Aspire", LogLevel.Warning)
+            // Every line the services write. WaitUntilHealthyAsync shows the ones that matter when a start fails.
+            .AddFilter($"{builder.Environment.ApplicationName}.Resources", LogLevel.None));
+
+        Resources = [.. builder.Resources];
+        _app = await builder.BuildAsync().WaitAsync(StartTimeout);
+        await _app.StartAsync().WaitAsync(StartTimeout);
+
+        foreach (var name in new[] { "apiservice", "mcp", "web" })
+            await WaitUntilHealthyAsync(name);
+        await ShareOutHouseholdsAsync();
+    }
+
+    /// <summary>What the first account of a new database can open.</summary>
+    public string[] StarterHouseholds { get; private set; } = [];
+
+    /// <summary>
+    /// A new database has one account, for both households. Most tests are about people who are in only one, so somebody else
+    /// takes its place in the second. The guide shows what a reader starts with, and leaves it as it is.
+    /// </summary>
+    private async Task ShareOutHouseholdsAsync()
+    {
+        using var starter = await SignInAsync(DemoEmail, DemoPassword);
+        StarterHouseholds = [.. (await starter.GetFromJsonAsync<JsonElement>("/api/my-tenants")).EnumerateArray().Select(h => h.GetProperty("name").GetString()!)];
+        if (CapturingGuide) return;
+
+        starter.DefaultRequestHeaders.Add("X-Active-Tenant", "home");
+        var member = (await starter.GetFromJsonAsync<JsonElement>("/api/members")).EnumerateArray().Single().GetProperty("id").GetGuid();
+        await RegisterAsync(HomeEmail, HomePassword);
+        await LinkAccountAsync(member, HomeEmail);
+        await ExecuteSqlAsync("""UPDATE "AspNetUsers" SET "IsAdmin" = true WHERE "Email" = $1""", HomeEmail);
+    }
+
+    /// <summary>Waits for a resource to pass its health checks, and shows its own log when it does not.</summary>
+    private async Task WaitUntilHealthyAsync(string name)
+    {
+        using var timeout = new CancellationTokenSource(StartTimeout);
+        try
+        {
+            await App.ResourceNotifications.WaitForResourceHealthyAsync(name, WaitBehavior.StopOnResourceUnavailable, timeout.Token);
+        }
+        catch (Exception ex)
+        {
+            var hint = name == "web" ? " The web app needs Node 20.19 or newer first on PATH (check with `node --version`)." : "";
+            throw new InvalidOperationException($"'{name}' did not become healthy.{hint}\n{await LastLogLinesAsync(name)}", ex);
+        }
+    }
+
+    private async Task<string> LastLogLinesAsync(string name)
+    {
+        var lines = new List<string>();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        try
+        {
+            await foreach (var batch in App.Services.GetRequiredService<ResourceLoggerService>().GetAllAsync(name).WithCancellation(timeout.Token))
+                lines.AddRange(batch.Select(l => l.Content));
+        }
+        catch (OperationCanceledException) { }
+        return string.Join('\n', lines.TakeLast(30));
+    }
+
+    /// <summary>An API client that is not signed in. HTTPS, because a redirect from HTTP would drop the sign-in header.</summary>
+    public HttpClient CreateApiClient() => App.CreateHttpClient("apiservice", "https");
+
+    /// <summary>An API client signed in as the one person this household starts with: "demo" or "home".</summary>
+    public Task<HttpClient> SignInAsync(string household = "demo") =>
+        household == "home" ? SignInAsync(HomeEmail, HomePassword) : SignInAsync(DemoEmail, DemoPassword);
+
+    public async Task<HttpClient> SignInAsync(string email, string password)
+    {
+        var client = CreateApiClient();
+        var response = await client.PostAsJsonAsync("/auth/login", new { email, password });
+        response.EnsureSuccessStatusCode();
+        var token = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        return client;
+    }
+
+    /// <summary>A brand-new account, which anyone can make for themselves. It belongs to no household.</summary>
+    public async Task<string> RegisterAsync(string? email = null, string password = NewAccountPassword)
+    {
+        email ??= $"new-{Guid.NewGuid():N}@example.com";
+        using var visitor = CreateApiClient();
+        (await visitor.PostAsJsonAsync("/auth/register", new { email, password })).EnsureSuccessStatusCode();
+        return email;
+    }
+
+    public async Task<HttpClient> SignInWithoutHouseholdAsync() => await SignInAsync(await RegisterAsync(), NewAccountPassword);
+
+    public const string NewAccountPassword = "New!Pass123";
+
+    /// <summary>A new account that was invited to these households, for tests about people who belong to one or more.</summary>
+    public async Task<string> RegisterMemberAsync(params string[] households)
+    {
+        var email = await RegisterAsync();
+        using var invited = await SignInAsync(email, NewAccountPassword);
+        foreach (var household in households)
+        {
+            using var member = await SignInAsync(household);
+            var (_, token) = await InvitationTests.InviteNewPersonAsync(member, "Test Relative");
+            (await invited.PostAsJsonAsync("/api/invitations/accept", new { token })).EnsureSuccessStatusCode();
+        }
+        return email;
+    }
+
+    /// <summary>Changes the throwaway database directly, for what can't be done from outside, such as letting time pass.</summary>
+    public async Task<int> ExecuteSqlAsync(string sql, params object[] values)
+    {
+        await using var database = NpgsqlDataSource.Create(await App.GetConnectionStringAsync("mealplannerdb") ?? throw new InvalidOperationException("No database."));
+        await using var command = database.CreateCommand(sql);
+        foreach (var value in values) command.Parameters.Add(new() { Value = value });
+        return await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
+    /// Connects an account to a member of a household, or a member to no account. An invitation only connects a member who has
+    /// no account yet, so this goes straight into the throwaway database.
+    /// </summary>
+    public async Task LinkAccountAsync(Guid member, string? email)
+    {
+        await using var database = NpgsqlDataSource.Create((await App.GetConnectionStringAsync("mealplannerdb"))!);
+        await using var command = database.CreateCommand("""
+            UPDATE "Members" SET "IdentityUserId" = (SELECT "Id" FROM "AspNetUsers" WHERE "Email" = $1) WHERE "Id" = $2
+            """);
+        command.Parameters.Add(new() { Value = (object?)email ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
+        command.Parameters.Add(new() { Value = member });
+        if (await command.ExecuteNonQueryAsync() != 1) throw new InvalidOperationException("There is no such member.");
+    }
+
+    /// <summary>Starts the API again on the same database, as a new version or a restarted computer does.</summary>
+    public async Task RestartApiAsync()
+    {
+        var result = await App.ResourceCommands.ExecuteCommandAsync("apiservice", KnownResourceCommands.RestartCommand);
+        if (!result.Success) throw new InvalidOperationException($"The API did not restart. {result.Message}");
+        await WaitUntilHealthyAsync("apiservice");
+    }
+
+    // The first account of a new database (see README.md). In the tests it is in the sample household only.
+    public const string DemoEmail = "admin@home.local";
+    public const string DemoPassword = "Tests!Only123";
+
+    // Who the tests put in the other household.
+    public const string HomeEmail = "someone@home.local";
+    public const string HomePassword = "Tests!Only456";
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_app is not null) await _app.DisposeAsync();
+        await RecipeSite.DisposeAsync();
+    }
+
+    private static int FreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+}

@@ -1,0 +1,70 @@
+import { useEffect, useState } from 'react'
+import { api, type RecipeSummary } from './api'
+import { FoodImage } from './foodImage'
+import { fmtMins, TIME_OPTIONS, totalMins } from './time'
+import { Icon } from './Icon'
+import { Chip, Note, PopUp, SearchField, Sheet } from './ui'
+
+// Searchable / filterable recipe picker. Calls onPick(recipeId, name) when a recipe is chosen.
+export function RecipePickerModal({ title, onPick, onClose }: {
+  title: string
+  onPick: (recipeId: string, name: string) => void
+  onClose: () => void
+}) {
+  const [q, setQ] = useState('')
+  const [protein, setProtein] = useState('')
+  const [maxMinutes, setMaxMinutes] = useState(0)
+  const [favsOnly, setFavsOnly] = useState(false)
+  const [proteins, setProteins] = useState<string[]>([])
+  const [myFavs, setMyFavs] = useState<Set<string>>(new Set())
+  const [items, setItems] = useState<RecipeSummary[]>([])
+  const [loaded, setLoaded] = useState(false)
+
+  useEffect(() => {
+    api.recipeProteins().then(setProteins).catch(() => {})
+    api.myFavorites().then((ids) => setMyFavs(new Set(ids))).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    let ignore = false   // set when the search changes, so that a late answer doesn't replace the new one's
+    const t = setTimeout(() => {
+      api.recipes({ query: q || undefined, protein: protein || undefined, maxMinutes: maxMinutes || undefined })
+        .catch(() => [])
+        .then((found) => { if (!ignore) { setItems(found); setLoaded(true) } })
+    }, 200)
+    return () => { ignore = true; clearTimeout(t) }
+  }, [q, protein, maxMinutes])
+
+  const shown = favsOnly ? items.filter((r) => myFavs.has(r.id)) : items
+
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <div className="space-y-2 px-4 pb-3">
+        <SearchField label="Search recipes" value={q} onChange={setQ} autoFocus />
+        <div className="flex flex-wrap gap-2">
+          <PopUp label="Protein" value={protein} onChange={setProtein} active={!!protein}>
+            <option value="">All Proteins</option>
+            {proteins.map((p) => <option key={p} value={p}>{p}</option>)}
+          </PopUp>
+          <PopUp label="Total time" value={maxMinutes} onChange={(v) => setMaxMinutes(Number(v))} active={maxMinutes > 0}>
+            {TIME_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </PopUp>
+          <Chip on={favsOnly} onClick={() => setFavsOnly((v) => !v)}><Icon name="heart" filled={favsOnly} className="size-4" />Favorites</Chip>
+        </div>
+      </div>
+
+      <div className="grid auto-rows-max grid-cols-2 gap-3 overflow-y-auto px-4 pb-5 short:overflow-visible">
+        {shown.map((r) => (
+          <button key={r.id} type="button" onClick={() => onPick(r.id, r.name)} className="card flex flex-col overflow-hidden text-left">
+            <FoodImage name={r.name} imageUrl={r.imageUrl} className="h-24" emojiClass="text-4xl" />
+            <div className="p-3">
+              <div className="text-subhead font-semibold">{r.name}</div>
+              <div className="text-footnote text-secondary">{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}</div>
+            </div>
+          </button>
+        ))}
+        {shown.length === 0 && <div className="col-span-2"><Note>{loaded ? 'No recipes match.' : 'Loading…'}</Note></div>}
+      </div>
+    </Sheet>
+  )
+}

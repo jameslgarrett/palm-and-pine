@@ -1,0 +1,286 @@
+import { saveBlob } from './download'
+import { accessToken, endSignIn, isRunningOut, renewSignIn, startSignIn } from './signIn'
+
+function authHeaders(): Record<string, string> {
+  const h: Record<string, string> = {}
+  const token = accessToken()
+  const active = localStorage.getItem('activeTenant')
+  if (token) h['Authorization'] = `Bearer ${token}`
+  if (active) h['X-Active-Tenant'] = active
+  return h
+}
+
+/** Sends a request as the signed-in person. A sign-in that has run out is renewed first, or when the server refuses it. */
+async function send(address: string, init?: RequestInit): Promise<Response> {
+  const request = () => fetch(address, { ...init, headers: { ...authHeaders(), ...(init?.headers ?? {}) } })
+  const unauthorized = () => new Error('unauthorized')
+
+  const old = accessToken()
+  if (old && isRunningOut() && !(await renewSignIn(old))) throw unauthorized()
+
+  const used = accessToken()
+  let res = await request()
+  if (res.status === 401 && used && (await renewSignIn(used))) {
+    res = await request()
+    if (res.status === 401) endSignIn()
+  }
+  if (res.status === 401) throw unauthorized()
+  return res
+}
+
+/** The server answered, but not with what was asked for. When it can't be reached at all, fetch throws an error of its own. */
+export class HttpError extends Error {
+  status: number
+  constructor(res: Response) { super(`${res.status} ${res.statusText}`); this.status = res.status }
+}
+
+async function http<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await send(`/api${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) } })
+  if (!res.ok) throw new HttpError(res)
+  if (res.status === 204) return undefined as T
+  return (await res.json()) as T
+}
+
+/** Server-sent events, until the server or `signal` ends them. The browser's own EventSource can't send our sign-in. */
+async function* events(path: string, signal: AbortSignal): AsyncGenerator<{ type: string; data: string }> {
+  const res = await send(`/api${path}`, { signal })
+  if (!res.ok || !res.body) throw new HttpError(res)
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return
+    const complete = (text + decoder.decode(value, { stream: true })).split('\n\n')
+    text = complete.pop()!   // the start of an event that is still arriving
+    for (const event of complete) {
+      const field = (name: string) => event.split('\n').find((line) => line.startsWith(`${name}: `))?.slice(name.length + 2) ?? ''
+      yield { type: field('event'), data: field('data') }
+    }
+  }
+}
+
+// Fetch a server-generated file (e.g. a PDF) with auth and save it. The filename
+// comes from the response's Content-Disposition; `fallback` is used if absent.
+async function download(path: string, fallback: string): Promise<void> {
+  const res = await send(`/api${path}`)
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+  const cd = res.headers.get('Content-Disposition') ?? ''
+  const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd)
+  const name = m ? decodeURIComponent(m[1]) : fallback
+  saveBlob(name, await res.blob())
+}
+
+// ---- auth helpers ----
+export async function login(email: string, password: string): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+  } catch {
+    throw new Error('unreachable') // network/proxy error — not a credential problem
+  }
+  if (res.status === 400 || res.status === 401) throw new Error('invalid')
+  if (!res.ok) throw new Error('unreachable')
+  startSignIn(email, await res.json())
+}
+
+/** The server's reasons for refusing, by its own code for each, such as `PasswordTooShort`. */
+export class Refusal extends Error {
+  reasons: Record<string, string[]>
+  constructor(reasons: Record<string, string[]>) { super('refused'); this.reasons = reasons }
+}
+
+async function throwRefusal(res: Response): Promise<never> {
+  const reasons = res.status === 400 ? (await res.json().catch(() => null))?.errors : null
+  throw reasons ? new Refusal(reasons) : new Error(`${res.status} ${res.statusText}`)
+}
+
+/** Makes an account. It belongs to no household until it accepts an invitation. */
+export async function register(email: string, password: string): Promise<void> {
+  const res = await fetch('/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+  if (!res.ok) await throwRefusal(res)
+}
+
+export async function changePassword(oldPassword: string, newPassword: string): Promise<void> {
+  const res = await send('/auth/manage/info', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ oldPassword, newPassword }),
+  })
+  if (!res.ok) await throwRefusal(res)
+  // From now on no sign-in of this account can be renewed, on any device. Start a new one here, so this device stays signed
+  // in. If that fails the password has still changed, and the sign-in page comes within the hour.
+  const { email } = await res.json()
+  await login(email, newPassword).catch(() => {})
+}
+export function getActiveTenant() {
+  return localStorage.getItem('activeTenant') ?? ''
+}
+export function setActiveTenant(subdomain: string) {
+  localStorage.setItem('activeTenant', subdomain)
+}
+export async function ssoProviders(): Promise<string[]> {
+  try {
+    const res = await fetch('/auth/providers')
+    return res.ok ? await res.json() : []
+  } catch {
+    return []
+  }
+}
+
+// ---- types ----
+export type Tenant = { id: string; name: string; subdomain: string; isActive: boolean }
+export type RecipeSummary = {
+  id: string; name: string; prepMinutes: number; cookMinutes: number; isLowCarb: boolean
+  tags: string[]; timesCooked: number; sourceUrl?: string | null
+  imageUrl?: string | null; primaryProtein?: string | null; lastCookedAt?: string | null
+  favoritedBy?: string[]
+}
+export type RecipeFilters = { query?: string; tag?: string; protein?: string; maxMinutes?: number; cookedFrom?: string; cookedTo?: string; favoritedBy?: string }
+export type KitchenLink = { token: string | null; lanHost: string | null }
+// `key` is only there in the answer that made it.
+export type ClaudeKey = { madeAt: string | null; address: string; key?: string }
+export type EnrichResult = { scanned: number; images: number; times: number; next: string | null }
+export type ManualEntry = { date: string; slot: string; recipeId: string; isEasyNight: boolean }
+export type Ingredient = { name: string; amount?: string; category: string; optional: boolean }
+export type Step = { order: number; text: string; timerMinutes?: number }
+export type Recipe = RecipeSummary & {
+  description?: string; defaultServings?: number | null; notes?: string | null; ingredients: Ingredient[]; steps: Step[]
+}
+// A recipe as the form saves it. An empty protein or category lets the server work it out.
+export type RecipeInput = {
+  name: string; primaryProtein: string | null; prepMinutes: number; cookMinutes: number; servings: number | null; isLowCarb: boolean
+  ingredients: { name: string; amount?: string | null; category: string; optional: boolean }[]
+  steps: { text: string; timerMinutes?: number | null }[]
+  notes: string | null; tags: string[]; sourceUrl: string | null; imageUrl: string | null
+}
+export type RecipeImport = { sourceUrl: string; recipe: RecipeInput | null; alreadySaved: { id: string; name: string } | null; problem: string | null }
+export type RecipeMeal = { date: string; slot: string; isLeftover: boolean }
+export type PlanEntry = { id: string; date: string; slot: string; recipeId: string; recipe?: RecipeSummary; isEasyNight: boolean; isLeftover: boolean }
+export type Plan = { id: string; weekStart: string; status: string; entries: PlanEntry[]; diningOutDates: string[] }
+export type PlanRevision = { feedback: string; summary: string; createdAt: string }
+export type Profile = {
+  lowCarb: boolean; includeLunch: boolean; includeBreakfast: boolean
+  storeBrandByDefault: boolean; dislikes: string[]; appliances: string[]; notes?: string | null
+  salesAdUrl?: string | null; pantryStaples: string[]
+}
+export type Member = {
+  id: string; name: string; email?: string | null
+  likes: string[]; dislikes: string[]; dietaryRestrictions: string[]; awayDays: string[]
+  signInEmail: string | null; invitedUntil: string | null // neither: can't sign in, and no open invitation
+}
+export type InvitationLink = { token: string; expiresAt: string; lanHost: string | null }
+export type Invitation = { household: string; member: string; alreadyMember: boolean }
+export type MemberInput = { name: string; email?: string | null; likes: string[]; dislikes: string[]; dietaryRestrictions: string[] }
+export type ApplianceItem = { id: string; name: string }
+// Someone in the household, for the person who is signed in. `claimedBy` is getting the item, `gotBy` has it in the cart.
+export type Shopper = { name: string; you: boolean }
+export type ShoppingItem = {
+  id: string; name: string; amount?: string | null; storeBrand: boolean; alreadyHave: boolean; fromShortcut: boolean
+  claimedBy?: Shopper | null; gotBy?: Shopper | null
+}
+export type ShoppingCategory = { category: string; items: ShoppingItem[] }
+export type ShoppingStore = { store: string; categories: ShoppingCategory[] }
+export type ShoppingItemFull = ShoppingItem & { id: string; category: string; store: string; alreadyHave: boolean }
+// `readAt` tells which of two answers is the later one. `together`: more than one person can sign in to this household.
+export type ShoppingList = { listId: string; readAt: number; together: boolean; grouped: ShoppingStore[] }
+export type OrderDecision = { itemName: string; store: string; choseStoreBrand: boolean; price?: number | null; reason: string }
+export type OrderRun = { runId: string; status: string; startedAt: string; finishedAt?: string | null; summary?: string | null; decisions: OrderDecision[] }
+
+export const api = {
+  myTenants: () => http<Tenant[]>('/my-tenants'),
+  currentPlan: () => http<Plan | undefined>('/plans/current'),
+  planByWeek: (weekStart: string) => http<Plan | undefined>(`/plans/week/${weekStart}`),
+  plan: (id: string) => http<Plan>(`/plans/${id}`),
+  recipes: (f: RecipeFilters = {}) => {
+    const p = new URLSearchParams()
+    if (f.query) p.set('query', f.query)
+    if (f.tag) p.set('tag', f.tag)
+    if (f.protein) p.set('protein', f.protein)
+    if (f.maxMinutes) p.set('maxMinutes', String(f.maxMinutes))
+    if (f.cookedFrom) p.set('cookedFrom', f.cookedFrom)
+    if (f.cookedTo) p.set('cookedTo', f.cookedTo)
+    if (f.favoritedBy) p.set('favoritedBy', f.favoritedBy)
+    return http<RecipeSummary[]>(`/recipes?${p.toString()}`)
+  },
+  recipeProteins: () => http<string[]>('/recipes/proteins'),
+  myFavorites: () => http<string[]>('/recipes/favorites'),
+  toggleFavorite: (id: string) => http<{ favorited: boolean }>(`/recipes/${id}/favorite`, { method: 'POST' }),
+  // Fill in missing prep/cook times + photos from recipes' source pages. One batch per call; pass `next` back as `after`.
+  enrichRecipes: (after: string | null = null) =>
+    http<EnrichResult>(`/recipes/enrich-images${after ? `?after=${after}` : ''}`, { method: 'POST' }),
+  deleteImagelessRecipes: (force = false) =>
+    http<{ deleted: number; skippedInUse: number; plansDeleted: number }>(`/recipes/without-image${force ? '?force=true' : ''}`, { method: 'DELETE' }),
+  createManualPlan: (weekStart: string, entries: ManualEntry[]) =>
+    http<{ planId: string }>('/plans/manual', { method: 'POST', body: JSON.stringify({ weekStart, entries }) }),
+  recipe: (id: string) => http<Recipe>(`/recipes/${id}`),
+  importRecipe: (url: string) => http<RecipeImport>('/recipes/import', { method: 'POST', body: JSON.stringify({ url }) }),
+  addRecipe: (r: RecipeInput) => http<{ id: string }>('/recipes', { method: 'POST', body: JSON.stringify(r) }),
+  updateRecipe: (id: string, r: RecipeInput) => http<{ id: string }>(`/recipes/${id}`, { method: 'PUT', body: JSON.stringify(r) }),
+  recipeMeals: (id: string) => http<RecipeMeal[]>(`/recipes/${id}/meals`),
+  deleteRecipe: (id: string, removeMeals: boolean) => http(`/recipes/${id}?removeMeals=${removeMeals}`, { method: 'DELETE' }),
+  recipeJsonLd: (id: string) => http<object>(`/recipes/${id}/jsonld`),
+  kitchenLink: () => http<KitchenLink>('/kitchen-link'),
+  createKitchenLink: () => http<KitchenLink>('/kitchen-link', { method: 'POST' }),   // also replaces an existing link
+  deleteKitchenLink: () => http('/kitchen-link', { method: 'DELETE' }),
+  claudeKey: () => http<ClaudeKey>('/claude-key'),
+  createClaudeKey: () => http<ClaudeKey>('/claude-key', { method: 'POST' }),   // also replaces an existing key
+  deleteClaudeKey: () => http('/claude-key', { method: 'DELETE' }),
+  generate: (weekStart?: string, instructions?: string) =>
+    http<{ generating: boolean; weekStart: string }>('/plans/generate', { method: 'POST', body: JSON.stringify({ weekStart, instructions }) }),
+  generationStatus: () => http<{ generating: boolean; weekStart: string | null; progress: string[] }>('/plans/generation-status'),
+  refine: (planId: string, feedback: string) => http(`/plans/${planId}/refine`, { method: 'POST', body: JSON.stringify({ feedback }) }),
+  planRevisions: (planId: string) => http<PlanRevision[]>(`/plans/${planId}/revisions`),
+  deletePlan: (planId: string) => http(`/plans/${planId}`, { method: 'DELETE' }),
+  markDiningOut: (planId: string, date: string, diningOut: boolean) =>
+    http(`/plans/${planId}/dining-out`, { method: 'POST', body: JSON.stringify({ date, diningOut }) }),
+  addSuggestion: (planId: string, body: Record<string, unknown>) =>
+    http(`/plans/${planId}/suggestions`, { method: 'POST', body: JSON.stringify(body) }),
+  swapEntry: (planId: string, entryId: string, recipeId: string) =>
+    http(`/plans/${planId}/entries/${entryId}/recipe`, { method: 'PUT', body: JSON.stringify({ recipeId }) }),
+  shoppingList: (planId: string, rebuild = false) => http<ShoppingList>(`/plans/${planId}/shopping-list${rebuild ? '?rebuild=true' : ''}`),
+  // Server-rendered PDFs (QuestPDF). Each sets its own download filename via Content-Disposition.
+  planPdf: (planId: string) => download(`/plans/${planId}/pdf`, 'meal-plan.pdf'),
+  menuPdf: (planId: string) => download(`/plans/${planId}/menu-pdf`, 'menu.pdf'),
+  groceryPdf: (planId: string) => download(`/plans/${planId}/shopping-list/pdf`, 'grocery-list.pdf'),
+  recipePdf: (recipeId: string) => download(`/recipes/${recipeId}/pdf`, 'recipe.pdf'),
+  setHave: (planId: string, lineId: string, alreadyHave: boolean) =>
+    http(`/plans/${planId}/shopping-list/have`, { method: 'PUT', body: JSON.stringify({ lineId, alreadyHave }) }),
+  // Shopping together. Both answer with the list as it is afterwards, because somebody else may have been first.
+  setGot: (planId: string, lineId: string, got: boolean) =>
+    http<ShoppingList>(`/plans/${planId}/shopping-list/got`, { method: 'PUT', body: JSON.stringify({ lineId, got }), signal: AbortSignal.timeout(10_000) }),
+  setClaims: (planId: string, lineIds: string[], claimed: boolean, takeOver: boolean) =>
+    http<ShoppingList>(`/plans/${planId}/shopping-list/claims`, { method: 'PUT', body: JSON.stringify({ lineIds, claimed, takeOver }), signal: AbortSignal.timeout(10_000) }),
+  watchShoppingList: (planId: string, signal: AbortSignal) => events(`/plans/${planId}/shopping-list/live`, signal),
+  startOrder: (planId: string) => http<{ runId: string }>(`/plans/${planId}/order`, { method: 'POST' }),
+  orderRun: (planId: string) => http<OrderRun | undefined>(`/plans/${planId}/order`),
+  submitReview: (planId: string) => http(`/plans/${planId}/submit-review`, { method: 'POST' }),
+  finalize: (planId: string) => http(`/plans/${planId}/finalize`, { method: 'POST' }),
+  getProfile: () => http<Profile>('/profile'),
+  saveProfile: (p: Profile) => http<Profile>('/profile', { method: 'PUT', body: JSON.stringify(p) }),
+  members: () => http<Member[]>('/members'),
+  addMember: (m: MemberInput) => http('/members', { method: 'POST', body: JSON.stringify(m) }),
+  updateMember: (id: string, m: MemberInput) => http(`/members/${id}`, { method: 'PUT', body: JSON.stringify(m) }),
+  deleteMember: (id: string) => http(`/members/${id}`, { method: 'DELETE' }),
+  invite: (id: string) => http<InvitationLink>(`/members/${id}/invitation`, { method: 'POST' }), // also replaces an earlier link
+  cancelInvitation: (id: string) => http(`/members/${id}/invitation`, { method: 'DELETE' }),
+  openInvitation: (token: string) => http<Invitation>('/invitations/open', { method: 'POST', body: JSON.stringify({ token }) }),
+  acceptInvitation: (token: string) => http<{ subdomain: string }>('/invitations/accept', { method: 'POST', body: JSON.stringify({ token }) }),
+  addAway: (id: string, date: string) => http(`/members/${id}/away`, { method: 'POST', body: JSON.stringify({ date }) }),
+  removeAway: (id: string, date: string) => http(`/members/${id}/away/${date}`, { method: 'DELETE' }),
+  me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null }>('/me'),
+  updateMe: (firstName: string, lastName: string, email: string) =>
+    http<{ firstName: string | null; lastName: string | null; email: string | null }>('/me', { method: 'PUT', body: JSON.stringify({ firstName, lastName, email }) }),
+  uploadPhoto: (dataUrl: string) => http('/me/photo', { method: 'PUT', body: JSON.stringify({ photo: dataUrl }) }),
+  appliances: () => http<ApplianceItem[]>('/appliances'),
+  addAppliance: (name: string) => http('/appliances', { method: 'POST', body: JSON.stringify({ name }) }),
+  deleteAppliance: (id: string) => http(`/appliances/${id}`, { method: 'DELETE' }),
+}

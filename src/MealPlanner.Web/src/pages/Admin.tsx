@@ -1,0 +1,74 @@
+import { useEffect, useState } from 'react'
+import { api, type ApplianceItem } from '../api'
+import { Icon } from '../Icon'
+import { Group, Page, Placeholder } from '../ui'
+
+// Master-admin area — platform-wide catalogs, role-gated (not the per-household settings page).
+export default function Admin() {
+  const [allowed, setAllowed] = useState<boolean | null>(null)
+  const [catalog, setCatalog] = useState<ApplianceItem[]>([])
+  const [newApp, setNewApp] = useState('')
+  const [err, setErr] = useState('')
+
+  async function loadCatalog() { setCatalog(await api.appliances()) }
+
+  useEffect(() => {
+    api.me()
+      .then((m) => { setAllowed(m.isAdmin); if (m.isAdmin) loadCatalog() })
+      .catch(() => setAllowed(false))
+  }, [])
+
+  if (allowed === null) return <Placeholder title="Master Admin">Loading…</Placeholder>
+  if (!allowed) return <Placeholder title="Master Admin">You don’t have access to this area.</Placeholder>
+
+  async function purgeImageless(force: boolean) {
+    const msg = force
+      ? 'Force delete: this also DELETES every plan that uses one of the removed recipes. Recipes someone added or edited are kept. Continue?'
+      : 'Delete recipes that have no image and are not used by a plan? Recipes someone added or edited are kept.'
+    if (!confirm(msg)) return
+    setErr('')
+    try {
+      const r = await api.deleteImagelessRecipes(force)
+      alert(`Deleted ${r.deleted} recipe(s)${force ? ` and ${r.plansDeleted} plan(s)` : `, skipped ${r.skippedInUse} still in use`}.`)
+    } catch { setErr('Could not delete recipes.') }
+  }
+
+  async function addAppliance() {
+    const name = newApp.trim()
+    if (!name) return
+    setErr('')
+    try { await api.addAppliance(name); setNewApp(''); await loadCatalog() }
+    catch { setErr('Could not add (duplicate or not permitted).') }
+  }
+  async function remove(id: string) {
+    setErr('')
+    try { await api.deleteAppliance(id); await loadCatalog() }
+    catch { setErr('Could not remove.') }
+  }
+
+  return (
+    <Page title="Master Admin" subtitle="Settings for every household. Only administrators see this.">
+      <Group title="Appliance Catalog" footer="The appliances every household can choose from in its settings.">
+        <div className="flex flex-wrap gap-2 p-4">
+          {catalog.map((a) => (
+            <span key={a.id} className="inline-flex items-center rounded-full bg-fill pl-4 text-subhead">
+              {a.name}
+              <button type="button" onClick={() => remove(a.id)} aria-label={`Remove ${a.name}`} className="icon-btn text-secondary"><Icon name="x" className="size-4" /></button>
+            </span>
+          ))}
+          {catalog.length === 0 && <span className="text-subhead text-secondary">The catalog is empty.</span>}
+        </div>
+        <form onSubmit={(e) => { e.preventDefault(); addAppliance() }} className="flex gap-2 p-4">
+          <input value={newApp} onChange={(e) => setNewApp(e.target.value)} placeholder="Sous vide" aria-label="New appliance" className="field min-w-0 flex-1 rounded-full" />
+          <button type="submit" disabled={!newApp.trim()} className="btn bg-tint-fill text-white">Add</button>
+        </form>
+      </Group>
+      {err && <p role="alert" className="px-4 text-subhead text-red">{err}</p>}
+
+      <Group title="Library Maintenance" footer="Removes recipes that have no image. Recipes someone added or edited in the app are kept. Force delete also deletes any plans that use the removed ones.">
+        <button type="button" onClick={() => purgeImageless(false)} className="block min-h-12 w-full px-4 text-left text-red">Delete Unused Recipes Without Images</button>
+        <button type="button" onClick={() => purgeImageless(true)} className="block min-h-12 w-full px-4 text-left text-red">Force Delete, Including Their Plans</button>
+      </Group>
+    </Page>
+  )
+}

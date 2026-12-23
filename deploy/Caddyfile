@@ -1,0 +1,30 @@
+# Wildcard reverse proxy: every *.mealplan.<yourdomain> subdomain → the app.
+# Adding a household = a new tenant row; NO change here (wildcard covers all).
+# Caddy auto-provisions wildcard TLS via DNS-01 (configure your DNS provider plugin).
+#
+# Replace <yourdomain> and set the API/Web upstreams to the published ports.
+
+*.mealplan.<yourdomain> {
+	# REST API + kitchen link pages (Apple HomeView, see docs/homeview.md)
+	@api path /api/* /kitchen/*
+	handle @api {
+		reverse_proxy localhost:8080   # MealPlanner.ApiService
+	}
+
+	# MCP endpoint for Claude Desktop
+	# Every request needs the key a member made in Household settings (docs/claude-desktop.md). Leave this out if nobody
+	# uses Claude Desktop away from the computer that runs the app.
+	@mcp path /mcp*
+	handle @mcp {
+		reverse_proxy localhost:8081   # MealPlanner.Mcp
+	}
+
+	# Everything else → the React PWA (static build or vite preview)
+	handle {
+		reverse_proxy localhost:5173   # MealPlanner.Web
+	}
+
+	tls {
+		dns <your-dns-provider> {env.DNS_API_TOKEN}
+	}
+}

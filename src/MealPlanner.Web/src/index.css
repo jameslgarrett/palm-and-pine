@@ -1,0 +1,234 @@
+@import "tailwindcss";
+
+/* Short screens: Apple HomeView's Safari is 448x364, and phones on their side are similar. */
+@custom-variant short (@media (max-height: 30rem));
+/* Room for the tab bar at the top, as on iPad and Mac. */
+@custom-variant wide (@media (min-width: 48rem) and (min-height: 30.01rem));
+
+/* Apple's system colors by role. Text grays and hues use the higher-contrast variants so small text stays readable.
+   Use these names (bg-card, text-secondary, text-tint...) instead of palette colors, so dark mode keeps working. */
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", Arial, sans-serif;
+
+  --color-canvas: #f2f2f7;
+  --color-card: #ffffff;
+  --color-label: #000000;
+  --color-secondary: #636366;
+  --color-line: rgb(60 60 67 / 0.18);
+  --color-fill: rgb(120 120 128 / 0.14);
+  --color-thumb: #ffffff;
+  --color-bar: rgb(255 255 255 / 0.72);
+  --color-tint: #005fbe;
+  --color-tint-fill: #0071e3;
+  --color-switch: #34c759;
+  --color-green: #1f7a35;
+  --color-orange: #b93000;
+  --color-red: #d70015;
+  --color-pink: #d30f45;
+
+  /* iOS text styles */
+  --text-large-title: 2.125rem;
+  --text-large-title--line-height: 2.5rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.75rem;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.375rem;
+  --text-subhead: 0.9375rem;
+  --text-subhead--line-height: 1.25rem;
+  --text-footnote: 0.8125rem;
+  --text-footnote--line-height: 1.125rem;
+  --text-caption: 0.6875rem;
+  --text-caption--line-height: 0.875rem;
+}
+
+:root { color-scheme: light; }
+:root:has([data-paper]) { --color-canvas: #ffffff; }
+
+/* Dark follows the device. Paper stays light: printing, and the print previews (data-paper). */
+@media screen and (prefers-color-scheme: dark) {
+  :root:not(:has([data-paper])) {
+    color-scheme: dark;
+    --color-canvas: #000000;
+    --color-card: #1c1c1e;
+    --color-label: #ffffff;
+    --color-secondary: #aeaeb2;
+    --color-line: rgb(84 84 88 / 0.6);
+    --color-fill: rgb(120 120 128 / 0.3);
+    --color-thumb: #636366;
+    --color-bar: rgb(44 44 46 / 0.72);
+    --color-tint: #5aa9ff;
+    --color-switch: #30d158;
+    --color-green: #30d158;
+    --color-orange: #ffb340;
+    --color-red: #ff6961;
+    --color-pink: #ff6482;
+  }
+  /* Sheets and menus are a step lighter, so their edges show against black. */
+  .raised { --color-canvas: #1c1c1e; --color-card: #2c2c2e; }
+}
+
+@layer base {
+  body { background: var(--color-canvas); color: var(--color-label); font-size: var(--text-body); line-height: var(--text-body--line-height); -webkit-text-size-adjust: 100%; }
+  a, button, summary, select, input, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  button:not(:disabled), summary, select { cursor: pointer; }
+  a:active, button:not(:disabled):active { opacity: 0.6; }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--color-tint) 60%, transparent); outline-offset: 2px; }
+  /* On touch screens the cursor already shows which text field is active, as in iOS. */
+  @media (pointer: coarse) { input:not([type='checkbox']):focus-visible, textarea:focus-visible { outline: none; } }
+  ::placeholder { color: var(--color-secondary); opacity: 1; }
+}
+
+/* Translucent material for bars and floating controls. */
+@utility glass {
+  background: var(--color-bar);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 0 0 0.5px var(--color-line), 0 6px 24px rgb(0 0 0 / 0.12);
+  @media (prefers-reduced-transparency: reduce) { background: var(--color-card); backdrop-filter: none; }
+}
+
+/* The same material on top of a photo: always dark, with white content. */
+@utility glass-photo {
+  background: rgb(60 60 64 / 0.68);
+  color: #ffffff;
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.35);
+  @media (prefers-reduced-transparency: reduce) { background: rgb(44 44 46); backdrop-filter: none; }
+}
+
+/* Caption at the bottom of a photo. The shade grows with the text, so white text stays readable on bright photos. */
+@utility photo-caption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 4rem 1rem 0.875rem;
+  color: #ffffff;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.62) calc(100% - 4rem), transparent);
+}
+
+@utility card {
+  background: var(--color-card);
+  border-radius: 1.5rem;
+}
+
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding-inline: 1.25rem;
+  border-radius: 9999px;
+  font-weight: 600;
+  text-align: center;
+  &:disabled { opacity: 0.4; }
+}
+
+@utility icon-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 9999px;
+  &:disabled { opacity: 0.4; }
+}
+
+/* Text input. 17px text also stops iPhone Safari from zooming in on focus. */
+@utility field {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--color-fill);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  &:disabled { opacity: 0.5; }
+}
+
+/* Text input that fills a row of an inset list. */
+@utility row-field {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.8125rem 1rem;
+  background: transparent;
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  &:focus-visible { outline-offset: -3px; border-radius: 1.5rem; }
+}
+
+/* Finger-sized hit area for small text buttons, on touch screens only. */
+@utility tap {
+  @media (pointer: coarse) {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@layer components {
+  /* iOS switch and Reminders-style round checkbox, on real checkboxes. */
+  .switch {
+    appearance: none; flex-shrink: 0; position: relative; width: 3.1875rem; height: 1.9375rem; border-radius: 9999px;
+    background: var(--color-fill); transition: background-color 0.2s; cursor: pointer;
+  }
+  .switch::after {
+    content: ''; position: absolute; inset: 0.125rem auto auto 0.125rem; width: 1.6875rem; height: 1.6875rem; border-radius: 9999px;
+    background: #ffffff; box-shadow: 0 2px 6px rgb(0 0 0 / 0.2); transition: transform 0.2s;
+  }
+  .switch:checked { background: var(--color-switch); }
+  .switch:checked::after { transform: translateX(1.25rem); }
+
+  .check {
+    appearance: none; flex-shrink: 0; width: 1.5rem; height: 1.5rem; border-radius: 9999px; cursor: pointer;
+    border: 1.5px solid var(--color-secondary);
+  }
+  .check:checked {
+    border-color: var(--color-tint-fill);
+    background: var(--color-tint-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 12.5l3.5 3.5 7.5-8'/%3E%3C/svg%3E") center / 100%;
+  }
+
+  /* Tab bar: floats at the bottom on phones and at the top on iPad and Mac. On short screens it sits at the end of the page. */
+  .tabbar {
+    position: fixed; z-index: 20; left: 50%; bottom: max(0.75rem, env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: flex; width: min(100% - 1.5rem, 28rem); padding: 0.25rem; border-radius: 9999px;
+  }
+  .tabbar a {
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0.125rem; padding: 0.4375rem 0;
+    border-radius: 9999px; font-size: 0.625rem; line-height: 0.75rem; font-weight: 600; white-space: nowrap;
+  }
+  .tabbar a[aria-current='page'] { color: var(--color-tint); background: var(--color-fill); }
+  @media (min-width: 48rem) and (min-height: 30.01rem) {
+    .tabbar { bottom: auto; top: max(0.75rem, env(safe-area-inset-top)); width: auto; }
+    .tabbar a { flex: none; flex-direction: row; gap: 0.375rem; padding: 0.5rem 0.875rem; font-size: 0.875rem; line-height: 1.25rem; }
+    .tabbar svg { width: 1.125rem; height: 1.125rem; }
+  }
+  @media (max-height: 30rem) {
+    .tabbar { position: static; transform: none; margin: 0 auto 0.75rem; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  .animate-spin { animation-duration: 1.5s !important; }
+}
+
+/* Print: drop app chrome and flatten cards so menus / meal plans / grocery
+   lists / recipes come out clean on paper. Interactive-only controls opt out
+   with `print:hidden`; the rest just renders. */
+@media print {
+  @page { margin: 0.5in; }
+
+  body { background: #fff !important; }
+
+  /* On paper a thin border reads better than tinted backgrounds, and saves ink. */
+  .card { border: 1px solid #d1d1d6; }
+
+  /* Don't split a day card / store section across pages when avoidable. */
+  section, .card { break-inside: avoid; }
+
+  /* Make sure greyed "already have" text and colors actually print. */
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

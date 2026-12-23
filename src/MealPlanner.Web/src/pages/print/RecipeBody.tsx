@@ -1,0 +1,49 @@
+import { type Ingredient, type Recipe } from '../../api'
+import { fmtMins } from '../../time'
+import { zoneLabel } from '../../zones'
+
+// Full recipe rendered for print: title, prep/cook, grouped ingredients, numbered steps.
+export function RecipeBody({ r }: { r: Recipe }) {
+  const byCat = r.ingredients.reduce<Record<string, Ingredient[]>>((acc, i) => {
+    ;(acc[i.category] ??= []).push(i)
+    return acc
+  }, {})
+  const steps = [...r.steps].sort((a, b) => a.order - b.order)
+
+  return (
+    <section>
+      <h2 className="text-2xl font-bold">{r.name}</h2>
+      <p className="mt-0.5 text-sm text-stone-600">
+        {[r.prepMinutes > 0 && `${fmtMins(r.prepMinutes)} prep`, r.cookMinutes > 0 && `${fmtMins(r.cookMinutes)} cook`, r.defaultServings && `serves ${r.defaultServings}`, r.primaryProtein, r.isLowCarb && 'low-carb'].filter(Boolean).join(' · ')}
+      </p>
+
+      <h3 className="font-semibold mt-4 mb-1 border-b border-stone-300 pb-1">Ingredients</h3>
+      {Object.entries(byCat).map(([cat, items]) => (
+        <div key={cat} className="mb-2">
+          <div className="text-xs uppercase tracking-wide text-stone-500">{zoneLabel(cat)}</div>
+          <ul className="list-disc ml-5">
+            {items.map((i, n) => (
+              <li key={n}>{i.amount ? `${i.amount} ` : ''}{i.name}{i.optional ? ' (optional)' : ''}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+
+      <h3 className="font-semibold mt-4 mb-1 border-b border-stone-300 pb-1">Steps</h3>
+      <ol className="list-decimal ml-5 space-y-1">
+        {steps.map((s, n) => (
+          <li key={n}>{s.text}{s.timerMinutes ? <span className="text-stone-500"> ({s.timerMinutes} min)</span> : null}</li>
+        ))}
+      </ol>
+
+      {r.notes && (
+        <>
+          <h3 className="font-semibold mt-4 mb-1 border-b border-stone-300 pb-1">Notes</h3>
+          <p className="whitespace-pre-line">{r.notes}</p>
+        </>
+      )}
+
+      {r.sourceUrl && <div className="text-xs text-stone-400 mt-3">Source: {r.sourceUrl}</div>}
+    </section>
+  )
+}

@@ -1,0 +1,78 @@
+# Your household
+
+## Preferences
+
+<img src="images/household.jpg" width="260" alt="Household settings: switches, appliances, dislikes and pantry staples">
+
+**Household** (`/settings`) shapes every plan Claude makes:
+
+| Setting | What it does |
+| --- | --- |
+| **Low-Carb** | Plans low-carb meals |
+| **Plan Lunches (Leftovers)** | Adds lunches, using leftovers where it can |
+| **Plan Breakfast** | Adds breakfasts. Off until you turn it on |
+| **Store Brand by Default** | Puts store brands on the grocery list |
+| **Appliances We Have** | Claude plans recipes that work with these |
+| **Dietary Restrictions & Dislikes** | Avoided for everyone |
+| **Pantry Staples** | Marked **Have** on the grocery list |
+| **Weekly Sales Ad Link** | Claude reads the ad and favors what's on sale |
+| **Notes for the Planner** | Anything else, such as "kid-friendly Fridays". Claude Desktop reads them again when it [builds an order](claude-desktop.md#what-you-can-ask-for) |
+
+Tap **Save Settings** when you're done.
+
+## Family members
+
+<img src="images/family-members.jpg" width="260" alt="A family member with likes, dislikes, restrictions and away days">
+
+Give each person their likes, dislikes and dietary restrictions. They count only on days that person is home. Add an **Away
+Day** for each date someone is gone. **Meals** then shows who is away, and planning leaves out their preferences.
+
+Each person has their own save button. Under each name you see whether that person can sign in, and with which email.
+
+## Let someone sign in
+
+Adding a family member doesn't give them a sign-in. Any member who has one can invite the others:
+
+<img src="images/invitation.jpg" width="260" alt="Robin's card with an invitation link, the buttons Share and Copy Link, and Cancel Invitation">
+
+1. Add the person under **Family Members**, if they aren't there yet.
+2. Tap **Invite to Sign In** on their card, then **Share** or **Copy Link**. Send the link to that person only: whoever opens
+   it first can join.
+3. They open it, which shows the page **You're Invited** (`/join`). There they create an account or sign in with the one they
+   have, and tap **Join**.
+
+<img src="images/invited.jpg" width="260" alt="The page behind the link, asking for an email and password for a new account"> <img src="images/join.jpg" width="260" alt="The question whether to join the household as Robin, with the buttons Join and Use Another Account">
+
+They join as the family member you invited, so their likes, dislikes and away days stay as they are. They can see and change
+everything in this household, and invite and remove people too. In **Groceries** you can now
+[shop together](groceries.md#shop-together).
+
+A link works once and expires after 7 days. The app shows it only right after you make it. If it got lost, tap **Make a New
+Link**, which also stops the earlier one. **Cancel Invitation** stops it without a new one.
+
+The link starts with the address you have open, or with this computer's name if that is `localhost`. To invite someone who isn't
+at your home, open the app at its [remote address](../remote-access.md) first.
+
+**Remove** takes away someone's access at once, also with their [Claude Desktop key](claude-desktop.md#who-can-use-it). It
+deletes their preferences and favorites, and cancels the invitations they made. The last person who can sign in can't be
+removed, because then nobody could invite anyone.
+
+## Your profile
+
+<img src="images/profile.jpg" width="260" alt="Your profile with photo, name and email"> <img src="images/change-password.jpg" width="260" alt="The Change Password form with fields for the current password and twice the new one">
+
+**Your Profile** (`/me`), in the account menu, has your name, photo and the email you sign in with.
+After changing the email you have to sign in again within an hour, with the new one.
+
+To change your password, fill in your current one and the new one twice, and tap **Change Password**. You stay signed in on this
+device. Your other devices are signed out within an hour, and a [shortcut](../apple-shortcut.md) that signs in with the old
+password needs the new one. A [Claude Desktop key](claude-desktop.md#who-can-use-it) keeps working until you turn it off. The
+app has no way to reset a password you forgot.
+
+## Master admin
+
+<img src="images/master-admin.jpg" width="260" alt="Master Admin with the appliance catalog and library maintenance">
+
+Administrators also see **Master Admin** (`/admin`). It holds the list of appliances every household can choose from, and
+clean-up for recipes without a picture. Recipes that someone added or edited in the app are kept. **Force Delete, Including
+Their Plans** also deletes the plans that use the removed recipes, and can't be undone.

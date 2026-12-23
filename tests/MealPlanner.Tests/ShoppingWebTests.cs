@@ -1,0 +1,202 @@
+using Microsoft.Playwright;
+
+namespace MealPlanner.Tests;
+
+/// <summary>Two people with a phone each, shopping from the same Groceries page.</summary>
+public sealed class ShoppingWebTests(MealPlannerApp app)
+{
+    private static readonly DateOnly LatestWeek = new(2099, 12, 7);   // Groceries opens on the latest week there is
+
+    [Fact]
+    public async Task Two_people_split_the_store_and_see_each_others_progress_at_once()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var (demo, robin) = (await OpenGroceriesAsync(browser), await OpenGroceriesAsync(browser, trip.RobinsEmail));
+        await Browser.SaveStepAsync(demo, "shop-together-1-nobody-yet");
+
+        await robin.GetByRole(AriaRole.Button, new() { Name = "I’ll Get These: Produce" }).ClickAsync();
+        await Assertions.Expect(demo.GetByRole(AriaRole.Button, new() { Name = "Robin is getting" })).ToHaveCountAsync(3);
+        await demo.GetByRole(AriaRole.Button, new() { Name = "I’ll get it: Milk" }).ClickAsync();
+        await Assertions.Expect(demo.GetByText("Robin is getting 3 · You’re getting 1 · 3 unclaimed")).ToBeVisibleAsync();
+        await Assertions.Expect(robin.GetByRole(AriaRole.Button, new() { NameRegex = new("^(?!You).+ is getting Milk$") })).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(robin, "shop-together-2-robin-has-produce");
+
+        var cucumber = await PlaceAsync(demo, "Cucumber");
+        await Item(robin, "Lettuce").GetByRole(AriaRole.Checkbox).CheckAsync();
+        await Assertions.Expect(Item(robin, "Lettuce")).ToContainTextAsync("You got it");
+        await Assertions.Expect(Item(demo, "Lettuce")).ToContainTextAsync("Robin got it");
+        await Assertions.Expect(Item(demo, "Lettuce").GetByRole(AriaRole.Checkbox)).ToBeCheckedAsync();
+        await Assertions.Expect(demo.GetByRole(AriaRole.Status)).ToHaveTextAsync("Robin got Lettuce");
+        await Assertions.Expect(demo.GetByText("6 to buy · 1 in the cart · 0 already have")).ToBeVisibleAsync();
+        Assert.Equal(cucumber, await PlaceAsync(demo, "Cucumber"));   // nothing moves under a finger
+        await Browser.SaveStepAsync(demo, "shop-together-3-robin-got-lettuce");
+
+        await demo.GetByRole(AriaRole.Button, new() { Name = "Robin is getting Tomatoes" }).ClickAsync();
+        await Browser.SaveStepAsync(demo, "shop-together-4-take-over");
+        await demo.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "I’ll Get It Instead" }).ClickAsync();
+        await Assertions.Expect(demo.GetByRole(AriaRole.Button, new() { Name = "You are getting Tomatoes" })).ToBeVisibleAsync();
+        await Assertions.Expect(robin.GetByRole(AriaRole.Button, new() { NameRegex = new("^(?!You).+ is getting Tomatoes$") })).ToBeVisibleAsync();
+
+        await demo.GetByRole(AriaRole.Button, new() { Name = "You are getting Tomatoes" }).ClickAsync();   // not after all
+        await Assertions.Expect(robin.GetByRole(AriaRole.Button, new() { Name = "I’ll get it: Tomatoes" })).ToBeVisibleAsync();
+        await Item(robin, "Lettuce").GetByRole(AriaRole.Checkbox).UncheckAsync();   // it goes back on the shelf
+        await Assertions.Expect(demo.GetByRole(AriaRole.Button, new() { Name = "Robin is getting Lettuce" })).ToBeVisibleAsync();
+
+        await demo.ReloadAsync();   // all of it was saved
+        await Assertions.Expect(demo.GetByRole(AriaRole.Button, new() { Name = "You are getting Milk" })).ToBeVisibleAsync();
+        await Assertions.Expect(demo.GetByRole(AriaRole.Button, new() { Name = "Robin is getting" })).ToHaveCountAsync(2);
+    }
+
+    [Fact]
+    public async Task What_is_ticked_off_without_reception_is_sent_later()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var (demo, robin) = (await OpenGroceriesAsync(browser), await OpenGroceriesAsync(browser, trip.RobinsEmail));
+
+        await robin.Context.SetOfflineAsync(true);
+        await Item(robin, "Milk").GetByRole(AriaRole.Checkbox).CheckAsync();
+        await Item(robin, "Feta").GetByRole(AriaRole.Checkbox).CheckAsync();
+        await Assertions.Expect(robin.GetByRole(AriaRole.Status)).ToHaveTextAsync("No connection. 2 changes will be sent later.");
+        await Assertions.Expect(Item(robin, "Milk")).ToContainTextAsync("You got it");
+        await Browser.SaveStepAsync(robin, "shop-offline-1-two-changes-wait");
+        await Item(demo, "Milk").GetByRole(AriaRole.Checkbox).CheckAsync();   // the same one
+        await Item(demo, "Rice").GetByRole(AriaRole.Checkbox).CheckAsync();
+        await Assertions.Expect(demo.GetByText("5 to buy · 2 in the cart")).ToBeVisibleAsync();
+
+        // Leaving the page must not lose them either.
+        await robin.GetByRole(AriaRole.Link, new() { Name = "Household", Exact = true }).ClickAsync();
+        await robin.Context.SetOfflineAsync(false);
+
+        await Assertions.Expect(Item(demo, "Feta")).ToContainTextAsync("Robin got it", new() { Timeout = 15_000 });
+        await Assertions.Expect(Item(demo, "Milk")).ToContainTextAsync("You got it");   // the first one counts
+        await robin.GetByRole(AriaRole.Link, new() { Name = "Groceries", Exact = true }).ClickAsync();
+        await Assertions.Expect(robin.GetByRole(AriaRole.Status)).ToContainTextAsync("got Milk too, so you may have it twice.");
+        await Assertions.Expect(Item(robin, "Milk")).Not.ToContainTextAsync("You got it");
+        await Browser.SaveStepAsync(robin, "shop-offline-2-all-sent");
+        await Assertions.Expect(robin.GetByText("4 to buy · 3 in the cart")).ToBeVisibleAsync();
+        await Assertions.Expect(robin.GetByText("No connection.")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task Getting_what_somebody_else_just_got_is_pointed_out()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var demo = await OpenGroceriesAsync(browser);
+        await demo.Context.SetOfflineAsync(true);
+        await trip.GotAsync(trip.Robin, "Milk");
+        await trip.ClaimAsync(trip.Robin, ["Rice"]);
+        await Item(demo, "Milk").GetByRole(AriaRole.Checkbox).CheckAsync();
+        await demo.Context.SetOfflineAsync(false);
+        await Assertions.Expect(demo.GetByRole(AriaRole.Status)).ToHaveTextAsync("Robin got Milk too, so you may have it twice.", new() { Timeout = 15_000 });
+        await Browser.SaveStepAsync(demo, "shop-twice-1-both-got-it");
+
+        await demo.Context.SetOfflineAsync(true);
+        await trip.ClaimAsync(trip.Robin, ["Feta"]);
+        await demo.GetByRole(AriaRole.Button, new() { Name = "I’ll get it: Feta" }).ClickAsync();
+        await demo.Context.SetOfflineAsync(false);
+        await Assertions.Expect(demo.GetByRole(AriaRole.Status)).ToHaveTextAsync("Robin is already getting Feta.", new() { Timeout = 15_000 });
+        await Assertions.Expect(demo.GetByRole(AriaRole.Button, new() { Name = "Robin is getting Feta" })).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task A_phone_that_was_locked_catches_up_when_it_is_opened()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var demo = await OpenGroceriesAsync(browser);
+
+        await ShowAsync(demo, "hidden");
+        await trip.GotAsync(trip.Robin, "Milk");
+        await trip.GotAsync(trip.Robin, "Rice");
+        await demo.WaitForTimeoutAsync(1000);
+        await Assertions.Expect(demo.GetByText("Robin got it")).ToHaveCountAsync(0);   // it doesn't use the battery meanwhile
+        await ShowAsync(demo, "visible");
+
+        await Assertions.Expect(demo.GetByRole(AriaRole.Status)).ToHaveTextAsync("Robin got 2 items");
+        await Assertions.Expect(demo.GetByText("Robin got it")).ToHaveCountAsync(2);
+
+        static Task ShowAsync(IPage page, string state) => page.EvaluateAsync("""
+            state => {
+              Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
+              document.dispatchEvent(new Event('visibilitychange'))
+            }
+            """, state);
+    }
+
+    [Fact]
+    public async Task What_was_not_sent_yet_is_never_sent_as_somebody_else()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var phone = await OpenGroceriesAsync(browser, trip.RobinsEmail);
+        await phone.Context.SetOfflineAsync(true);
+        await Item(phone, "Milk").GetByRole(AriaRole.Checkbox).CheckAsync();
+        await Assertions.Expect(phone.GetByText("1 change will be sent later.")).ToBeVisibleAsync();
+
+        await phone.GetByRole(AriaRole.Button, new() { Name = "Account menu" }).ClickAsync();
+        await phone.GetByRole(AriaRole.Button, new() { Name = "Sign Out" }).ClickAsync();
+        await phone.Context.SetOfflineAsync(false);
+        await Browser.SignInAsync(phone);
+        await phone.GetByRole(AriaRole.Link, new() { Name = "Groceries", Exact = true }).ClickAsync();
+        await phone.GetByRole(AriaRole.Button, new() { Name = "I’ll get it: Rice" }).ClickAsync();
+
+        await Assertions.Expect(phone.GetByRole(AriaRole.Button, new() { Name = "You are getting Rice" })).ToBeVisibleAsync();
+        Assert.False((await trip.ItemsAsync(trip.Robin))["Milk"].GetProperty("alreadyHave").GetBoolean());
+        await Assertions.Expect(Item(phone, "Milk").GetByRole(AriaRole.Checkbox)).Not.ToBeCheckedAsync();
+    }
+
+    [Fact]
+    public async Task The_list_stays_live_when_the_app_starts_again()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var demo = await OpenGroceriesAsync(browser);
+
+        await app.RestartApiAsync();
+        await trip.GotAsync(trip.Robin, "Milk");
+
+        await Assertions.Expect(Item(demo, "Milk")).ToContainTextAsync("Robin got it", new() { Timeout = 15_000 });
+        await Assertions.Expect(demo.GetByText("No connection.")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task Someone_who_shops_alone_only_ticks_items_off()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
+        await trip.RemoveRobinAsync();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var demo = await OpenGroceriesAsync(browser);
+
+        await Item(demo, "Milk").GetByRole(AriaRole.Checkbox).CheckAsync();
+
+        await Assertions.Expect(Item(demo, "Milk")).ToContainTextAsync("You got it");
+        await Assertions.Expect(demo.GetByRole(AriaRole.Button, new() { Name = "I’ll get" })).ToHaveCountAsync(0);
+        await Assertions.Expect(demo.GetByText("Shopping with someone?")).ToBeVisibleAsync();
+        await Browser.SaveWholePageAsync(demo, "shop-alone-1-only-ticks");
+        await demo.GetByRole(AriaRole.Link, new() { Name = "Invite them" }).ClickAsync();
+        await Assertions.Expect(demo.GetByRole(AriaRole.Heading, new() { Name = "Family Members" })).ToBeVisibleAsync();
+    }
+
+    private async Task<IPage> OpenGroceriesAsync(IBrowser browser, string? email = null)
+    {
+        var page = email is null ? await Browser.SignInAsync(browser, app) : await Browser.SignInAsync(browser, app, email, MealPlannerApp.NewAccountPassword);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Groceries", Exact = true }).ClickAsync();
+        await Assertions.Expect(Item(page, "Milk")).ToBeVisibleAsync();
+        return page;
+    }
+
+    private static async Task<(float X, float Y)?> PlaceAsync(IPage page, string item) =>
+        await Item(page, item).BoundingBoxAsync() is { } box ? (box.X, box.Y) : null;
+
+    private static ILocator Item(IPage page, string name) => page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = name });
+}

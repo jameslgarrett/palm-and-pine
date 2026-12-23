@@ -1,0 +1,180 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import type { Plan, Shopper, ShoppingItem, ShoppingList } from './api'
+import { Icon } from './Icon'
+import { useGroceries } from './liveGroceries'
+import { Group, Note, Sheet } from './ui'
+import { zoneLabel } from './zones'
+
+// A week's grocery list, to shop from with several people at once: say what you'll get, tick off what you got, and see what
+// the others do while they do it. Rows stay where they are when something changes, so nobody taps the wrong one.
+export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: ShoppingList; onGone: () => void }) {
+  const { list, connected, unsent, news, gone, groceries } = useGroceries(plan.id, first)
+  const [item, setItem] = useState('')
+  const [others, setOthers] = useState<ShoppingItem>()   // what somebody else is getting, to take over
+
+  useEffect(() => { if (gone) onGone() }, [gone, onGone])
+
+  async function refresh() {
+    try { await groceries.load(true); groceries.say('List refreshed from the current plan') }
+    catch { groceries.say('Could not refresh the list. Try again.') }
+  }
+  async function addItem(e: FormEvent) {
+    e.preventDefault()
+    if (!item.trim()) return
+    try { await groceries.add(item.trim()) }
+    catch { groceries.say('Could not add it. Try again.'); return }
+    setItem(''); groceries.say('Added to the list')
+  }
+  async function copyList() {
+    try { await navigator.clipboard.writeText(asText(plan, list)); groceries.say('Copied to clipboard') }
+    catch { groceries.say('Copy failed — select & copy manually') }
+  }
+
+  const items = list?.grouped.flatMap((s) => s.categories.flatMap((c) => c.items)) ?? []
+  const toBuy = items.filter((i) => !i.alreadyHave)
+  const inCart = items.filter((i) => i.gotBy).length
+  const atHome = items.length - toBuy.length - inCart
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 text-subhead print:hidden">
+        <button type="button" onClick={copyList} aria-label="Copy grocery list" className="btn bg-fill px-4 text-tint"><Icon name="copy" className="size-4" />Copy</button>
+        <button type="button" onClick={refresh} aria-label="Refresh grocery list" className="btn bg-fill px-4 text-tint"><Icon name="refresh" className="size-4" />Refresh</button>
+        <Link to={`/order?week=${plan.weekStart}`} className="btn bg-fill px-4 text-tint"><Icon name="bag" className="size-4" />Order</Link>
+      </div>
+
+      {items.length > 0 && (
+        <div className="px-1 text-subhead text-secondary">
+          <p>{toBuy.length} to buy · {inCart} in the cart · {atHome} already have</p>
+          {list?.together && toBuy.length > 0 && <p className="print:hidden">{whoGetsWhat(toBuy)}</p>}
+        </div>
+      )}
+
+      {!list || items.length === 0 ? <Note>No items yet.</Note> : list.grouped.map((store) => (
+        <section key={store.store} className="space-y-4">
+          <h2 className="px-1 text-title font-bold">{store.store}</h2>
+          {store.categories.map((cat) => (
+            <Group key={cat.category} title={zoneLabel(cat.category)}
+              action={list.together && <ZoneClaim zone={zoneLabel(cat.category)} items={cat.items} onClaim={(those, claimed) => groceries.claim(those, claimed)} />}>
+              <ul className="divide-y divide-line">
+                {[...cat.items].sort((a, b) => Number(isAtHome(a)) - Number(isAtHome(b))).map((it) => (
+                  <li key={it.id} className="flex items-center">
+                    <label className={`flex min-h-13 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pl-4 ${it.alreadyHave ? 'text-secondary' : ''}`}>
+                      <input type="checkbox" checked={it.alreadyHave} onChange={(e) => groceries.got(it, e.target.checked)} className="check" />
+                      <span className="min-w-0 flex-1">
+                        <span className={it.alreadyHave ? 'line-through' : ''}>{it.name}</span>
+                        <Details item={it} />
+                      </span>
+                    </label>
+                    <span className="flex shrink-0 justify-end pr-3 pl-2">
+                      {it.alreadyHave
+                        ? <span className="flex items-center gap-1 text-footnote text-green"><Icon name="check" className="size-4" />{it.gotBy ? `${nameOf(it.gotBy)} got it` : 'Have'}</span>
+                        : (list.together || it.claimedBy) && <Claim item={it} onClaim={(claimed) => groceries.claim([it], claimed)} onOthers={() => setOthers(it)} />}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Group>
+          ))}
+        </section>
+      ))}
+
+      <form onSubmit={addItem} className="card space-y-3 p-4 print:hidden">
+        <h2 className="font-semibold">Add a Last-Minute Item</h2>
+        <div className="flex gap-2">
+          <input value={item} onChange={(e) => setItem(e.target.value)} placeholder="Paper towels" aria-label="Last-minute item" className="field min-w-0 flex-1 rounded-full" />
+          <button type="submit" disabled={!item.trim()} className="btn bg-tint-fill text-white">Add</button>
+        </div>
+      </form>
+
+      {list && !list.together && (
+        <p className="px-4 text-footnote text-secondary print:hidden">
+          Shopping with someone? <Link to="/settings" className="text-tint">Invite them</Link> under Family Members. With their own
+          sign-in you can each say what you’ll get, and see what the other one got.
+        </p>
+      )}
+
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-30 flex justify-center px-4 wide:bottom-6 short:bottom-3 print:hidden">
+        <p role="status" className={connected && !news ? '' : 'glass rounded-3xl px-5 py-3 text-center text-subhead font-medium'}>
+          {connected ? news : unsent === 0 ? 'No connection. What others get doesn’t show up yet.'
+            : `No connection. ${unsent} change${unsent === 1 ? '' : 's'} will be sent later.`}
+        </p>
+      </div>
+
+      {others && (
+        <Sheet title={others.name} onClose={() => setOthers(undefined)}>
+          <div className="space-y-4 px-5 pb-6">
+            <p>{others.claimedBy?.name} is getting this.</p>
+            <button type="button" onClick={() => { groceries.claim([others], true, true); setOthers(undefined) }} className="btn w-full bg-tint-fill text-white">I’ll Get It Instead</button>
+          </div>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+const nameOf = (shopper: Shopper) => (shopper.you ? 'You' : shopper.name)
+const isAtHome = (item: ShoppingItem) => item.alreadyHave && !item.gotBy
+
+function Details({ item }: { item: ShoppingItem }) {
+  const details = [item.amount, !item.storeBrand && 'Name brand', item.fromShortcut && 'From a shortcut'].filter(Boolean)
+  return details.length > 0 && <span className="block text-footnote text-secondary">{details.join(' · ')}</span>
+}
+
+/** Who is getting an item. Tapping it says that you will, that you won't after all, or asks to take it over. */
+function Claim({ item, onClaim, onOthers }: { item: ShoppingItem; onClaim: (claimed: boolean) => void; onOthers: () => void }) {
+  const by = item.claimedBy
+  const look = !by ? 'bg-fill text-tint' : by.you ? 'bg-tint-fill text-white' : 'bg-fill text-orange'
+  return (
+    <button type="button" onClick={() => (!by ? onClaim(true) : by.you ? onClaim(false) : onOthers())}
+      aria-label={!by ? `I’ll get it: ${item.name}` : by.you ? `You are getting ${item.name}` : `${by.name} is getting ${item.name}`}
+      className={`inline-flex min-h-11 max-w-32 items-center gap-1 rounded-full px-3.5 text-footnote font-semibold print:hidden ${look}`}>
+      {by && <Icon name="cart" className="size-4 shrink-0" />}<span className="truncate">{by ? nameOf(by) : 'I’ll get it'}</span>
+    </button>
+  )
+}
+
+/** Takes everything in a part of the store that nobody is getting yet, or lets go of it again. */
+function ZoneClaim({ zone, items, onClaim }: { zone: string; items: ShoppingItem[]; onClaim: (items: ShoppingItem[], claimed: boolean) => void }) {
+  const free = items.filter((i) => !i.alreadyHave && !i.claimedBy)
+  const mine = items.filter((i) => !i.alreadyHave && i.claimedBy?.you)
+  if (free.length + mine.length < 2) return null   // the item's own button does it
+  const label = free.length > 0 ? 'I’ll Get These' : 'Let Go'
+  return (
+    <button type="button" onClick={() => (free.length > 0 ? onClaim(free, true) : onClaim(mine, false))} aria-label={`${label}: ${zone}`}
+      className="-my-3 min-h-11 text-subhead font-semibold text-tint print:hidden">{label}</button>
+  )
+}
+
+function whoGetsWhat(toBuy: ShoppingItem[]) {
+  const counts = new Map<string, number>()
+  for (const { claimedBy } of toBuy) {
+    if (!claimedBy) continue
+    const who = claimedBy.you ? 'You’re' : `${claimedBy.name} is`
+    counts.set(who, (counts.get(who) ?? 0) + 1)
+  }
+  if (counts.size === 0) return 'Shopping together? Say what you’ll get, so nobody gets it twice.'
+  const free = toBuy.filter((i) => !i.claimedBy).length
+  return [...[...counts].map(([who, n]) => `${who} getting ${n}`), `${free} unclaimed`].join(' · ')
+}
+
+/** Plain-text export — paste into Walmart search, Notes, or a text to whoever's shopping. */
+function asText(plan: Plan, list?: ShoppingList) {
+  if (!list) return ''
+  const lines: string[] = [`Grocery list — week of ${plan.weekStart}`, '']
+  const have: string[] = []
+  for (const store of list.grouped) {
+    lines.push(store.store.toUpperCase())
+    for (const cat of store.categories) {
+      const toBuy = cat.items.filter((i) => !i.alreadyHave)
+      cat.items.filter((i) => i.alreadyHave).forEach((i) => have.push(i.name))
+      if (toBuy.length === 0) continue
+      lines.push(`  ${zoneLabel(cat.category)}`)
+      for (const it of toBuy) lines.push(`    - ${it.name}${it.amount ? ` · ${it.amount}` : ''}`)
+    }
+    lines.push('')
+  }
+  if (have.length) lines.push(`Already have (skipped): ${have.join(', ')}`)
+  return lines.join('\n').trim()
+}

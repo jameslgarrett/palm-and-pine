@@ -1,0 +1,57 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { createBrowserRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import './index.css'
+import App from './App.tsx'
+import Home from './pages/Home.tsx'
+import Recipes from './pages/Recipes.tsx'
+import RecipeForm from './pages/RecipeForm.tsx'
+import CookMode from './pages/CookMode.tsx'
+import Review from './pages/Review.tsx'
+import ReviewGroceries from './pages/ReviewGroceries.tsx'
+import ReadyToOrder from './pages/ReadyToOrder.tsx'
+import PlanPicker from './pages/PlanPicker.tsx'
+import Settings from './pages/Settings.tsx'
+import Admin from './pages/Admin.tsx'
+import UserProfile from './pages/UserProfile.tsx'
+import Join from './pages/Join.tsx'
+import PrintPlan from './pages/print/PrintPlan.tsx'
+import PrintGrocery from './pages/print/PrintGrocery.tsx'
+import PrintRecipe from './pages/print/PrintRecipe.tsx'
+import { AuthProvider } from './auth.tsx'
+
+const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <App />,
+    children: [
+      { index: true, element: <Home /> },
+      { path: 'recipes', element: <Recipes /> },
+      { path: 'recipes/new', element: <RecipeForm /> },
+      { path: 'recipes/edit/:id', element: <RecipeForm /> },
+      { path: 'cook/:id', element: <CookMode /> },
+      { path: 'review', element: <Review /> },
+      { path: 'groceries', element: <ReviewGroceries /> },
+      { path: 'order', element: <ReadyToOrder /> },
+      { path: 'pick', element: <PlanPicker /> },
+      { path: 'settings', element: <Settings /> },
+      { path: 'admin', element: <Admin /> },
+      { path: 'me', element: <UserProfile /> },
+    ],
+  },
+  // An invitation link, for someone who may have no account yet. Its secret comes after the #.
+  { path: '/join', element: <Join /> },
+  // Standalone print views (no app chrome) — opened in a new window, auto-print on load.
+  { path: '/print/plan/:id', element: <PrintPlan /> },
+  { path: '/print/grocery/:id', element: <PrintGrocery /> },
+  { path: '/print/recipe/:id', element: <PrintRecipe /> },
+])
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
+  </StrictMode>,
+)

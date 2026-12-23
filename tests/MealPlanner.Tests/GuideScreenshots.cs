@@ -1,0 +1,335 @@
+using Microsoft.Playwright;
+
+namespace MealPlanner.Tests;
+
+/// <summary>
+/// Takes every picture in docs/user-guide from the running app and its Aspire dashboard, so the guide always shows the
+/// current screens. It is not part of a normal test run: `.claude/skills/user-guide/scripts/guide.sh capture` starts it.
+/// </summary>
+public sealed class GuideScreenshots(MealPlannerApp app)
+{
+    private static readonly string Images = Path.Combine(Browser.RepositoryRoot, "docs", "user-guide", "images");
+
+    [Fact(Explicit = true)]
+    public async Task Capture()
+    {
+        Assert.SkipUnless(MealPlannerApp.CapturingGuide, "Run .claude/skills/user-guide/scripts/guide.sh capture instead.");
+        if (Directory.Exists(Images)) Directory.Delete(Images, recursive: true); // so a removed screen leaves no old picture
+        Directory.CreateDirectory(Images);
+
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        await CaptureAppAsync(browser);
+        await CaptureKitchenAsync(browser);
+        await CaptureDashboardAsync(browser);
+    }
+
+    private async Task CaptureAppAsync(IBrowser browser)
+    {
+        var signedOut = await Browser.NewPageAsync(browser, app.WebUrl);
+        await signedOut.GotoAsync("/");
+        await signedOut.GetByLabel("Email").WaitForAsync();
+        await SaveAsync(signedOut, "sign-in");
+        await signedOut.GetByLabel("Email").FillAsync(await app.RegisterAsync("new-person@example.com"));
+        await signedOut.GetByLabel("Password").FillAsync(MealPlannerApp.NewAccountPassword);
+        await signedOut.GetByRole(AriaRole.Button, new() { Name = "Sign In", Exact = true }).ClickAsync();
+        await signedOut.GetByRole(AriaRole.Heading, new() { Name = "You’re Not in a Household" }).WaitForAsync();
+        await SaveAsync(signedOut, "no-household");
+
+        var page = await Browser.SignInAsync(browser, app);
+        page.Dialog += (_, dialog) => _ = dialog.AcceptAsync();
+
+        await page.GetByRole(AriaRole.Heading, new() { Name = "This Week" }).WaitForAsync();
+        await page.GetByText("Crockpot Chicken Fajita Bowls").First.WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Mark as Dining Out, Fri") }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Plan This Day Instead") }).WaitForAsync();
+        await SaveAsync(page, "this-week");
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Account menu" }).ClickAsync();
+        await SaveAsync(page, "account-menu");
+
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await OpenAsync(page, "/", "This Week");
+        await page.GetByText("Crockpot Chicken Fajita Bowls").First.WaitForAsync();
+        await SaveAsync(page, "this-week-dark");
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Light });
+
+        var nextWeek = NextMonday();
+        await page.GotoAsync($"/?week={nextWeek:yyyy-MM-dd}");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "No Plan Yet" }).WaitForAsync();
+        await SaveAsync(page, "no-plan");
+
+        await OpenAsync(page, $"/pick?week={nextWeek:yyyy-MM-dd}", "Pick Your Week");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("Sheet-Pan Salmon") }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("Greek Salad") }).ClickAsync();
+        await page.EvaluateAsync("scrollTo(0, 0)");
+        await SaveAsync(page, "pick-meals");
+
+        await OpenAsync(page, "/recipes", "Recipes");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Favorite Sheet-Pan Salmon") }).ClickAsync();
+        await SaveAsync(page, "recipes");
+
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new("Sheet-Pan Salmon") }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Start Cooking" }).WaitForAsync();
+        await SaveAsync(page, "recipe");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Double amounts" }).ClickAsync();
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Ingredients" }));
+        await SaveAsync(page, "ingredients");
+        await page.EvaluateAsync("scrollTo(0, 0)");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Start Cooking" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await SaveAsync(page, "cooking-step");
+
+        await CaptureRecipeFormAsync(page);
+
+        await OpenAsync(page, "/review", "Meals");
+        await SaveAsync(page, "meals");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Swap ") }).First.ClickAsync();
+        await page.GetByRole(AriaRole.Dialog).GetByText("Greek Salad").First.WaitForAsync();
+        await SaveAsync(page, "swap-meal");
+
+        using (var shortcut = await app.SignInAsync())
+            await ApiTests.AddByShortcutAsync(shortcut, "Eggs");
+        await OpenAsync(page, "/review", "Meals");   // without the dialog, which covers the tabs
+        await OpenGroceriesAsync(page);
+        await SaveAsync(page, "groceries");
+        await page.GetByLabel("Last-minute item").FillAsync("Paper towels");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Paper towels" }).WaitForAsync();
+        await page.EvaluateAsync("scrollTo(0, document.body.scrollHeight)");
+        await SaveAsync(page, "last-minute-item");
+
+        await OpenAsync(page, "/order", "Order");
+        await page.GetByRole(AriaRole.Checkbox).First.WaitForAsync();
+        await SaveAsync(page, "order");
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Refrigerated" }));
+        await SaveAsync(page, "shortcut-item");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Start Ordering") }).ClickAsync();
+        await ScrollToAsync(page.GetByText("Order Audit Trail"));
+        await SaveAsync(page, "order-audit");
+        await CaptureShoppingTogetherAsync(browser, page);
+
+        await OpenAsync(page, "/settings", "Household");
+        await SaveAsync(page, "household");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Turn On Kitchen Link" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Open Tonight" }).WaitForAsync();
+        await HideThisComputerAsync(page);
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Apple HomeView" }));
+        await SaveAsync(page, "kitchen-link");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Make My Key" }).ClickAsync();
+        await page.GetByLabel("Settings for Claude Desktop").WaitForAsync();
+        await HideKeyAsync(page);
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Claude Desktop", Exact = true }));
+        await SaveAsync(page, "claude-desktop-key");
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Family Members" }));
+        await SaveAsync(page, "family-members");
+        await CaptureInvitationAsync(browser, page, signedOut);
+
+        await OpenAsync(page, "/me", "Your Profile");
+        await SaveAsync(page, "profile");
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Change Password" }));
+        await SaveAsync(page, "change-password");
+        await OpenAsync(page, "/admin", "Master Admin");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Remove ") }).First.WaitForAsync();
+        await SaveAsync(page, "master-admin");
+    }
+
+    /// <summary>Robin shops for the same list on another phone: one of them takes the meat, the other one the produce.</summary>
+    private async Task CaptureShoppingTogetherAsync(IBrowser browser, IPage page)
+    {
+        var email = await app.RegisterMemberAsync("demo");
+        using (var robin = await app.SignInAsync(email, MealPlannerApp.NewAccountPassword))
+            (await robin.PutAsJsonAsync("/api/me", new { firstName = "Robin" })).EnsureSuccessStatusCode();
+        var robinsPhone = await Browser.SignInAsync(browser, app, email, MealPlannerApp.NewAccountPassword);
+        await OpenGroceriesAsync(robinsPhone);
+        await OpenGroceriesAsync(page);
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "I’ll Get These: Meat & Deli" }).ClickAsync();
+        await robinsPhone.GetByRole(AriaRole.Button, new() { Name = "I’ll Get These: Produce" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Robin is getting Bell peppers" }).WaitForAsync();
+        await ScrollToAsync(page.GetByText(" to buy · "));
+        await robinsPhone.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Bell peppers" }).GetByRole(AriaRole.Checkbox).CheckAsync();
+        await page.GetByText("Robin got Bell peppers").WaitForAsync();
+        await SaveAsync(page, "shop-together");
+
+        await Assertions.Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("", new() { Timeout = 10_000 });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Robin is getting Cucumber" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "I’ll Get It Instead" }).WaitForAsync();
+        await SaveAsync(page, "take-over");
+
+        // Gone again, so the pictures after this show the sample household only.
+        await robinsPhone.Context.CloseAsync();
+        using var demo = await app.SignInAsync();
+        await InvitationTests.RemoveOthersWhoSignInAsync(demo, MealPlannerApp.DemoEmail);
+    }
+
+    /// <summary>Invites Robin, and opens the link as someone new and with an account that is in no household yet.</summary>
+    private async Task CaptureInvitationAsync(IBrowser browser, IPage page, IPage withAccount)
+    {
+        await page.GetByLabel("New family member’s name").FillAsync("Robin");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        var card = page.Locator(".card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Robin", Exact = true }) });
+        await card.GetByRole(AriaRole.Button, new() { Name = "Invite to Sign In" }).ClickAsync();
+        var link = new Uri(await card.GetByText("/join#").InnerTextAsync());
+        await AccountWebTests.HideThisComputerAsync(page);
+        await ScrollToAsync(card);
+        await SaveAsync(page, "invitation");
+
+        var newPhone = await Browser.NewPageAsync(browser, app.WebUrl);
+        await newPhone.GotoAsync(link.PathAndQuery + link.Fragment);
+        await newPhone.GetByRole(AriaRole.Button, new() { Name = "Create Account" }).WaitForAsync();
+        await SaveAsync(newPhone, "invited");
+        await withAccount.GotoAsync(link.PathAndQuery + link.Fragment);
+        await withAccount.GetByRole(AriaRole.Button, new() { Name = "Join", Exact = true }).WaitForAsync();
+        await SaveAsync(withAccount, "join");
+
+        // Gone again, so the pictures after this show the sample household only.
+        await card.GetByRole(AriaRole.Button, new() { Name = "Remove Robin" }).ClickAsync();
+        await card.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+    }
+
+    /// <summary>Saves a recipe from a link, and asks to delete one that is planned, without doing it.</summary>
+    private async Task CaptureRecipeFormAsync(IPage page)
+    {
+        await OpenAsync(page, "/recipes", "Recipes");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add a recipe" }).ClickAsync();
+        await page.GetByLabel("Recipe link").FillAsync("https://recipes.example.com/lemon-chicken");
+        await SaveAsync(page, "add-recipe");
+        await page.GetByLabel("Recipe link").FillAsync(app.RecipeSite.Url("lemon-chicken"));
+        await page.GetByRole(AriaRole.Button, new() { Name = "Get Recipe" }).ClickAsync();
+        await page.GetByLabel("Notes").FillAsync("Double the sauce. The kids like it without pepper.");
+        await page.GetByLabel("Tags").FillAsync("quick, freezer");
+        await page.GetByLabel("Tags").BlurAsync();
+        await HideRecipeSiteAsync(page);
+        await page.EvaluateAsync("scrollTo(0, 0)");
+        await SaveAsync(page, "recipe-form");
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Ingredients" }));
+        await SaveAsync(page, "recipe-form-ingredients");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save Recipe" }).ClickAsync();
+        await page.GetByRole(AriaRole.List, new() { Name = "Tags" }).EvaluateAsync("tags => tags.scrollIntoView({ block: 'center' })");
+        await SaveAsync(page, "recipe-notes");
+
+        // Gone again, so the pictures after this show the sample recipes only.
+        await page.GetByRole(AriaRole.Link, new() { Name = "Edit recipe" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete Recipe", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Delete Recipe", Exact = true }).ClickAsync();
+
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new("Sheet-Pan Salmon") }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Edit recipe" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete Recipe", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { NameRegex = new("^Delete Recipe and") }).WaitForAsync();
+        await SaveAsync(page, "delete-recipe");
+    }
+
+    /// <summary>The kitchen pages at the size of an Apple HomeView, opened without signing in.</summary>
+    private async Task CaptureKitchenAsync(IBrowser browser)
+    {
+        using var owner = await app.SignInAsync();
+        var link = await owner.GetFromJsonAsync<JsonElement>("/api/kitchen-link");
+        var token = link.GetProperty("token").GetString();
+
+        // The sample week has only a few dinners, so on most days there would be none tonight. The newest plan of a week counts.
+        var week = DateOnly.Parse((await owner.GetFromJsonAsync<JsonElement>("/api/plans/current")).GetProperty("weekStart").GetString()!);
+        var tonight = DateOnly.FromDateTime(DateTime.UtcNow).DayNumber - week.DayNumber;
+        var recipe = await ApiTests.FindRecipeAsync(owner, "Salmon");
+        Guid[] dinners = [recipe, await ApiTests.FindRecipeAsync(owner, "Fajita"), await ApiTests.FindRecipeAsync(owner, "Greek")];
+        await ApiTests.CreatePlanAsync(owner, week, [.. Enumerable.Range(0, 7).Select(day => (day, dinners[(day - tonight + 6) % 3]))]);
+
+        var page = await Browser.NewPageAsync(browser, app.WebUrl, 448, 364);
+        await page.GotoAsync($"/kitchen/{token}");
+        await SaveAsync(page, "kitchen-tonight");
+        await page.GotoAsync($"/kitchen/{token}/recipe/{recipe}");
+        await SaveAsync(page, "kitchen-recipe");
+    }
+
+    /// <summary>The Aspire dashboard, showing what the pages above just made the services do.</summary>
+    private async Task CaptureDashboardAsync(IBrowser browser)
+    {
+        var dashboard = await app.App.ResourceNotifications
+            .WaitForResourceAsync("aspire-dashboard", e => e.Snapshot.Urls.Any(u => u.Url.Contains("/login")))
+            .WaitAsync(TimeSpan.FromSeconds(30));
+        var signIn = new Uri(dashboard.Snapshot.Urls.First(u => u.Url.Contains("/login")).Url);
+
+        var page = await Browser.NewPageAsync(browser, signIn.GetLeftPart(UriPartial.Authority), 1280, 760);
+        await page.GotoAsync(signIn.PathAndQuery);
+        await page.GetByText("mealplannerdb").First.WaitForAsync();
+        await SaveAsync(page, "dashboard-resources");
+
+        await page.GotoAsync("/?view=Graph");
+        await page.WaitForTimeoutAsync(3000); // the graph moves into place without saying when it is done
+        await SaveAsync(page, "dashboard-graph");
+
+        await page.GotoAsync("/structuredlogs/resource/apiservice?logLevel=Error");
+        await page.WaitForTimeoutAsync(3000);
+        await SaveAsync(page, "dashboard-logs");
+
+        await page.GotoAsync("/traces/resource/apiservice");
+        await Visible(page.GetByText("GET /api/my-tenants")).WaitForAsync();
+        await page.WaitForTimeoutAsync(3000); // the first rows come before the rest of the list
+        await SaveAsync(page, "dashboard-traces");
+        await Visible(page.GetByPlaceholder("Filter...")).ClickAsync();
+        await page.Keyboard.TypeAsync("generation-status"); // a request that reads both the database and the cache
+        await page.WaitForTimeoutAsync(1500);
+        await Visible(page.GetByText("cache (")).ClickAsync();
+        await page.WaitForURLAsync("**/traces/detail/**");
+        await page.WaitForTimeoutAsync(1000);
+        await SaveAsync(page, "dashboard-trace");
+
+        await page.GotoAsync("/metrics/resource/apiservice?meter=Microsoft.AspNetCore.Hosting&instrument=http.server.request.duration&duration=5&view=Graph");
+        await page.WaitForTimeoutAsync(3000);
+        await SaveAsync(page, "dashboard-metrics");
+    }
+
+    /// <summary>The dashboard also keeps its texts in closed menus, which come first on the page.</summary>
+    private static ILocator Visible(ILocator texts) => texts.Filter(new() { Visible = true }).First;
+
+    private static async Task OpenAsync(IPage page, string path, string heading)
+    {
+        await page.GotoAsync(path);
+        await page.GetByRole(AriaRole.Heading, new() { Name = heading, Level = 1 }).WaitForAsync();
+    }
+
+    /// <summary>
+    /// Through its tab, not by its address: the page keeps listening for changes, so after loading it by its address the
+    /// network would never be idle, which <see cref="SaveAsync"/> waits for.
+    /// </summary>
+    private static async Task OpenGroceriesAsync(IPage page)
+    {
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Groceries", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Groceries", Level = 1 }).WaitForAsync();
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Walmart" }).WaitForAsync();
+    }
+
+    private static Task ScrollToAsync(ILocator target) =>
+        target.First.EvaluateAsync("e => window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 24, behavior: 'instant' })");
+
+    /// <summary>The kitchen link shows this computer's name, which does not belong in a published picture.</summary>
+    private static Task HideThisComputerAsync(IPage page) => page.EvaluateAsync("""
+        for (const p of document.querySelectorAll('p')) if (p.textContent.includes('/kitchen/'))
+            p.textContent = p.textContent.replace(/^https?:\/\/[^/]+/, 'http://my-mac.local:18115')
+        """);
+
+    /// <summary>A key that nobody can use, and the port a reader sees. The tests get another one from Aspire.</summary>
+    private static Task HideKeyAsync(IPage page) => page.EvaluateAsync("""
+        const settings = document.querySelector('pre')
+        settings.textContent = settings.textContent.replace(/Bearer [\w-]+/, 'Bearer x7Qm…').replace(/localhost:\d+/, 'localhost:5073')
+        """);
+
+    /// <summary>The recipe comes from the tests' own site on this computer. A reader's comes from a web page.</summary>
+    private static Task HideRecipeSiteAsync(IPage page) => page.EvaluateAsync("""
+        for (const p of document.querySelectorAll('p')) p.textContent = p.textContent.replace('127.0.0.1', 'recipes.example.com')
+        """);
+
+    private static async Task SaveAsync(IPage page, string name)
+    {
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.ScreenshotAsync(new() { Path = Path.Combine(Images, $"{name}.jpg"), Type = ScreenshotType.Jpeg, Quality = 75, Animations = ScreenshotAnimations.Disabled });
+    }
+
+    private static DateOnly NextMonday()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return today.AddDays(7 - ((int)today.DayOfWeek + 6) % 7);
+    }
+}

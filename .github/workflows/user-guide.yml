@@ -1,0 +1,17 @@
+# Marks a pull request red while its user guide is out of date. Claude Code already refuses to merge then; this also
+# covers merging with the button on github.com. It only compares files, so it takes a few seconds.
+name: User guide
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  up-to-date:
+    name: Guide matches this change
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7   # the pull request as it would look after merging
+      - run: .claude/skills/user-guide/scripts/guide.sh check

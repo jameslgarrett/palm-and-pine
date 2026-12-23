@@ -1,0 +1,99 @@
+# Testing the whole app
+
+The bugs that hurt an app like this live between its parts: a migration that fails on real data, a proxy that drops a
+header, one household seeing another's recipes. So the tests start the real AppHost and use the app from the outside.
+
+```bash
+dotnet test --project tests/MealPlanner.Tests
+```
+
+You need what [running the app](getting-started.md) needs, plus Google Chrome. It takes a few minutes, and you can
+leave your own copy running. Start one run per folder at a time.
+
+## One line starts everything
+
+`Aspire.Hosting.Testing` runs the AppHost inside the test process:
+
+```csharp
+var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MealPlanner_AppHost>(
+    [$"WEB_PORT={webPort}", "DEV_TUNNEL=", $"Parameters:starter-password={DemoPassword}"], …);
+```
+
+There is no second description of the app to maintain for tests. What changes is made to the same model, before it starts.
+
+## Safe by design
+
+[`MealPlannerApp.cs`](../../tests/MealPlanner.Tests/MealPlannerApp.cs) makes six changes:
+
+| Change | Why |
+| --- | --- |
+| Removes every container volume | The tests get an empty database that disappears afterwards. Your plans are never touched |
+| Uses a free web port | Your own copy keeps running on 18115 |
+| Turns off ordering, and gives planning a stand-in for `claude` | A test can't buy groceries or use up a subscription |
+| Serves a few recipe pages itself | Saving a recipe from its link is tested without the internet |
+| Turns the [tunnel](aspire-tour.md#a-way-in-from-outside) off | A test never opens the app to the internet, whatever this computer has saved |
+| Sets the [first account's password](aspire-tour.md#a-password-nobody-has-to-think-of) | The tests know it, and none is saved on this computer |
+
+Resources are data, so the first change is only a loop:
+
+```csharp
+foreach (var resource in builder.Resources)
+    foreach (var mount in resource.Annotations.OfType<ContainerMountAnnotation>().ToList())
+        resource.Annotations.Remove(mount);
+```
+
+The third is a setting. [`claude-stand-in.sh`](../../tests/MealPlanner.Tests/claude-stand-in.sh) answers the way `claude`
+does, with a fixed plan, so the tests can check what the app does with the answer:
+
+```csharp
+builder.CreateResourceBuilder<IResourceWithEnvironment>("apiservice")
+    .WithEnvironment("ClaudeCli__ExecutablePath", …)
+```
+
+Then it waits for the same health checks the dashboard shows:
+
+```csharp
+await App.ResourceNotifications.WaitForResourceHealthyAsync(name, WaitBehavior.StopOnResourceUnavailable, timeout.Token);
+```
+
+If a resource can't start, the test fails with the last lines of that resource's own log.
+
+## What is covered
+
+| Tests | Prove that |
+| --- | --- |
+| `AppHostTests` | Every resource becomes healthy, no test database is ever a saved one, and the first account's password is made up |
+| `ApiTests` | Sign-in works, households stay apart, amounts are added up, last-minute and shortcut items reach the right list and leave it once bought, planned breakfasts are breakfasts, a deleted week is empty, PDFs are PDFs, an order run buys nothing |
+| `HouseholdAccessTests` | Every address of the API needs a sign-in, and a new account can't read, change or delete a household's data, whatever household it asks for. Starting the app again adds no accounts, members or households |
+| `InvitationTests` | Only a member can invite, and a link lets one person in, once, until it expires, is cancelled or its maker is removed. To let a week pass, the test changes the date in its own throwaway database |
+| `PasswordTests` | A changed password works, the old one doesn't, and other devices can't stay signed in with it |
+| `RecipeEditingTests` | Recipe pages are read correctly, addresses inside your network are refused, also after a redirect, and nobody can change another household's recipe |
+| `KitchenLinkTests` | The sign-in-free link opens only its own household, and stops working when turned off |
+| `McpTests` | Claude Desktop's tools work through a real MCP client, but only with a member's key and only for the household it was made in. The grocery list brings the household's own notes, and recording an order takes what was bought off it |
+| `ShoppingTests` | Of two people who want the same item only the first one gets it, a change reaches the other phone at once, a refresh keeps what people got, and someone who was removed from the household sees nothing more |
+| `WebTests` | In Chrome, a person can save, type in, change, delete and cook a recipe, pick a breakfast, add to the grocery list, check off what they bought, and connect Claude Desktop with what Household settings shows. Late answers never put another week's plan, list or order on screen, so a change only ever reaches the week you are looking at, and they never replace the results of the recipe search you typed last. An expired sign-in is renewed once, also with two tabs open, or leads to the sign-in page, and a slow or failing server signs nobody out |
+| `AccountWebTests` | In Chrome, a person can change their password, invite a family member, and join from the link with a new account. The app shows the same name everywhere |
+| `ShoppingWebTests` | In two Chrome windows, two people split the store and see each other's progress. What one of them checks off without reception is sent later, and never as somebody else |
+
+## The guide is a test too
+
+The pictures in this guide come from
+[`GuideScreenshots.cs`](../../tests/MealPlanner.Tests/GuideScreenshots.cs). It uses the same fixture with the dashboard
+switched on, walks through every screen, then photographs the logs and traces that walk left behind. If a screen breaks, the
+guide can't be built.
+
+Every merge needs a fresh guide:
+
+1. The `user-guide` skill takes the pictures and updates the text.
+2. It records a fingerprint of the project the guide was built for.
+3. Before Claude Code merges a pull request, a hook compares that fingerprint with what `main` would contain, and refuses if
+   they differ. A GitHub check does the same comparison on every pull request.
+
+## On GitHub
+
+[`tests.yml`](../../.github/workflows/tests.yml) runs these tests for every pull request. They need a computer with
+Docker, .NET, Node, Chrome and the Aspire CLI, and no database or cache set up beforehand: Aspire starts those too. The browser tests and the others run
+at the same time, each with their own copy of the app.
+
+The `aspire-testing` skill teaches coding agents to run and extend these tests. Both skills are in
+[`.claude/skills`](../../.claude/skills).

@@ -1,0 +1,95 @@
+# Groceries and ordering
+
+## The list
+
+<img src="images/groceries.jpg" width="260" alt="The grocery list by store and department, with a checkbox for each item and pantry items marked Have">
+
+**Groceries** (`/groceries`) turns a week's plan into one list:
+
+- **Duplicates are combined.** Two recipes with 2 tablespoons of olive oil each become one line, 4 tbsp. Amounts
+  that can't be added up are listed as written, with how often you need them: 2 × 2-3 sprigs.
+- **It is sorted the way a store is laid out:** meat, produce, dairy, pantry and so on.
+- **It is split by store.** Meat, frozen food and dry goods of 3 lb or more go to Sam's Club, everything else to Walmart.
+- **Pantry staples are marked Have,** from the list in your [household settings](household.md).
+
+**Copy** puts the list on the clipboard as text. The buttons at the top print it (`/print/grocery`) or download a PDF. To
+send it to Apple Reminders, see [kitchen display](kitchen-display.md).
+
+Tap **Refresh** after you change the plan. The list is made once and kept, so a swapped meal's ingredients only appear after
+a refresh. What is in the cart stays checked off, unless the plan now needs a different amount. What you checked off in
+[Order](#check-off-and-order) has to be checked off again.
+
+## In the store
+
+Check off each item as you put it in the cart. It then says **You got it**, and the line at the top counts what is left. Uncheck
+it if you put it back.
+
+### Shop together
+
+<img src="images/shop-together.jpg" width="260" alt="Your own items say You, Robin's items say Robin, and a message says that Robin got the bell peppers"> <img src="images/take-over.jpg" width="260" alt="The question whether to get the cucumber instead of Robin">
+
+Two or more people can split the store, each with their own phone. Everyone needs [their own
+sign-in](household.md#let-someone-sign-in). Without a second one, Groceries shows only the checkboxes.
+
+1. Everyone opens **Groceries** on the same week.
+2. Tap **I'll get it** next to an item, or **I'll Get These** to take what is left of a whole department. Your items say
+   **You**. On the other phones they show your name.
+3. Check off what you got. The others see it right away.
+
+- **You changed your mind:** tap **You** to give an item back, or **Let Go** for the department.
+- **You are standing in front of something another person is getting:** tap their name, then **I'll Get It Instead**.
+- **You both tap at the same moment:** the first one counts, and the other person is told. If you both got the same item, the
+  message says that you may have it twice.
+
+You can check off any item, also one that nobody said they would get.
+
+### Without reception
+
+You can go on checking things off. The page says **No connection** and how many changes will be sent later, and sends them by
+itself once there is reception. Until then you don't see what the others get. Keep the page open: closing or reloading it, or
+signing out, loses what wasn't sent yet.
+
+The list comes from the computer at home that runs the app. To open it in a store, set up
+[remote access](../remote-access.md) first.
+
+## Add something else
+
+<img src="images/last-minute-item.jpg" width="260" alt="Paper towels added to the list under Household, above the form for a last-minute item">
+
+Type it under **Add a Last-Minute Item** and tap **Add**. It goes on the list right away, and what you checked off stays
+checked off. If it is already on the list as something you have, it goes back to being something to buy.
+
+The item belongs to that week. It stays when you refresh the list or plan the week again, and it is not on any other week's
+list. **Delete Week & Start Over** deletes it too. If you typed something by mistake, check it off here.
+
+### By voice or camera
+
+<img src="images/shortcut-item.jpg" width="260" alt="Eggs in Order, marked as from a shortcut, with a checkbox">
+
+Items sent with the [voice and camera shortcuts](../apple-shortcut.md) join a list when it is made or when you tap
+**Refresh**. They say **From a shortcut**. Each one is on one week's list at a time, and stays until you have it:
+
+- **You bought it:** check it off, here or in [Order](#check-off-and-order). It does not come back, even after a refresh.
+  Uncheck it if that was a mistake.
+- **You ordered it with [Claude Desktop](claude-desktop.md):** it is checked off when Claude records the order.
+- **Nobody bought it:** once its week has begun, it moves to the next list you make or refresh. If you have lists for several
+  weeks ahead, it is on the first one.
+
+Checking it off in Apple Reminders or on paper does not count, because the app can't see that. If you delete the week, the
+item is kept for another list. The app does not recognize what is in a photo: it is on the list as **(photo)**.
+
+## Check off and order
+
+<img src="images/order.jpg" width="260" alt="Order: a checkbox for each item you already have"> <img src="images/order-audit.jpg" width="260" alt="The audit trail, explaining the store and brand chosen for each item">
+
+**Order** (`/order`) opens on the latest week you have planned. The **Order** button in **Groceries** opens the week you are
+looking at.
+
+1. Check off what you already have at home. Uncheck staples you are out of. What somebody got in the store is checked off
+   already.
+2. Tap **Start Ordering**. It opens about a week before the plan's week, so food isn't bought too early.
+3. Read the **Order Audit Trail**: which store and brand was chosen for each item, and why.
+
+**No order is placed and nothing is bought.** Live checkout is switched off, so you get the decisions and still do the
+shopping. That is why **Start Ordering** doesn't check anything off. To fill a real cart with Claude's help and place the
+order yourself, use [Claude Desktop](claude-desktop.md).

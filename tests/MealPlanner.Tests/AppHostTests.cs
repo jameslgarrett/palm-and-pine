@@ -1,0 +1,78 @@
+using Aspire.Hosting.DevTunnels;
+
+namespace MealPlanner.Tests;
+
+/// <summary>The app model itself: what the AppHost starts, and that the tests really are isolated.</summary>
+public sealed class AppHostTests(MealPlannerApp app)
+{
+    [Fact]
+    public void Test_database_is_never_a_saved_one() =>
+        Assert.DoesNotContain(app.Resources, r => r.Annotations.OfType<ContainerMountAnnotation>().Any());
+
+    [Theory]
+    [InlineData("postgres")]
+    [InlineData("mealplannerdb")]
+    [InlineData("cache")]
+    [InlineData("apiservice")]
+    [InlineData("mcp")]
+    [InlineData("web")]
+    public async Task Every_resource_becomes_healthy(string name)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ready = await app.App.ResourceNotifications.WaitForResourceHealthyAsync(name, timeout.Token);
+        Assert.Equal(KnownResourceStates.Running, ready.Snapshot.State?.Text);
+    }
+
+    [Theory]
+    [InlineData("apiservice")]
+    [InlineData("mcp")]
+    [InlineData("web")]
+    public void Our_own_services_have_a_health_check(string name) =>
+        Assert.NotEmpty(app.Resources.Single(r => r.Name == name).Annotations.OfType<HealthCheckAnnotation>());
+
+    /// <summary>The address is in Claude Desktop's settings. (While testing, Aspire hands out other ports than the model says.)</summary>
+    [Fact]
+    public void The_MCP_server_keeps_the_address_that_Claude_Desktop_knows() =>
+        Assert.Equal(5073, app.Resources.Single(r => r.Name == "mcp").Annotations.OfType<EndpointAnnotation>().Single(e => e.Name == "http").Port);
+
+    /// <summary>A password written down in the repo would open every copy of the app.</summary>
+    [Fact]
+    public async Task The_first_accounts_password_is_made_up_and_kept_secret()
+    {
+        var password = Assert.Single((await ModelAsync()).OfType<ParameterResource>(), p => p.Name == "starter-password");
+
+        Assert.True(password.Secret);
+        Assert.NotNull(password.Default);   // what makes one up, so nobody is asked for it
+    }
+
+    [Fact]
+    public async Task A_named_tunnel_leads_to_the_web_app_only_and_lets_in_only_its_owner()
+    {
+        var resources = await ModelAsync("DEV_TUNNEL=our-tunnel");
+
+        var tunnel = Assert.Single(resources.OfType<DevTunnelResource>());
+        Assert.Equal("our-tunnel", tunnel.TunnelId);
+        Assert.False(tunnel.Options.AllowAnonymous);
+        var port = Assert.Single(resources.OfType<DevTunnelPortResource>());
+        Assert.Equal("tunnel-web-http", port.Name);   // the http endpoint of web
+        Assert.NotEqual(true, port.Options.AllowAnonymous);
+        Assert.Contains(tunnel.Annotations.OfType<WaitAnnotation>(), w => w.Resource.Name == "web");   // no way in before there is an app
+    }
+
+    /// <summary>A tunnel has one host at a time, so a second copy that opened it would cut off whoever is using the first.</summary>
+    [Theory]
+    [InlineData("DEV_TUNNEL=")]
+    [InlineData("DEV_TUNNEL=our-tunnel", "WEB_PORT=18116")]
+    public async Task There_is_no_tunnel_unless_asked_for_and_never_from_a_second_copy(params string[] settings) =>
+        Assert.Empty((await ModelAsync(settings)).OfType<DevTunnelResource>());
+
+    [Fact]
+    public void The_tests_never_open_a_tunnel() => Assert.Empty(app.Resources.OfType<DevTunnelResource>());
+
+    /// <summary>What the AppHost would start with these settings. Nothing is started.</summary>
+    private static async Task<IReadOnlyList<IResource>> ModelAsync(params string[] settings)
+    {
+        await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MealPlanner_AppHost>(settings);
+        return [.. builder.Resources];
+    }
+}

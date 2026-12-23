@@ -1,0 +1,83 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useAuth } from '../auth'
+import { api } from '../api'
+import { Spinner } from '../Spinner'
+import { Group, Page } from '../ui'
+import ChangePassword from './ChangePassword'
+import { Avatar } from './ProfileMenu'
+
+export default function UserProfile() {
+  const auth = useAuth()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = useState(false)
+  const [uploading, setUploading] = useState(false)
+
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [email, setEmail] = useState('')
+  const [loaded, setLoaded] = useState(false) // saving before that would erase the name
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    api.me().then((m) => {
+      setFirstName(m.firstName ?? ''); setLastName(m.lastName ?? ''); setEmail(m.email ?? '')
+      setLoaded(true)
+    }).catch(() => setErr('Could not load your profile. Reload this page to try again.'))
+  }, [])
+
+  const initials = ((firstName[0] ?? '') + (lastName[0] ?? '') || (auth.email ?? '?').slice(0, 2)).toUpperCase()
+
+  async function onFile(file?: File) {
+    if (!file || !file.type.startsWith('image/')) return
+    setUploading(true)
+    try { await auth.uploadPhoto(file) } finally { setUploading(false) }
+  }
+
+  async function save() {
+    setSaving(true); setMsg(''); setErr('')
+    try {
+      await api.updateMe(firstName.trim(), lastName.trim(), email.trim())
+      await auth.refresh()
+      setMsg('Saved'); setTimeout(() => setMsg(''), 2500)
+    } catch {
+      setErr('Could not save — the email may already be in use.')
+    } finally { setSaving(false) }
+  }
+
+  return (
+    <Page title="Your Profile">
+      {/* Tap to choose a photo, or drop one here */}
+      <button type="button" onClick={() => fileRef.current?.click()}
+        onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => { e.preventDefault(); setDragging(false); onFile(e.dataTransfer.files?.[0]) }}
+        className={`mx-auto flex flex-col items-center gap-2 rounded-3xl p-4 ${dragging ? 'bg-fill' : ''}`}>
+        <Avatar photo={auth.photo} initials={initials} className="size-24 text-[2rem]" />
+        <span className="inline-flex items-center gap-2 font-medium text-tint">{uploading ? <><Spinner /> Uploading…</> : 'Choose or Drop a Photo'}</span>
+      </button>
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+
+      <Group>
+        <Row label="First Name"><input value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>
+        <Row label="Last Name"><input value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>
+        <Row label="Email"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>
+      </Group>
+
+      <div className="space-y-2">
+        <button type="button" onClick={save} disabled={saving || !loaded} className="btn min-h-13 w-full bg-tint-fill text-white">{saving && <Spinner />}{saving ? 'Saving…' : 'Save Profile'}</button>
+        <p role="status" className="text-center text-subhead text-green">{msg}</p>
+        {err && <p role="alert" className="text-center text-subhead text-red">{err}</p>}
+      </div>
+
+      <ChangePassword />
+
+      <Group><button type="button" onClick={auth.signOut} className="block min-h-12 w-full px-4 text-red">Sign Out</button></Group>
+    </Page>
+  )
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return <label className="flex items-center gap-3 px-4"><span className="w-24 shrink-0">{label}</span>{children}</label>
+}

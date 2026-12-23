@@ -1,0 +1,124 @@
+using MealPlanner.ApiService;
+using MealPlanner.ApiService.Endpoints;
+using MealPlanner.ApiService.Scheduling;
+using MealPlanner.Domain.Auth;
+using MealPlanner.Domain.Tenancy;
+using MealPlanner.ServiceDefaults;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// QuestPDF Community license (free for individuals & orgs under $1M USD/yr).
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
+// Aspire defaults + shared persistence/tenant wiring.
+builder.AddServiceDefaults();
+builder.AddMealPlannerPersistence();
+
+builder.Services.AddOpenApi();
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+    o.SerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+});
+
+// Identity: separate context + migrations-history table; same Postgres database.
+builder.Services.AddDbContext<AppIdentityDbContext>(o =>
+    o.UseNpgsql(builder.Configuration.GetConnectionString("mealplannerdb"),
+        b => b.MigrationsHistoryTable("__EFMigrationsHistory_Identity")));
+builder.EnrichNpgsqlDbContext<AppIdentityDbContext>();
+
+builder.Services.AddAuthorization();
+builder.Services.AddIdentityApiEndpoints<AppUser>()
+    .AddEntityFrameworkStores<AppIdentityDbContext>();
+
+// External SSO — registered only when credentials are configured (see docs/sso.md).
+// Apple additionally needs AspNet.Security.OAuth.Apple + a .p8 key (documented in docs/sso.md).
+var externalAuth = builder.Services.AddAuthentication();
+var googleCfg = builder.Configuration.GetSection("Authentication:Google");
+if (!string.IsNullOrWhiteSpace(googleCfg["ClientId"]))
+    externalAuth.AddGoogle(o => { o.ClientId = googleCfg["ClientId"]!; o.ClientSecret = googleCfg["ClientSecret"]!; });
+var msCfg = builder.Configuration.GetSection("Authentication:Microsoft");
+if (!string.IsNullOrWhiteSpace(msCfg["ClientId"]))
+    externalAuth.AddMicrosoftAccount(o => { o.ClientId = msCfg["ClientId"]!; o.ClientSecret = msCfg["ClientSecret"]!; });
+
+// Background scheduler: advances meal-plan review windows (no AI).
+builder.Services.AddHostedService<PlanningScheduler>();
+
+// Autonomous draft generation via the headless `claude` CLI, which the owner of this computer signed in to.
+builder.Services.Configure<MealPlanner.ApiService.Planning.ClaudeCliOptions>(
+    builder.Configuration.GetSection("ClaudeCli"));
+builder.Services.AddScoped<MealPlanner.ApiService.Planning.IDraftPlanner,
+    MealPlanner.ApiService.Planning.ClaudeCliPlanner>();
+builder.Services.AddSingleton<MealPlanner.ApiService.Recipes.PublicWebReader>();
+builder.Services.AddSingleton<MealPlanner.ApiService.Planning.RecipeImageEnricher>();
+
+// Ordering: audited buying decisions + Playwright-driven checkout (disabled until a login session is provided).
+builder.Services.Configure<MealPlanner.ApiService.Planning.OrderingOptions>(
+    builder.Configuration.GetSection("Ordering"));
+builder.Services.AddScoped<MealPlanner.ApiService.Planning.IOrderPlacer,
+    MealPlanner.ApiService.Planning.OrderPlacer>();
+
+// Redis-backed generation lock + background worker (a page refresh keeps showing "in progress").
+// This also gives us the connection to Redis itself, which tells open grocery lists about each other's changes.
+builder.AddRedisDistributedCache("cache");
+builder.Services.AddSingleton<MealPlanner.ApiService.Shopping.ShoppingListUpdates>();
+builder.Services.AddScoped<MealPlanner.ApiService.Shopping.SharedShoppingList>();
+builder.Services.AddSingleton<MealPlanner.ApiService.Planning.GenerationStatus>();
+builder.Services.AddSingleton<MealPlanner.ApiService.Planning.GenerationProgress>();
+builder.Services.AddSingleton<MealPlanner.ApiService.Planning.GenerationQueue>();
+builder.Services.AddHostedService<MealPlanner.ApiService.Planning.GenerationWorker>();
+
+var app = builder.Build();
+
+app.MapDefaultEndpoints();
+
+// Apply migrations. A new database also gets its first account and households.
+await DbInitializer.InitializeAsync(app);
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseTenantResolution();
+
+// Identity endpoints: /auth/register, /auth/login, /auth/refresh, etc.
+var authGroup = app.MapGroup("/auth");
+authGroup.MapIdentityApi<AppUser>();
+
+// Which SSO providers are configured (drives the login screen's buttons).
+authGroup.MapGet("/providers", (IConfiguration cfg) =>
+{
+    var providers = new List<string>();
+    if (!string.IsNullOrWhiteSpace(cfg["Authentication:Google:ClientId"])) providers.Add("Google");
+    if (!string.IsNullOrWhiteSpace(cfg["Authentication:Microsoft:ClientId"])) providers.Add("Microsoft");
+    if (!string.IsNullOrWhiteSpace(cfg["Authentication:Apple:ClientId"])) providers.Add("Apple");
+    return Results.Ok(providers);
+});
+
+app.MapGet("/", () => "MealPlanner API");
+app.MapGet("/whoami", (ITenantContext tenant) => new { tenantId = tenant.TenantId });
+
+// Everything under /api needs a signed-in user, in development mode too: the web app is open to the home network.
+app.MapMealPlannerApi();
+
+// The week's grocery list, shared by everyone who is shopping for it.
+app.MapShopping();
+
+// Links that let a family member's account into the household.
+app.MapInvitations();
+
+// Adding, editing and deleting recipes.
+app.MapRecipeEditing();
+
+// Each member's own key for Claude Desktop.
+app.MapClaudeKey();
+
+// Sign-in-free recipe pages, calendar and grocery list behind the household's secret kitchen link (Apple HomeView).
+app.MapKitchen();
+
+app.Run();

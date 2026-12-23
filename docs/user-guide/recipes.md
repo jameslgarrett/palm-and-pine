@@ -1,0 +1,68 @@
+# Recipes and cooking
+
+## Find a recipe
+
+<img src="images/recipes.jpg" width="260" alt="Recipes with search, filters and a heart on each recipe">
+
+**Recipes** (`/recipes`) holds the recipes you added and every recipe Claude has found for your household, including ones it
+looked at but didn't plan. Search by name, or filter by protein, total time (preparation plus cooking), your favorites, or when you last cooked
+it. Sort by name, quickest, recently cooked or most cooked.
+
+Tap the heart to make a recipe your favorite. Each person has their own, and the names show on the recipe.
+
+If recipes are missing their cooking times, **Fill In Missing Cook Times** looks them up on the recipes' own web pages.
+
+## Add a recipe
+
+<img src="images/add-recipe.jpg" width="260" alt="Add a Recipe: a field for the recipe's link, Get Recipe, and Type It In Myself"> <img src="images/recipe-form.jpg" width="260" alt="The form, filled in from a web page, with the recipe's picture, name, protein, times and servings"> <img src="images/recipe-form-ingredients.jpg" width="260" alt="The form's ingredients, each with an amount, a name and a category">
+
+Tap **+** on **Recipes**.
+
+**From a web page.** Paste the page's address and tap **Get Recipe**. The form opens, filled in with the page's name, picture,
+times, servings, ingredients and steps. Check it, change what you like, and tap **Save Recipe**. Nothing is saved before that.
+
+- If you already saved that page, the app says under which name. **Open It**, or **Add Another Copy**.
+- If the page has no recipe data, or its site doesn't let the app read it, the app says so. Tap **Type It In** for an empty
+  form. The link is kept with the recipe. Some of the largest recipe sites refuse to be read this way.
+- Only public web pages can be read. Addresses inside your own network are refused.
+
+**From a card or your head.** Tap **Type It In Myself** (`/recipes/new`). Only the name is required.
+
+- **Automatic** picks the protein and an ingredient's category from the names. The category is the heading the ingredient is
+  listed under in the recipe.
+- Enter after an ingredient's name starts the next ingredient.
+- You can't add a photo of your own. A recipe without a picture shows a food symbol that fits its name.
+
+You can also ask [Claude Desktop](claude-desktop.md) to save a recipe.
+
+## Change or delete a recipe
+
+<img src="images/recipe-notes.jpg" width="260" alt="The end of a recipe: notes, two tags, and the link to the original page"> <img src="images/delete-recipe.jpg" width="260" alt="Deleting a recipe that is planned lists the day it is planned for">
+
+Open the recipe and tap the pencil at the top (`/recipes/edit`). The change shows wherever the recipe is used, in past weeks
+too. A grocery list you already have stays as it is until you tap **Refresh** on [Groceries](groceries.md).
+
+**Notes** are for what the page didn't say, and tags are your own labels. Both are shown below the ingredients.
+
+**Delete Recipe** is at the bottom of the form. It asks first, and it can't be undone. If plans use the recipe, the question
+lists those meals, and **Delete Recipe and 2 Meals** takes them off the plans as well. **Keep Recipe** changes nothing. To
+keep a day planned, swap in another recipe on [Meals](planning.md) first.
+
+## Cook it
+
+<img src="images/recipe.jpg" width="260" alt="A recipe with its picture, total time and two large buttons"> <img src="images/ingredients.jpg" width="260" alt="Ingredients with amounts doubled"> <img src="images/cooking-step.jpg" width="260" alt="One cooking step in large type, with Back and Next">
+
+Open a recipe (`/cook/…`) and:
+
+1. Check **Ingredients**. **½×**, **1×** and **2×** change the amounts and the number of servings on this screen. They do not change the grocery list or
+   amounts written inside the steps.
+2. Tap **Start Cooking** to see one step at a time in large type. **Next** and **Back** move between steps.
+
+If a step has a time, it is shown next to a clock. It is a reminder, not a running timer. For timers and hands-free cooking,
+use the [kitchen display](kitchen-display.md).
+
+**View Original Recipe** opens the page the recipe came from.
+
+## Print or save it
+
+The buttons at the top of a recipe print the whole recipe (`/print/recipe`) or download it as a PDF.

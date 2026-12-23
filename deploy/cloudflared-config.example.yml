@@ -1,0 +1,29 @@
+# Cloudflare Tunnel (recommended): no open inbound ports on the UniFi router,
+# handles a dynamic home IP, free wildcard TLS. Adding a household = a tenant row only.
+#
+# 1. `cloudflared tunnel create mealplan`
+# 2. Add a wildcard DNS route: `cloudflared tunnel route dns mealplan "*.mealplan.<yourdomain>"`
+# 3. Fill in the tunnel id + credentials file path below and run `cloudflared tunnel run`.
+
+tunnel: <TUNNEL_ID>
+credentials-file: /root/.cloudflared/<TUNNEL_ID>.json
+
+ingress:
+  # API
+  - hostname: "*.mealplan.<yourdomain>"
+    path: "/api/*"
+    service: http://localhost:8080
+  # Kitchen link pages (Apple HomeView, see docs/homeview.md)
+  - hostname: "*.mealplan.<yourdomain>"
+    path: "/kitchen/*"
+    service: http://localhost:8080
+  # MCP (Claude Desktop)
+  # Every request needs the key a member made in Household settings (docs/claude-desktop.md). Leave this out if nobody
+  # uses Claude Desktop away from the computer that runs the app.
+  - hostname: "*.mealplan.<yourdomain>"
+    path: "/mcp*"
+    service: http://localhost:8081
+  # React PWA (catch-all)
+  - hostname: "*.mealplan.<yourdomain>"
+    service: http://localhost:5173
+  - service: http_status:404

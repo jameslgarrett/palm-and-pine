@@ -1,0 +1,47 @@
+# Troubleshooting
+
+## Starting the app
+
+| What you see | What to do |
+| --- | --- |
+| `postgres` and `cache` don't start | Start Docker, then run the app again |
+| `web` stops with an error about Node or a missing binding | Vite needs Node 20.19 or newer. Check `node --version` in the same terminal |
+| `web` says the port is in use | Another copy is running. Stop it, or start this one with `WEB_PORT=18116` |
+| `apiservice` goes from **Running** to **Finished** | A database migration failed. Read its console log in the [dashboard](aspire-tour.md#the-dashboard) |
+| `tunnel` failed to start | Install its tool and sign in: [dev tunnel](../remote-access.md#option-c--dev-tunnel-quickest-for-trying-it-out). At home the app works without it |
+| Two red errors on `apiservice` after the very first start | Harmless. [Here is why](aspire-tour.md#what-went-wrong) |
+| `aspire run` warns about the Docker version | It is a warning. Update Docker Desktop when convenient |
+
+## Using the app
+
+| What you see | What to do |
+| --- | --- |
+| "Invalid email or password" on a new copy | Sign in as `admin@home.local` with the [password from the dashboard](getting-started.md#sign-in). It works until you change the email or password in the app |
+| "Could not reach the server" when signing in | Check that `apiservice` is healthy in the dashboard, then reload the page |
+| "Couldn't Load Your Account" | You are still signed in. The connection dropped, or the server was restarting. Tap **Try Again** |
+| The sign-in page appears although you didn't sign out | Your sign-in could not be renewed, usually because you hadn't opened the app for two weeks. [Sign in again](getting-started.md#sign-in). Nothing is lost, and your household is still chosen |
+| "You're Not in a Household" | That account isn't a member of any household, or was removed from it. Ask a member to [invite you](household.md#let-someone-sign-in), or tap **Sign Out** and use the account that is |
+| "This invitation no longer works" | It was used, cancelled or replaced, or is more than 7 days old. Ask for [a new link](household.md#let-someone-sign-in) |
+| An invitation link doesn't open on the other person's phone | A link with `.local` in it only works on your home Wi-Fi. [Make it at the remote address](household.md#let-someone-sign-in) |
+| Planning ends without a plan | Run `claude` in a terminal on the computer running the app and check that it is signed in |
+| A recipe site "didn't let Palm & Pine read that page" | The site refuses automated readers. Tap **Type It In**. The [link is kept](recipes.md#add-a-recipe) with the recipe |
+| A swapped meal's ingredients aren't on the grocery list | Tap **Refresh** on [Groceries](groceries.md) |
+| An item you added by voice is not on the grocery list | Tap **Refresh** on [Groceries](groceries.md#by-voice-or-camera), and look at the first week still to come |
+| An item you added by voice comes back after you bought it | Check it off in **Groceries** or **Order** |
+| Groceries has no **I'll get it** buttons | Only one person in the household can sign in. [Invite the other one](household.md#let-someone-sign-in) |
+| Groceries says **No connection** | Keep the page open. It [sends your changes](groceries.md#without-reception) when it can reach the app again |
+| The app doesn't open in the store | At home it works over your Wi-Fi. Elsewhere it needs [remote access](../remote-access.md) |
+| A dev tunnel's address doesn't let you in | Sign in there with the Microsoft or GitHub account that owns the tunnel. Your Palm & Pine sign-in comes after that |
+| A voice or camera shortcut stopped adding items | It has to [sign in first](../apple-shortcut.md#first-in-both-shortcuts-sign-in), with your current password |
+| The phone can't open `http://<computer-name>.local:18115` | Use the same Wi-Fi as the computer, and allow Node through its firewall |
+| Claude Desktop can't reach Palm & Pine | Check that the app is running. If it is, your key was replaced or turned off: [connect it again](claude-desktop.md#connect-it) |
+| A pinned kitchen page or calendar stopped working | The kitchen link was replaced or turned off. [Get the new one](kitchen-display.md) |
+
+## Running the tests
+
+| What you see | What to do |
+| --- | --- |
+| "'web' did not become healthy" | Put Node 20.19 or newer first on `PATH`. If another test run was going in the same folder, let it finish and run again |
+| Chrome can't be found | Install Google Chrome. The tests use it instead of downloading a browser |
+| `dotnet test` doesn't accept the project | Name it with `--project tests/MealPlanner.Tests` |
+| A merge is refused because of the user guide | Ask Claude to use the `user-guide` skill, then merge again |

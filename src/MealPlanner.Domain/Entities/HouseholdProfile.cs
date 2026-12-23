@@ -1,0 +1,16 @@
+namespace MealPlanner.Domain.Entities;
+
+/// <summary>One per tenant. Drives meal planning (low-carb, dislikes, appliances, store-brand default).</summary>
+public sealed class HouseholdProfile : TenantEntity
+{
+    // Household size is derived from the number of HouseholdMembers — not stored here.
+    public bool LowCarb { get; set; } = true;
+    public bool IncludeBreakfast { get; set; } = false;   // smoothies/protein shakes — excluded
+    public bool IncludeLunch { get; set; } = true;
+    public bool StoreBrandByDefault { get; set; } = true;
+    public List<string> AvailableAppliances { get; set; } = [];   // names from the appliance catalog
+    public List<string> Dislikes { get; set; } = [];
+    public List<string> PantryStaples { get; set; } = [];   // always on hand — auto-marked "have", not re-bought
+    public string? Notes { get; set; }
+    public string? SalesAdUrl { get; set; }   // weekly sales-ad link; planning favors ingredients on sale
+}

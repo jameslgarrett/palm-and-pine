@@ -1,0 +1,45 @@
+using System.ComponentModel;
+using ModelContextProtocol.Server;
+
+namespace MealPlanner.Mcp.Prompts;
+
+/// <summary>The "skill" — served server-side so it updates centrally and nothing is installed in Claude Desktop.</summary>
+[McpServerPromptType]
+public static class PlanningPrompts
+{
+    [McpServerPrompt(Name = "plan-weekly-meals"), Description("Generate next week's dinners + lunches (and breakfasts if the household plans them), honoring meeting nights and avoiding recent repeats.")]
+    public static string PlanWeeklyMeals() =>
+        """
+        You are planning next week's meals for this household. Use the MCP tools in this order:
+
+        1. get_profile — diet (low-carb or not), dislikes, household size, appliances, store-brand preference.
+        2. get_meeting_nights for the target week — those nights need easy crockpot or <=20-minute dinners.
+        3. get_recent_meals — avoid repeating anything from the last few weeks.
+        4. Plan DINNERS, and also LUNCHES (usually leftovers) and BREAKFASTS if the profile includes them. Without a
+           profile, plan dinners and lunches only.
+        5. For each recipe: call search_recipes first; if nothing fits, find one online and call upsert_recipe
+           to save it (ingredients with categories + steps + source URL) so it's instant next time.
+        6. Call save_plan with the week's entries (mark easy nights).
+        7. Tell the user the plan is saved as a Draft and will go to household review.
+
+        Keep it realistic: the diet in the profile, simple weeknight cooking, crockpot/microwave on meeting nights.
+        """;
+
+    [McpServerPrompt(Name = "build-order"), Description("Turn a finalized plan into Walmart/Sam's carts, honoring the pantry check and what the household's notes say about ordering.")]
+    public static string BuildOrder() =>
+        """
+        You are building the grocery order for a finalized meal plan. Steps:
+
+        1. get_needed_items and get_pending_camera_items; resolve camera items into named grocery items.
+        2. build_shopping_list for the plan id — returns lines grouped by store (Walmart vs Sam's) and by category/zone.
+        3. Present the PANTRY CHECK grouped by zone (Refrigerated, Spices, Bread, Snacks, Toiletries, etc.) so the user
+           can confirm what they already have one area at a time. Drop items they already have.
+        4. REMINDER (do not skip): if householdNotes in that answer says anything about ordering, such as a rewards site to
+           click through first or how early to order, tell the user now.
+        5. Use the Playwright MCP tools to build the Walmart cart from the remaining items (store-brand unless name-brand
+           is clearly better). Prefer Sam's for items cheaper in bulk that are frequently ordered or shelf-stable.
+        6. STOP before checkout — the user does the final "Place Order", after anything the notes ask for first. Remind them of it here.
+        7. After they confirm, call record_order to log what was purchased. Pass the ids of the needed items that were
+           bought as neededItemIds, or they come back on the next list.
+        """;
+}

@@ -1,0 +1,153 @@
+using System.Net.ServerSentEvents;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using MealPlanner.ApiService.Endpoints;
+using MealPlanner.Domain.Auth;
+using MealPlanner.Domain.Data;
+using MealPlanner.Domain.Entities;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using StackExchange.Redis;
+
+namespace MealPlanner.ApiService.Shopping;
+
+/// <param name="ReadAt">When the server read it, in milliseconds. The page gets the list in several ways, and keeps the latest.</param>
+/// <param name="Together">More than one person can sign in to this household, so it makes sense to say who gets what.</param>
+public sealed record ShoppingListView(Guid ListId, long ReadAt, bool Together, List<ShoppingStoreView> Grouped);
+public sealed record ShoppingStoreView(string Store, List<ShoppingCategoryView> Categories);
+public sealed record ShoppingCategoryView(string Category, List<ShoppingItemView> Items);
+public sealed record ShoppingItemView(Guid Id, string Name, string? Amount, bool StoreBrand, bool AlreadyHave, bool FromShortcut,
+    ShopperView? ClaimedBy, ShopperView? GotBy);
+public sealed record ShopperView(string Name, bool You);
+
+/// <summary>A week's grocery list, for several people who are shopping for it at the same time.</summary>
+public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> users, ShoppingListUpdates updates)
+{
+    /// <summary>A phone that hears nothing for longer than this knows that it lost the connection (see liveGroceries.ts).</summary>
+    private static readonly TimeSpan PingEvery = TimeSpan.FromSeconds(15);
+
+    /// <summary>The list that is there, grouped by store and then by department, as this person sees it.</summary>
+    public async Task<ShoppingListView?> ReadAsync(Guid planId, string userId)
+    {
+        var readAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();   // before reading, so it never claims to be newer than it is
+        var list = await db.ShoppingLists.AsNoTracking().Include(l => l.Lines).Where(l => l.MealPlanId == planId)
+            .OrderByDescending(l => l.GeneratedAt).FirstOrDefaultAsync();
+        if (list is null) return null;
+
+        var lineIds = list.Lines.Select(l => l.Id).ToList();
+        var fromShortcut = await db.NeededItems.Where(n => n.ShoppingListLineId != null && lineIds.Contains(n.ShoppingListLineId.Value))
+            .Select(n => n.ShoppingListLineId!.Value).ToHashSetAsync();
+        var (shoppers, together) = await ShoppersAsync(userId);
+        ShopperView? Shopper(Guid? memberId) => memberId is { } id ? shoppers.GetValueOrDefault(id) : null;
+
+        return new(list.Id, readAt, together,
+        [
+            .. list.Lines.GroupBy(l => l.Store).OrderBy(store => store.Key.ToString()).Select(store => new ShoppingStoreView(store.Key.ToString(),
+            [
+                .. store.GroupBy(l => l.Category).OrderBy(category => category.Key.ToString()).Select(category => new ShoppingCategoryView(category.Key.ToString(),
+                [
+                    // Always in the same order: the database returns a line that changed in another place, and an item must not
+                    // move away under somebody's finger.
+                    .. category.OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ThenBy(l => l.Id).Select(l => new ShoppingItemView(
+                        l.Id, l.Name, l.Amount, l.IsStoreBrand, l.AlreadyHave, fromShortcut.Contains(l.Id),
+                        Shopper(l.ClaimedByMemberId), Shopper(l.GotByMemberId))),
+                ])),
+            ])),
+        ]);
+    }
+
+    /// <summary>Everyone in the household, by the first name in their own profile, or else by their name under Family Members.</summary>
+    private async Task<(Dictionary<Guid, ShopperView> ById, bool Together)> ShoppersAsync(string userId)
+    {
+        var members = await db.Members.AsNoTracking().Select(m => new { m.Id, m.Name, m.IdentityUserId }).ToListAsync();
+        var accounts = members.Select(m => m.IdentityUserId).OfType<string>().ToList();
+        var firstNames = await users.Users.Where(u => accounts.Contains(u.Id) && u.FirstName != null).ToDictionaryAsync(u => u.Id, u => u.FirstName!);
+        return (members.ToDictionary(m => m.Id, m => new ShopperView(firstNames.GetValueOrDefault(m.IdentityUserId ?? "", m.Name), m.IdentityUserId == userId)),
+            accounts.Count > 1);
+    }
+
+    /// <summary>
+    /// Says that the household has an item, or has to buy it after all. <paramref name="gotBy"/> is who got it while shopping,
+    /// and nobody when it was at home already. When two people tick it off at once, the first one got it.
+    /// </summary>
+    public Task<bool> SetHaveAsync(Guid planId, Guid lineId, bool have, Guid? gotBy = null) => ChangeAsync(planId, [lineId], async (_, now) =>
+    {
+        await db.ShoppingListLines.Where(l => l.Id == lineId && l.AlreadyHave != have).ExecuteUpdateAsync(set => set
+            .SetProperty(l => l.AlreadyHave, have)
+            .SetProperty(l => l.GotByMemberId, have ? gotBy : null)
+            .SetProperty(l => l.UpdatedAt, now));
+        // For an item from a shortcut this is also how the app learns that it was bought, so it stays off later lists.
+        await db.NeededItems.Where(n => n.ShoppingListLineId == lineId).ExecuteUpdateAsync(set => set
+            .SetProperty(n => n.Status, have ? NeededItemStatus.Resolved : NeededItemStatus.Pending)
+            .SetProperty(n => n.ResolvedAt, have ? now : null)
+            .SetProperty(n => n.UpdatedAt, now));
+    });
+
+    /// <summary>
+    /// "I'll get these." Skips what somebody has already, and what somebody else is getting, unless this person takes it over.
+    /// The database checks that while it saves, so of two people who tag an item at once only the first one gets it.
+    /// </summary>
+    public Task<bool> ClaimAsync(Guid planId, Guid[] lineIds, Guid memberId, bool takeOver) => ChangeAsync(planId, lineIds, (ids, now) =>
+        db.ShoppingListLines.Where(l => ids.Contains(l.Id) && !l.AlreadyHave && (takeOver || l.ClaimedByMemberId == null))
+            .ExecuteUpdateAsync(set => set.SetProperty(l => l.ClaimedByMemberId, memberId).SetProperty(l => l.UpdatedAt, now)));
+
+    /// <summary>"I won't get these after all." Leaves alone what somebody else is getting.</summary>
+    public Task<bool> ReleaseAsync(Guid planId, Guid[] lineIds, Guid memberId) => ChangeAsync(planId, lineIds, (ids, now) =>
+        db.ShoppingListLines.Where(l => ids.Contains(l.Id) && l.ClaimedByMemberId == memberId)
+            .ExecuteUpdateAsync(set => set.SetProperty(l => l.ClaimedByMemberId, (Guid?)null).SetProperty(l => l.UpdatedAt, now)));
+
+    /// <summary>Changes those of the lines that are on this plan's list, and tells everyone. Answers no when none of them is.</summary>
+    private async Task<bool> ChangeAsync(Guid planId, Guid[] lineIds, Func<List<Guid>, DateTimeOffset, Task> change)
+    {
+        // Not while the list is made again: that copies who gets what from the old list, and would miss this.
+        await ApiEndpoints.BuildingList.WaitAsync();
+        try
+        {
+            var ids = await db.ShoppingListLines.Where(l => lineIds.Contains(l.Id) && l.ShoppingList!.MealPlanId == planId).Select(l => l.Id).ToListAsync();
+            if (ids.Count == 0) return false;
+            await change(ids, DateTimeOffset.UtcNow);
+        }
+        finally { ApiEndpoints.BuildingList.Release(); }
+        updates.Changed(planId);
+        return true;
+    }
+
+    /// <summary>
+    /// The list now, and again each time it changed. It stops when the sign-in runs out, the plan is gone or the app stops, and
+    /// for someone who is no longer in the household. The page then asks again.
+    /// </summary>
+    public async IAsyncEnumerable<SseItem<ShoppingListView?>> WatchAsync(Guid planId, string userId, DateTimeOffset until,
+        [EnumeratorCancellation] CancellationToken ct)
+    {
+        var changes = await updates.ListenAsync(planId);   // before reading, so that a change in between is not missed
+        try
+        {
+            string? sent = null;
+            while (!ct.IsCancellationRequested && DateTimeOffset.UtcNow < until
+                && await db.MealPlans.AnyAsync(p => p.Id == planId && db.Members.Any(m => m.IdentityUserId == userId)))
+            {
+                // Read also when nobody said that it changed: Redis doesn't repeat a message that was lost, and Claude
+                // Desktop changes lists without telling.
+                var list = await ReadAsync(planId, userId);
+                var now = JsonSerializer.Serialize(list?.Grouped);
+                yield return list is null || now == sent ? new(null, "ping") : new(list, "list");
+                sent = now;
+                await NextChangeAsync(changes, ct);
+            }
+        }
+        finally
+        {
+            await changes.UnsubscribeAsync();
+        }
+    }
+
+    /// <summary>Waits until somebody changed the list, or until it is time to look and to send a sign of life.</summary>
+    private static async Task NextChangeAsync(ChannelMessageQueue changes, CancellationToken ct)
+    {
+        using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        quiet.CancelAfter(PingEvery);
+        try { await changes.ReadAsync(quiet.Token); }
+        catch (OperationCanceledException) { return; }
+        while (changes.TryRead(out _)) { }   // several changes at once are one new list
+    }
+}

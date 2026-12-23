@@ -1,0 +1,314 @@
+namespace MealPlanner.Tests;
+
+/// <summary>Several people shopping from one grocery list: who gets what, what is in the cart, and live updates.</summary>
+public sealed class ShoppingTests(MealPlannerApp app)
+{
+    private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Both_people_see_who_gets_what_and_who_got_it()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 1, 2));
+        var (demo, robin) = (trip.Demo, trip.Robin);
+
+        await trip.ClaimAsync(robin, ["Lettuce", "Tomatoes"]);
+        await trip.GotAsync(robin, "Lettuce");
+
+        var (mine, theirs) = (await trip.ItemsAsync(demo), await trip.ItemsAsync(robin));
+        Assert.Equal(["Robin", "Robin", null], new[] { "Lettuce", "Tomatoes", "Milk" }.Select(name => Shopper(mine[name], "claimedBy")));
+        Assert.Equal(["Robin", null, null], new[] { "Lettuce", "Tomatoes", "Milk" }.Select(name => Shopper(mine[name], "gotBy")));
+        Assert.True(mine["Lettuce"].GetProperty("alreadyHave").GetBoolean());   // so it is not ordered either
+        Assert.False(mine["Lettuce"].GetProperty("gotBy").GetProperty("you").GetBoolean());
+        Assert.True(theirs["Lettuce"].GetProperty("gotBy").GetProperty("you").GetBoolean());
+
+        await trip.GotAsync(demo, "Lettuce", got: false);   // it fell out of the cart
+
+        var again = (await trip.ItemsAsync(robin))["Lettuce"];
+        Assert.False(again.GetProperty("alreadyHave").GetBoolean());
+        Assert.Null(Shopper(again, "gotBy"));
+        Assert.Equal("Robin", Shopper(again, "claimedBy"));
+    }
+
+    [Fact]
+    public async Task Of_two_people_who_tag_everything_at_once_each_item_goes_to_one()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 1, 9));
+        var names = (await trip.ItemsAsync(trip.Demo)).Keys.ToArray();
+
+        for (var round = 0; round < 10; round++)
+        {
+            var answers = await Task.WhenAll(names.SelectMany(name => new[] { trip.ClaimAsync(trip.Demo, [name]), trip.ClaimAsync(trip.Robin, [name]) }));
+
+            var (mine, theirs) = (await trip.ItemsAsync(trip.Demo), await trip.ItemsAsync(trip.Robin));
+            foreach (var name in names)
+                Assert.NotEqual(IsYou(mine[name], "claimedBy"), IsYou(theirs[name], "claimedBy"));
+            // What each was told right away is what it still is.
+            Assert.All(names.Index(), n =>
+            {
+                Assert.Equal(IsYou(mine[n.Item], "claimedBy"), IsYou(answers[2 * n.Index][n.Item], "claimedBy"));
+                Assert.Equal(IsYou(theirs[n.Item], "claimedBy"), IsYou(answers[2 * n.Index + 1][n.Item], "claimedBy"));
+            });
+            foreach (var shopper in new[] { trip.Demo, trip.Robin }) await trip.ClaimAsync(shopper, names, claimed: false);
+        }
+
+        Assert.All((await trip.ItemsAsync(trip.Demo)).Values, item => Assert.Null(Shopper(item, "claimedBy")));
+    }
+
+    [Fact]
+    public async Task Someone_elses_item_is_only_taken_over_on_purpose()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 1, 16));
+        await trip.ClaimAsync(trip.Robin, ["Milk"]);
+
+        Assert.Equal("Robin", Shopper((await trip.ClaimAsync(trip.Demo, ["Milk"]))["Milk"], "claimedBy"));
+        Assert.Equal("Robin", Shopper((await trip.ClaimAsync(trip.Demo, ["Milk"], claimed: false))["Milk"], "claimedBy"));
+        Assert.True(IsYou((await trip.ClaimAsync(trip.Demo, ["Milk"], takeOver: true))["Milk"], "claimedBy"));
+    }
+
+    [Fact]
+    public async Task When_two_people_tick_off_the_same_item_the_first_one_got_it()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 1, 23));
+        await trip.GotAsync(trip.Robin, "Milk");
+
+        Assert.Equal("Robin", Shopper((await trip.GotAsync(trip.Demo, "Milk"))["Milk"], "gotBy"));
+        Assert.Equal("Robin", Shopper((await trip.ClaimAsync(trip.Robin, ["Milk"]))["Milk"], "gotBy"));
+    }
+
+    [Fact]
+    public async Task A_shortcut_item_that_was_ticked_off_in_the_store_stays_off_the_next_list()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 1, 30));
+        await ApiTests.AddByShortcutAsync(trip.Demo, "Candy canes");
+        await trip.ItemsAsync(trip.Demo, rebuild: true);
+
+        await trip.GotAsync(trip.Robin, "Candy canes");
+        Assert.DoesNotContain("Candy canes", (await trip.ItemsAsync(trip.Demo, rebuild: true)).Keys);
+
+        // Asked for again while it is in somebody's cart: a new one is needed, and nobody has said that they will get it.
+        await ApiTests.AddByShortcutAsync(trip.Demo, "Candy canes");
+        await trip.ItemsAsync(trip.Demo, rebuild: true);
+        await trip.ClaimAsync(trip.Robin, ["Candy canes"]);
+        Assert.Equal("Robin", Shopper((await trip.ItemsAsync(trip.Demo, rebuild: true))["Candy canes"], "claimedBy"));
+        await trip.GotAsync(trip.Robin, "Candy canes");
+        await ApiTests.AddLastMinuteItemAsync(trip.Demo, trip.Plan, "Candy canes");
+        var again = (await trip.ItemsAsync(trip.Demo))["Candy canes"];
+        Assert.False(again.GetProperty("alreadyHave").GetBoolean());
+        Assert.Null(Shopper(again, "claimedBy"));
+    }
+
+    [Fact]
+    public async Task Refreshing_the_list_keeps_what_people_are_doing_in_the_store()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 2, 6));
+        await trip.ClaimAsync(trip.Robin, ["Lettuce", "Tomatoes"]);
+        await trip.GotAsync(trip.Robin, "Lettuce");
+        await trip.GotAsync(trip.Demo, "Milk");
+        await ApiTests.CheckOffAsync(trip.Demo, trip.Plan, "Rice");   // on the Order page: it is at home
+        var before = await trip.ItemsAsync(trip.Demo);
+        var recipe = trip.Dish with { Ingredients = [.. trip.Dish.Ingredients.Select(i => i.Name == "Milk" ? i with { Amount = "2 gal" } : i)] };
+        (await trip.Demo.PutAsJsonAsync($"/api/recipes/{trip.Recipe}", recipe, Ct)).EnsureSuccessStatusCode();
+
+        var after = await trip.ItemsAsync(trip.Demo, rebuild: true);
+
+        Assert.Equal("Robin", Shopper(after["Lettuce"], "gotBy"));
+        Assert.Equal("Robin", Shopper(after["Tomatoes"], "claimedBy"));
+        Assert.False(after["Milk"].GetProperty("alreadyHave").GetBoolean());   // the plan needs more of it now
+        Assert.False(after["Rice"].GetProperty("alreadyHave").GetBoolean());
+        // A tick that was on its way while somebody else refreshed the list still finds its item.
+        Assert.Equal(before["Tomatoes"].GetProperty("id").GetGuid(), after["Tomatoes"].GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task A_change_reaches_the_other_phone_at_once()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 2, 13));
+        await using var phone = await LivePhone.OpenAsync(trip.Demo, trip.Plan);
+        Assert.Null(Shopper((await phone.NextListAsync())["Milk"], "claimedBy"));
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        await trip.ClaimAsync(trip.Robin, ["Milk"]);
+        Assert.Equal("Robin", Shopper((await phone.NextListAsync())["Milk"], "claimedBy"));
+        await trip.GotAsync(trip.Robin, "Milk");
+        Assert.Equal("Robin", Shopper((await phone.NextListAsync())["Milk"], "gotBy"));
+        await ApiTests.AddLastMinuteItemAsync(trip.Robin, trip.Plan, "Birthday cake");
+        Assert.Contains("Birthday cake", (await phone.NextListAsync()).Keys);
+        await ApiTests.CheckOffAsync(trip.Robin, trip.Plan, "Rice");   // on the Order page
+        Assert.True((await phone.NextListAsync())["Rice"].GetProperty("alreadyHave").GetBoolean());
+
+        Assert.InRange(clock.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10));   // it also looks every 15 seconds by itself
+    }
+
+    /// <summary>Claude Desktop changes lists through another service, and a message can get lost.</summary>
+    [Fact]
+    public async Task A_change_that_nobody_announced_arrives_too()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 2, 20));
+        await using var phone = await LivePhone.OpenAsync(trip.Demo, trip.Plan);
+        var milk = (await phone.NextListAsync())["Milk"].GetProperty("id").GetGuid();
+
+        await app.ExecuteSqlAsync("""UPDATE "ShoppingListLines" SET "AlreadyHave" = true WHERE "Id" = $1""", milk);
+
+        Assert.True((await phone.NextListAsync())["Milk"].GetProperty("alreadyHave").GetBoolean());
+        Assert.True(phone.Pings > 0 || phone.Lists == 2);
+    }
+
+    [Fact]
+    public async Task Someone_who_was_removed_from_the_household_no_longer_sees_what_happens()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 2, 27));
+        await trip.ClaimAsync(trip.Robin, ["Milk"]);
+        await using var phone = await LivePhone.OpenAsync(trip.Robin, trip.Plan);
+        await phone.NextListAsync();
+
+        await trip.RemoveRobinAsync();
+        await trip.GotAsync(trip.Demo, "Lettuce");
+
+        Assert.True(await phone.EndsAsync());
+        Assert.Null(Shopper((await trip.ItemsAsync(trip.Demo))["Milk"], "claimedBy"));   // free for somebody else
+    }
+
+    [Fact]
+    public async Task An_item_can_only_be_changed_through_its_own_week()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 3, 6));
+        var other = await ApiTests.CreatePlanAsync(trip.Demo, new(2034, 3, 13), (0, trip.Recipe));
+        await ApiTests.GroceriesAsync(trip.Demo, other);
+        var milk = (await trip.ItemsAsync(trip.Demo))["Milk"].GetProperty("id").GetGuid();
+
+        foreach (var (path, body) in new (string, object)[]
+        {
+            ("got", new { lineId = milk, got = true }), ("claims", new { lineIds = new[] { milk }, claimed = true }), ("claims", new { claimed = true }),
+            ("have", new { lineId = milk, alreadyHave = true }),
+        })
+            Assert.Equal(HttpStatusCode.NotFound, (await trip.Demo.PutAsJsonAsync($"/api/plans/{other}/shopping-list/{path}", body, Ct)).StatusCode);
+
+        var unchanged = (await trip.ItemsAsync(trip.Demo))["Milk"];
+        Assert.False(unchanged.GetProperty("alreadyHave").GetBoolean());
+        Assert.Null(Shopper(unchanged, "claimedBy"));
+        (await trip.Demo.DeleteAsync($"/api/plans/{other}", Ct)).EnsureSuccessStatusCode();
+    }
+
+    private static string? Shopper(JsonElement item, string what) =>
+        item.GetProperty(what) is { ValueKind: JsonValueKind.Object } shopper ? shopper.GetProperty("name").GetString() : null;
+
+    private static bool IsYou(JsonElement item, string what) =>
+        item.GetProperty(what) is { ValueKind: JsonValueKind.Object } shopper && shopper.GetProperty("you").GetBoolean();
+
+    /// <summary>What the Groceries page listens to while it is open.</summary>
+    private sealed class LivePhone(HttpResponseMessage response, StreamReader events) : IAsyncDisposable
+    {
+        public int Pings { get; private set; }
+        public int Lists { get; private set; }
+
+        public static async Task<LivePhone> OpenAsync(HttpClient client, Guid plan)
+        {
+            var response = await client.GetAsync($"/api/plans/{plan}/shopping-list/live", HttpCompletionOption.ResponseHeadersRead, Ct);
+            response.EnsureSuccessStatusCode();
+            Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
+            return new(response, new(await response.Content.ReadAsStreamAsync(Ct)));
+        }
+
+        public async Task<Dictionary<string, JsonElement>> NextListAsync()
+        {
+            while (await NextAsync() is { } next)
+            {
+                if (next.Type == "list") { Lists++; return ApiTests.ItemsByName(JsonElement.Parse(next.Data)); }
+                Pings++;
+            }
+            throw new InvalidOperationException("The server stopped sending.");
+        }
+
+        /// <summary>Whether the server stops sending, without another list.</summary>
+        public async Task<bool> EndsAsync()
+        {
+            while (await NextAsync() is { } next)
+                if (next.Type == "list") return false;
+            return true;
+        }
+
+        private async Task<(string Type, string Data)?> NextAsync()
+        {
+            using var patience = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            patience.CancelAfter(TimeSpan.FromSeconds(30));
+            var (type, data) = ("", "");
+            while (await events.ReadLineAsync(patience.Token) is { } line)
+            {
+                if (line.Length == 0) return (type, data);
+                if (line.StartsWith("event: ")) type = line["event: ".Length..];
+                if (line.StartsWith("data: ")) data = line["data: ".Length..];
+            }
+            return null;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            events.Dispose();
+            response.Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
+}
+
+/// <summary>A week with a grocery list, and two people of one household to shop for it: the demo login and Robin.</summary>
+internal sealed class ShoppingTrip : IAsyncDisposable
+{
+    private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
+
+    public required HttpClient Demo { get; init; }
+    public required HttpClient Robin { get; init; }
+    public required string RobinsEmail { get; init; }
+    public required Guid Recipe { get; init; }
+    public required Guid Plan { get; init; }
+    public required RecipeEditingTests.RecipeInput Dish { get; init; }
+
+    public static async Task<ShoppingTrip> StartAsync(MealPlannerApp app, DateOnly monday)
+    {
+        var demo = await app.SignInAsync("demo");
+        var email = await app.RegisterMemberAsync("demo");
+        var robin = await app.SignInAsync(email, MealPlannerApp.NewAccountPassword);
+        (await robin.PutAsJsonAsync("/api/me", new { firstName = "Robin" }, Ct)).EnsureSuccessStatusCode();
+        var dish = new RecipeEditingTests.RecipeInput("Shopping Trip Salad")
+        {
+            Ingredients =
+            [
+                new("Lettuce", "1 head", "Produce"), new("Tomatoes", "4", "Produce"), new("Cucumber", "1", "Produce"),
+                new("Milk", "1 gal", "Refrigerated"), new("Feta", "6 oz", "Refrigerated"), new("Chicken breast", "2 lb", "MeatDeli"),
+                new("Rice", "1 lb", "PantryDry"),
+            ],
+        };
+        var recipe = await RecipeEditingTests.AddAsync(demo, dish);
+        var plan = await ApiTests.CreatePlanAsync(demo, monday, (0, recipe));
+        return new() { Demo = demo, Robin = robin, RobinsEmail = email, Recipe = recipe, Plan = plan, Dish = dish };
+    }
+
+    public Task<Dictionary<string, JsonElement>> ItemsAsync(HttpClient shopper, bool rebuild = false) => ApiTests.GroceriesAsync(shopper, Plan, rebuild);
+
+    /// <summary>What "I'll get it" sends. Answers with the items as they are afterwards.</summary>
+    public async Task<Dictionary<string, JsonElement>> ClaimAsync(HttpClient shopper, string[] names, bool claimed = true, bool takeOver = false)
+    {
+        var items = await ItemsAsync(shopper);
+        return await PutAsync(shopper, "claims", new { lineIds = names.Select(name => items[name].GetProperty("id").GetGuid()), claimed, takeOver });
+    }
+
+    /// <summary>What a tick on the Groceries page sends. Answers with the items as they are afterwards.</summary>
+    public async Task<Dictionary<string, JsonElement>> GotAsync(HttpClient shopper, string name, bool got = true) =>
+        await PutAsync(shopper, "got", new { lineId = (await ItemsAsync(shopper))[name].GetProperty("id").GetGuid(), got });
+
+    private async Task<Dictionary<string, JsonElement>> PutAsync(HttpClient shopper, string what, object body)
+    {
+        var answer = await shopper.PutAsJsonAsync($"/api/plans/{Plan}/shopping-list/{what}", body, Ct);
+        answer.EnsureSuccessStatusCode();
+        return ApiTests.ItemsByName(await answer.Content.ReadFromJsonAsync<JsonElement>(Ct));
+    }
+
+    public Task RemoveRobinAsync() => InvitationTests.RemoveOthersWhoSignInAsync(Demo, MealPlannerApp.DemoEmail);
+
+    public async ValueTask DisposeAsync()
+    {
+        await RemoveRobinAsync();
+        foreach (var path in new[] { $"plans/{Plan}", $"recipes/{Recipe}" }) await Demo.DeleteAsync($"/api/{path}", CancellationToken.None);
+        Demo.Dispose();
+        Robin.Dispose();
+    }
+}

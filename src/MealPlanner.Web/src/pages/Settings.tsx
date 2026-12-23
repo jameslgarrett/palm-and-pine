@@ -1,0 +1,109 @@
+import { useEffect, useState } from 'react'
+import { api, type ApplianceItem, type Profile } from '../api'
+import FamilyMembers from './FamilyMembers'
+import HomeViewSettings from '../HomeViewSettings'
+import ClaudeDesktopSettings from '../ClaudeDesktopSettings'
+import { Chip, Group, Page, Placeholder } from '../ui'
+
+export default function Settings() {
+  const [p, setP] = useState<Profile | null>(null)
+  const [dislikes, setDislikes] = useState('')
+  const [pantry, setPantry] = useState('')
+  const [catalog, setCatalog] = useState<ApplianceItem[]>([])
+  const [memberCount, setMemberCount] = useState<number | null>(null)
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function loadCatalog() {
+    setCatalog(await api.appliances())
+  }
+  useEffect(() => {
+    api.getProfile().then((prof) => {
+      setP(prof)
+      setDislikes(prof.dislikes.join(', '))
+      setPantry((prof.pantryStaples ?? []).join(', '))
+    })
+    api.members().then((m) => setMemberCount(m.length)).catch(() => {})
+    loadCatalog()
+  }, [])
+
+  if (!p) return <Placeholder title="Household">Loading…</Placeholder>
+
+  function set<K extends keyof Profile>(key: K, value: Profile[K]) {
+    setP((prev) => (prev ? { ...prev, [key]: value } : prev))
+  }
+  function toggleAppliance(name: string) {
+    setP((prev) => {
+      if (!prev) return prev
+      const has = prev.appliances.includes(name)
+      return { ...prev, appliances: has ? prev.appliances.filter((x) => x !== name) : [...prev.appliances, name] }
+    })
+  }
+
+  async function save() {
+    if (!p) return
+    setBusy(true); setMsg('')
+    try {
+      await api.saveProfile({
+        ...p,
+        dislikes: dislikes.split(',').map((s) => s.trim()).filter(Boolean),
+        pantryStaples: pantry.split(',').map((s) => s.trim()).filter(Boolean),
+      })
+      setMsg('Saved'); setTimeout(() => setMsg(''), 2000)
+    } finally { setBusy(false) }
+  }
+
+  const toggles: { label: string; k: 'lowCarb' | 'includeLunch' | 'includeBreakfast' | 'storeBrandByDefault' }[] = [
+    { label: 'Low-Carb', k: 'lowCarb' },
+    { label: 'Plan Lunches (Leftovers)', k: 'includeLunch' },
+    { label: 'Plan Breakfast', k: 'includeBreakfast' },
+    { label: 'Store Brand by Default', k: 'storeBrandByDefault' },
+  ]
+
+  return (
+    <Page title="Household">
+      <Group footer={`These preferences shape every plan for this household.${memberCount !== null ? ` Household size: ${memberCount}, from the family members below.` : ''}`}>
+        {toggles.map(({ label, k }) => (
+          <label key={k} className="flex min-h-13 cursor-pointer items-center justify-between gap-3 px-4 py-2">
+            {label}
+            <input type="checkbox" role="switch" checked={p[k]} onChange={(e) => set(k, e.target.checked)} className="switch" />
+          </label>
+        ))}
+      </Group>
+
+      <Group title="Appliances We Have">
+        <div className="flex flex-wrap gap-2 p-4">
+          {catalog.map((a) => (
+            <Chip key={a.id} on={p.appliances.includes(a.name)} onClick={() => toggleAppliance(a.name)}>{a.name}</Chip>
+          ))}
+          {catalog.length === 0 && <span className="text-subhead text-secondary">No appliances in the catalog yet.</span>}
+        </div>
+      </Group>
+
+      <Group title={<label htmlFor="dislikes">Dietary Restrictions &amp; Dislikes</label>} footer="Separate with commas. Avoided when planning.">
+        <input id="dislikes" value={dislikes} onChange={(e) => setDislikes(e.target.value)} placeholder="Shellfish, cilantro, pork" className="row-field field-sizing-content" />
+      </Group>
+
+      <Group title={<label htmlFor="pantry">Pantry Staples</label>} footer="Separate with commas. These are marked as already have on the shopping list, so you don’t buy them again.">
+        <textarea id="pantry" value={pantry} onChange={(e) => setPantry(e.target.value)} rows={3} placeholder="Salt, pepper, olive oil, garlic powder" className="row-field field-sizing-content" />
+      </Group>
+
+      <Group title={<label htmlFor="sales-ad">Weekly Sales Ad Link</label>} footer="Planning favors ingredients that are on sale.">
+        <input id="sales-ad" type="url" value={p.salesAdUrl ?? ''} onChange={(e) => set('salesAdUrl', e.target.value)} placeholder="https://" className="row-field field-sizing-content" />
+      </Group>
+
+      <Group title={<label htmlFor="notes">Notes for the Planner</label>} footer="Claude Desktop also reads these when it builds an order.">
+        <textarea id="notes" value={p.notes ?? ''} onChange={(e) => set('notes', e.target.value)} rows={3} placeholder="We love Mexican, kid-friendly Fridays" className="row-field field-sizing-content" />
+      </Group>
+
+      <div className="space-y-2">
+        <button type="button" onClick={save} disabled={busy} className="btn min-h-13 w-full bg-tint-fill text-white">{busy ? 'Saving…' : 'Save Settings'}</button>
+        <p role="status" className="text-center text-subhead text-green">{msg}</p>
+      </div>
+
+      <HomeViewSettings />
+      <ClaudeDesktopSettings />
+      <FamilyMembers />
+    </Page>
+  )
+}

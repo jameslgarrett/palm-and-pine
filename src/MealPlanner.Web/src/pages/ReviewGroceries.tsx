@@ -1,0 +1,49 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api, type Plan, type ShoppingList } from '../api'
+import { PrintActions } from '../PrintActions'
+import { thisWeek, weekRange } from '../dates'
+import { GroceryList } from '../GroceryList'
+import { Note, Page } from '../ui'
+import { WeekBar } from '../WeekBar'
+
+// The GROCERY LIST of any week. Lists can be viewed and shopped for any week; ordering (separate, on /order) is restricted
+// to ~1 week out.
+export default function ReviewGroceries() {
+  const [week, setWeek] = useState('')
+  const [loaded, setLoaded] = useState<{ week: string; plan?: Plan; list?: ShoppingList }>()   // together, so the page never mixes two weeks
+  const [loads, setLoads] = useState(1)
+  const plan = loaded && loaded.week === week ? loaded.plan : undefined   // gone as soon as the week changes
+  const loading = !week || loaded?.week !== week
+
+  // Open on the latest plan's week, then allow navigating to any week.
+  useEffect(() => {
+    let ignore = false
+    api.currentPlan()
+      .catch(() => undefined)
+      .then((p) => { if (!ignore) setWeek(p ? p.weekStart : thisWeek()) })
+    return () => { ignore = true }
+  }, [])
+  useEffect(() => {
+    if (!week) return
+    let ignore = false
+    async function load() {
+      const p = await api.planByWeek(week).catch(() => undefined)
+      const l = p && await api.shoppingList(p.id).catch(() => undefined)
+      if (!ignore) setLoaded({ week, plan: p, list: l })
+    }
+    load()
+    return () => { ignore = true }
+  }, [week, loads])
+  const loadAgain = useCallback(() => setLoads((n) => n + 1), [])
+
+  return (
+    <Page title="Groceries" subtitle={week && weekRange(week)}
+      actions={plan && <PrintActions printPath={`/print/grocery/${plan.id}`} onPdf={() => api.groceryPdf(plan.id)} label="grocery list" />}>
+      {week && <WeekBar week={week} onChange={setWeek} />}
+
+      {loading ? <Note>Loading…</Note> : !plan ? (
+        <Note>No plan for this week. Choose another week, or plan one in This Week.</Note>
+      ) : <GroceryList key={plan.id} plan={plan} first={loaded?.list} onGone={loadAgain} />}
+    </Page>
+  )
+}

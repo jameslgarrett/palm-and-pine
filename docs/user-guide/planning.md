@@ -1,0 +1,52 @@
+# Planning a week
+
+**This Week** (`/`) shows one week at a time. Use the arrows for any other week.
+
+## Start a week
+
+<img src="images/no-plan.jpg" width="260" alt="A week with no plan, offering Plan This Week for Me and Pick Meals Myself"> <img src="images/pick-meals.jpg" width="260" alt="Picking meals: days across the top, recipes below, and the chosen meals in a panel">
+
+**Plan This Week for Me** asks Claude for the whole week. Add anything it should know this time, such as guests on
+Saturday or chicken to use up. It works from your [household's preferences](household.md): diet, dislikes, appliances,
+who is away, the sales ad, and whether to plan lunches and breakfasts. Every meal comes from a real recipe page, and the
+link is kept with the recipe.
+
+This takes a few minutes. A panel shows what Claude is doing. You can close it, leave the page or reload, and the work
+goes on. One plan at a time can be made for a household.
+
+**Pick Meals Myself** (`/pick`) uses recipes you already have:
+
+1. Choose a day, and **Breakfast**, **Lunch** or **Dinner**.
+2. Tap a recipe. For dinners, the next day is selected for you.
+3. Tap **Create Plan**.
+
+Filter by protein, total time, or a family member's favorites.
+
+## Adjust it
+
+<img src="images/this-week.jpg" width="260" alt="This Week with a card per day and Mark as Dining Out under each">
+
+- **Change something in your own words.** Under **Tweak This Plan**, write "Swap Tuesday for chicken". Claude changes only
+  that, and the conversation stays with the plan.
+- **Eating out?** Tap **Mark as Dining Out** on the day. Its meals are removed, and **Plan This Day Instead** opens the
+  day again, without the old meals.
+- **Start over.** **Re-plan This Week from Scratch** asks Claude for a new plan and keeps the week's
+  [last-minute items](groceries.md#add-something-else). **Delete Week & Start Over** leaves the week empty, also when it
+  was planned more than once. Either way, recipes stay in your library.
+
+After any change, tap **Refresh** on the [grocery list](groceries.md). It does not follow the plan by itself.
+
+## Review it with the family
+
+<img src="images/meals.jpg" width="260" alt="Meals: each day with who is home and a Swap button per meal"> <img src="images/swap-meal.jpg" width="260" alt="Choosing a replacement recipe for a meal">
+
+**Meals** (`/review`) lists the plan for the latest week you have planned, with who is away each day. **Swap** replaces one meal with another recipe
+from your library, without AI.
+
+A new plan is a draft. **Send to Household for Review** marks it as in review, and after 24 hours it becomes final. The app
+does not send anyone a message about it, so tell them yourself.
+
+## Print it
+
+The printer button opens a clean page to print (`/print/plan`), and the button next to it downloads a PDF. From **Meals**,
+the PDF is a menu that also shows who is away.

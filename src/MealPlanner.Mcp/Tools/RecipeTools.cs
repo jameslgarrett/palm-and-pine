@@ -1,0 +1,88 @@
+using System.ComponentModel;
+using MealPlanner.Domain.Data;
+using MealPlanner.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol.Server;
+
+namespace MealPlanner.Mcp.Tools;
+
+[McpServerToolType]
+public static class RecipeTools
+{
+    public sealed record RecipeIngredientInput(string Name, string? Amount, string Category);
+
+    [McpServerTool(Name = "search_recipes"), Description("Search the saved recipe library by name or tag. ALWAYS try this before searching the web — saved recipes are instant.")]
+    public static async Task<object> SearchRecipes(AppDbContext db,
+        [Description("Text to match in the recipe name (optional)")] string? query = null,
+        [Description("Tag to filter by, e.g. 'crockpot' (optional)")] string? tag = null)
+    {
+        var q = db.Recipes.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(query))
+            q = q.Where(r => EF.Functions.ILike(r.Name, $"%{query}%"));
+        if (!string.IsNullOrWhiteSpace(tag))
+            q = q.Where(r => r.Tags.Contains(tag));
+
+        return await q.OrderByDescending(r => r.LastCookedAt)
+            .Select(r => new { id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, tags = r.Tags, r.TimesCooked })
+            .Take(50).ToListAsync();
+    }
+
+    [McpServerTool(Name = "get_recipe"), Description("Get a saved recipe's full ingredients and steps by id.")]
+    public static async Task<object?> GetRecipe(AppDbContext db, [Description("Recipe id (GUID)")] Guid id)
+    {
+        var r = await db.Recipes.AsNoTracking()
+            .Include(x => x.Ingredients).Include(x => x.Steps)
+            .FirstOrDefaultAsync(x => x.Id == id);
+        if (r is null) return null;
+
+        return new
+        {
+            r.Id, r.Name, r.Description, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb,
+            appliances = r.RequiredAppliances.ToString(),
+            tags = r.Tags,
+            ingredients = r.Ingredients.OrderBy(i => i.Order).Select(i => new { i.Name, i.Amount, category = i.Category.ToString(), i.Optional }),
+            steps = r.Steps.OrderBy(s => s.Order).Select(s => new { s.Order, s.Text, s.TimerMinutes }),
+        };
+    }
+
+    [McpServerTool(Name = "upsert_recipe"), Description("Save a recipe found online or entered manually (ingredients + steps + source URL) so it can be retrieved instantly next time. Returns the new recipe id.")]
+    public static async Task<object> UpsertRecipe(AppDbContext db,
+        [Description("Recipe name")] string name,
+        [Description("Ingredients (name, optional amount, and category: Refrigerated/Frozen/Produce/MeatDeli/BreadBakery/PantryDry/SpicesSeasonings/Snacks/Beverages/ToiletriesHousehold/Other)")] RecipeIngredientInput[] ingredients,
+        [Description("Ordered preparation steps")] string[] steps,
+        [Description("Source URL if found online (optional)")] string? sourceUrl = null,
+        [Description("Featured image URL from the source page (the og:image) — used as the recipe's photo (optional)")] string? imageUrl = null,
+        [Description("Hands-on prep time in minutes")] int prepMinutes = 0,
+        [Description("Unattended cook/bake time in minutes (0 if none)")] int cookMinutes = 0,
+        [Description("Is this low-carb?")] bool isLowCarb = true,
+        [Description("Primary protein for filtering (Chicken/Beef/Pork/Fish/Seafood/Turkey/Vegetarian/…); inferred from the recipe if omitted")] string? primaryProtein = null,
+        [Description("Tags, e.g. ['low-carb','crockpot']")] string[]? tags = null)
+    {
+        var recipe = new Recipe
+        {
+            Name = name,
+            SourceUrl = sourceUrl,
+            ImageUrl = imageUrl,
+            Origin = sourceUrl is null ? RecipeOrigin.Manual : RecipeOrigin.WebCaptured,
+            PrepMinutes = prepMinutes,
+            CookMinutes = cookMinutes,
+            IsLowCarb = isLowCarb,
+            PrimaryProtein = string.IsNullOrWhiteSpace(primaryProtein)
+                ? ProteinClassifier.Infer(name, ingredients.Select(i => i.Name))
+                : primaryProtein,
+            Tags = tags?.ToList() ?? [],
+            Ingredients = ingredients.Select((i, idx) => new RecipeIngredient
+            {
+                Order = idx + 1,
+                Name = i.Name,
+                Amount = i.Amount,
+                Category = Enum.TryParse<ItemCategory>(i.Category, ignoreCase: true, out var c) ? c : ItemCategory.Other,
+            }).ToList(),
+            Steps = steps.Select((t, idx) => new RecipeStep { Order = idx + 1, Text = t }).ToList(),
+        };
+
+        db.Recipes.Add(recipe);
+        await db.SaveChangesAsync();
+        return new { saved = true, id = recipe.Id, name = recipe.Name };
+    }
+}

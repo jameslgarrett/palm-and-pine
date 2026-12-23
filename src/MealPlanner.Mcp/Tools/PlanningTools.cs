@@ -1,0 +1,143 @@
+using System.ComponentModel;
+using MealPlanner.Domain.Calendars;
+using MealPlanner.Domain.Data;
+using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Tenancy;
+using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol.Server;
+
+namespace MealPlanner.Mcp.Tools;
+
+[McpServerToolType]
+public static class PlanningTools
+{
+    [McpServerTool(Name = "get_profile"), Description("Get the household's planning profile: diet (low-carb), dislikes, appliances, household size (derived from member count), store-brand default, weekly sales-ad link.")]
+    public static async Task<object> GetProfile(AppDbContext db)
+    {
+        var p = await db.Profiles.AsNoTracking().FirstOrDefaultAsync();
+        var memberCount = await db.Members.AsNoTracking().CountAsync();
+        if (p is null)
+            return new { exists = false, householdSize = memberCount, note = "No profile saved; defaults: low-carb, store-brand by default, breakfast excluded (smoothies/shakes), lunches usually leftovers." };
+
+        return new
+        {
+            exists = true,
+            householdSize = memberCount,
+            p.LowCarb,
+            p.IncludeBreakfast,
+            p.IncludeLunch,
+            p.StoreBrandByDefault,
+            appliances = string.Join(", ", p.AvailableAppliances),
+            dislikes = p.Dislikes,
+            p.Notes,
+            p.SalesAdUrl,
+        };
+    }
+
+    [McpServerTool(Name = "get_staples"), Description("List active recurring staples with category and preferred store (Walmart/Sams).")]
+    public static async Task<object> GetStaples(AppDbContext db) =>
+        await db.Staples.AsNoTracking().Where(s => s.IsActive)
+            .Select(s => new { s.Name, category = s.Category.ToString(), store = s.PreferredStore.ToString(), s.DefaultAmount })
+            .ToListAsync();
+
+    [McpServerTool(Name = "get_recent_meals"), Description("Recently cooked meals (to avoid repeats): recipe name, date, slot for the last N weeks.")]
+    public static async Task<object> GetRecentMeals(AppDbContext db, [Description("Weeks back to include")] int weeks = 4)
+    {
+        var cutoff = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-7 * weeks);
+        return await db.MealPlanEntries.AsNoTracking()
+            .Where(e => e.Date >= cutoff)
+            .OrderByDescending(e => e.Date)
+            .Select(e => new { recipe = e.Recipe!.Name, date = e.Date.ToString("yyyy-MM-dd"), slot = e.Slot.ToString() })
+            .ToListAsync();
+    }
+
+    [McpServerTool(Name = "get_needed_items"), Description("Pending run-out / last-minute items captured by voice, camera, or plan review.")]
+    public static async Task<object> GetNeededItems(AppDbContext db) =>
+        await db.NeededItems.AsNoTracking()
+            .Where(n => n.Status == NeededItemStatus.Pending)
+            .Select(n => new { id = n.Id, n.Name, category = n.Category.ToString(), source = n.Source.ToString(), n.RawCapture })
+            .ToListAsync();
+
+    [McpServerTool(Name = "get_pending_camera_items"), Description("Camera-captured items awaiting identification; resolve each into a named grocery item.")]
+    public static async Task<object> GetPendingCameraItems(AppDbContext db) =>
+        await db.NeededItems.AsNoTracking()
+            .Where(n => n.Source == NeededItemSource.CameraPhoto && n.Status == NeededItemStatus.Pending)
+            .Select(n => new { id = n.Id, n.RawCapture, captured = n.CreatedAt })
+            .ToListAsync();
+
+    [McpServerTool(Name = "review_meal_plan"), Description("Review the weekly MEAL PLAN for a week: the planned meals per day/slot plus any household suggestions (proposed swaps). Use this for the 'review the plan' step — separate from the grocery list.")]
+    public static async Task<object> ReviewMealPlan(AppDbContext db,
+        [Description("ISO date (yyyy-MM-dd) of the week start")] string weekStart)
+    {
+        var week = DateOnly.Parse(weekStart);
+        var plan = await db.MealPlans.AsNoTracking()
+            .Include(p => p.Entries).ThenInclude(e => e.Recipe!)
+            .Include(p => p.Suggestions)
+            .Where(p => p.WeekStart == week)
+            .OrderByDescending(p => p.CreatedAt)
+            .FirstOrDefaultAsync();
+        if (plan is null) return new { exists = false, weekStart };
+
+        return new
+        {
+            exists = true,
+            planId = plan.Id,
+            weekStart,
+            status = plan.Status.ToString(),
+            reviewClosesAt = plan.ReviewClosesAt,
+            meals = plan.Entries
+                .OrderBy(e => e.Date).ThenBy(e => e.Slot.DayOrder())
+                .Select(e => new { date = e.Date.ToString("yyyy-MM-dd"), slot = e.Slot.ToString(), recipe = e.Recipe!.Name, e.IsEasyNight })
+                .ToList(),
+            suggestions = plan.Suggestions
+                .Select(s => new { type = s.Type.ToString(), s.Text, s.TargetEntryId, s.ProposedRecipeId })
+                .ToList(),
+        };
+    }
+
+    [McpServerTool(Name = "review_grocery_list"), Description("Review the weekly GROCERY LIST for a plan: the built shopping list grouped by store then zone/category. Use this for the 'review the list' step — separate from the meal plan. Call build_shopping_list first if none exists.")]
+    public static async Task<object> ReviewGroceryList(AppDbContext db, [Description("Meal plan id (GUID)")] Guid planId)
+    {
+        var list = await db.ShoppingLists.AsNoTracking()
+            .Include(l => l.Lines)
+            .Where(l => l.MealPlanId == planId)
+            .OrderByDescending(l => l.GeneratedAt)
+            .FirstOrDefaultAsync();
+        if (list is null) return new { exists = false, note = "No shopping list yet — call build_shopping_list for this planId first." };
+
+        var grouped = list.Lines
+            .GroupBy(l => l.Store)
+            .OrderBy(sg => sg.Key.ToString())
+            .Select(sg => new
+            {
+                store = sg.Key.ToString(),
+                categories = sg.GroupBy(l => l.Category)
+                    .OrderBy(cg => cg.Key.ToString())
+                    .Select(cg => new
+                    {
+                        category = cg.Key.ToString(),
+                        items = cg.Select(l => new { l.Name, l.Amount, storeBrand = l.IsStoreBrand }).ToList(),
+                    }).ToList(),
+            }).ToList();
+
+        return new { exists = true, listId = list.Id, planId, grouped };
+    }
+
+    [McpServerTool(Name = "get_meeting_nights"), Description("Evening-meeting nights for a week (need easy crockpot/≤20-min dinners), read from the household's calendars.")]
+    public static async Task<object> GetMeetingNights(ICalendarService calendar, ITenantContext tenant,
+        [Description("ISO date (yyyy-MM-dd) of the week start")] string weekStart)
+    {
+        var week = DateOnly.Parse(weekStart);
+        var nights = tenant.TenantId is { } tid
+            ? await calendar.GetMeetingNightsAsync(tid, week)
+            : [];
+        return new
+        {
+            weekStart,
+            meetingNights = nights.Select(d => d.ToString("yyyy-MM-dd")).ToArray(),
+            note = nights.Count == 0
+                ? "No meeting nights returned (calendar OAuth not configured yet, or none this week) — confirm with the user."
+                : null,
+        };
+    }
+}
