@@ -5,7 +5,7 @@ using MealPlanner.Domain.Entities;
 
 namespace MealPlanner.ApiService.Planning;
 
-/// <summary>Fetches a recipe page and extracts its featured image (og:image) and total cook time (schema.org).</summary>
+/// <summary>Fetches a recipe page for its featured image (og:image) and its preparation and cooking times (schema.org).</summary>
 public sealed partial class RecipeImageEnricher(PublicWebReader web)
 {
     [GeneratedRegex("""<meta[^>]+(?:property|name)\s*=\s*["']og:image(?::secure_url|:url)?["'][^>]+content\s*=\s*["']([^"']+)["']""", RegexOptions.IgnoreCase)]
@@ -17,48 +17,30 @@ public sealed partial class RecipeImageEnricher(PublicWebReader web)
     [GeneratedRegex("""<meta[^>]+name\s*=\s*["']twitter:image["'][^>]+content\s*=\s*["']([^"']+)["']""", RegexOptions.IgnoreCase)]
     private static partial Regex TwitterImage();
 
-    // schema.org durations in JSON-LD ("totalTime":"PT30M") or microdata (itemprop="totalTime" content="PT30M").
-    [GeneratedRegex("""["'](totalTime|cookTime|prepTime)["']\s*:\s*["'](PT[0-9HMS]+)["']""", RegexOptions.IgnoreCase)]
-    private static partial Regex JsonLdDuration();
-
-    [GeneratedRegex("""itemprop\s*=\s*["'](totalTime|cookTime|prepTime)["'][^>]*?content\s*=\s*["'](PT[0-9HMS]+)["']""", RegexOptions.IgnoreCase)]
-    private static partial Regex MicrodataDuration();
-
-    [GeneratedRegex("""PT(?:(\d+)H)?(?:(\d+)M)?""", RegexOptions.IgnoreCase)]
-    private static partial Regex Iso8601();
-
     public async Task<string?> FetchImageAsync(string pageUrl, CancellationToken ct) => (await FetchAsync(pageUrl, ct)).Image;
 
     /// <summary>
-    /// Apply fetched timing to a recipe without double-counting. When the page exposes BOTH prep and
-    /// cook, adopt them (this also corrects legacy rows that stored the total in PrepMinutes). Otherwise,
-    /// if no timing is stored yet, use the headline total as prep.
+    /// Saves the times found on a recipe's page. Both together replace what was saved, which also corrects older recipes
+    /// that have the total as preparation. Only one of them is saved when the recipe has no time yet: next to a saved time
+    /// it could count the same minutes twice.
     /// </summary>
-    public static void ApplyTiming(Recipe r, int? total, int? prep, int? cook)
+    public static void ApplyTiming(Recipe r, int prep, int cook)
     {
-        if (prep is > 0 && cook is > 0)
-        {
-            r.PrepMinutes = prep.Value;
-            r.CookMinutes = cook.Value;
-        }
-        else if (r.PrepMinutes == 0 && total is > 0)
-        {
-            r.PrepMinutes = total.Value;
-        }
+        if ((prep > 0 && cook > 0) || (r.PrepMinutes == 0 && r.CookMinutes == 0))
+            (r.PrepMinutes, r.CookMinutes) = (prep, cook);
     }
 
-    /// <summary>
-    /// Image + timing for a recipe page. Prep and Cook are reported separately when the page
-    /// exposes both (schema.org prepTime/cookTime); if only totalTime is present it lands in Prep.
-    /// </summary>
-    public async Task<(string? Image, int? Minutes, int? Prep, int? Cook)> FetchAsync(string pageUrl, CancellationToken ct)
+    /// <summary>The photo and the times on a recipe page, read the same way as when someone saves a recipe from its link.</summary>
+    public async Task<(string? Image, int Prep, int Cook)> FetchAsync(string pageUrl, CancellationToken ct)
     {
-        if (PublicWebReader.ParseAddress(pageUrl) is not { } uri) return (null, null, null, null);
+        if (PublicWebReader.ParseAddress(pageUrl) is not { } uri) return (null, 0, 0);
         var page = await web.ReadAsync(uri, ct);
-        if (page.Outcome != PublicWebReader.Outcome.Ok) return (null, null, null, null);
+        if (page.Outcome != PublicWebReader.Outcome.Ok) return (null, 0, 0);
 
-        var (total, prep, cook) = ExtractTiming(page.Html);
-        return (ExtractImage(page.Address, page.Html), total, prep, cook);
+        var (prep, cook) = RecipePage.ReadTimes(page.Html);
+        // Nobody checks these times before they are saved. A very long one is usually a night in the marinade.
+        if (cook > RecipeInput.MaxPrepMinutes) cook = 0;
+        return (ExtractImage(page.Address, page.Html), prep, cook);
     }
 
     internal static string? ExtractImage(Uri uri, string html)
@@ -73,38 +55,5 @@ public sealed partial class RecipeImageEnricher(PublicWebReader web)
             }
         }
         return null;
-    }
-
-    // Returns (total, prep, cook) where total is the headline number and prep/cook are split out when the
-    // page exposes them. Implausible values (overnight marination / parse errors) are dropped.
-    private static (int? Total, int? Prep, int? Cook) ExtractTiming(string html)
-    {
-        var durations = new Dictionary<string, int>();
-        foreach (var rx in new[] { JsonLdDuration(), MicrodataDuration() })
-            foreach (Match m in rx.Matches(html))
-            {
-                var prop = m.Groups[1].Value.ToLowerInvariant();
-                if (!durations.ContainsKey(prop) && ParseIso(m.Groups[2].Value) is { } mins and > 0)
-                    durations[prop] = mins;
-            }
-
-        int? Plausible(int mins) => mins is > 0 and <= 600 ? mins : null;
-
-        var prep = durations.TryGetValue("preptime", out var p) ? Plausible(p) : null;
-        var cook = durations.TryGetValue("cooktime", out var c) ? Plausible(c) : null;
-        var total = durations.TryGetValue("totaltime", out var t)
-            ? Plausible(t)
-            : Plausible((prep ?? 0) + (cook ?? 0));
-
-        return (total, prep, cook);
-    }
-
-    private static int? ParseIso(string pt)
-    {
-        var m = Iso8601().Match(pt);
-        if (!m.Success) return null;
-        var h = m.Groups[1].Success ? int.Parse(m.Groups[1].Value) : 0;
-        var min = m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 0;
-        return h * 60 + min;
     }
 }

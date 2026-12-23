@@ -49,12 +49,19 @@ public static partial class RecipePage
             return new IngredientInput(item, amount, (ShoppingListConsolidator.Categorize(item) ?? ItemCategory.Other).ToString());
         }).ToArray();
         var steps = found.Steps.Take(RecipeInput.MaxRows).Select(t => new StepInput(Limit(t, RecipeInput.MaxTextLength), null)).ToArray();
-        var (prep, cook) = Times(Minutes(found.Prep), Minutes(found.Cook), Minutes(found.Total));
+        var (prep, cook) = Times(found);
 
         return new RecipeInput(name, ProteinOf(name, ingredients.Select(i => i.Name!)), prep, cook, Servings(found.Yield),
             SaysLowCarb().IsMatch($"{name} {found.Keywords}"), ingredients, steps, null, [], address.AbsoluteUri,
             RecipeJsonLd.WebUrl(RecipeImageEnricher.ExtractImage(address, html))
                 ?? (Uri.TryCreate(address, found.Image, out var image) ? RecipeJsonLd.WebUrl(image.AbsoluteUri) : null));
+    }
+
+    /// <summary>The recipe's preparation and cooking time in minutes. 0 is what the page doesn't say.</summary>
+    public static (int Prep, int Cook) ReadTimes(string html)
+    {
+        var page = new HtmlParser().ParseDocument(html);
+        return (FromJsonLd(page) ?? FromMicrodata(page)) is { } found ? Times(found) : (0, 0);
     }
 
     /// <summary>The name says it best: a beef stew with chicken broth is beef. Then the ingredients.</summary>
@@ -197,8 +204,9 @@ public static partial class RecipePage
     }
 
     /// <summary>With only a total, the rest after preparation is cooking. A total alone counts as preparation, as elsewhere in the app.</summary>
-    private static (int Prep, int Cook) Times(int? prep, int? cook, int? total)
+    private static (int Prep, int Cook) Times(Found found)
     {
+        var (prep, cook, total) = (Minutes(found.Prep), Minutes(found.Cook), Minutes(found.Total));
         if (cook is null && prep is not null && total > prep) cook = total - prep;
         if (prep is null && cook is not null && total > cook) prep = total - cook;
         if (prep is null && cook is null) prep = total;

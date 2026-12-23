@@ -96,6 +96,7 @@ public sealed class GuideScreenshots(MealPlannerApp app)
         await page.GetByLabel("Last-minute item").FillAsync("Paper towels");
         await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Paper towels" }).WaitForAsync();
+        await page.WaitForTimeoutAsync(500); // the list still grows a little, and the message would cover the text below it
         await page.EvaluateAsync("scrollTo(0, document.body.scrollHeight)");
         await SaveAsync(page, "last-minute-item");
 
@@ -251,36 +252,43 @@ public sealed class GuideScreenshots(MealPlannerApp app)
         var signIn = new Uri(dashboard.Snapshot.Urls.First(u => u.Url.Contains("/login")).Url);
 
         var page = await Browser.NewPageAsync(browser, signIn.GetLeftPart(UriPartial.Authority), 1280, 760);
+        // Not with the animations stopped, as elsewhere: that shows the hints at the bottom on top of each other.
+        Task Save(string name) => SaveAsync(page, name, ScreenshotAnimations.Allow);
+
         await page.GotoAsync(signIn.PathAndQuery);
         await page.GetByText("mealplannerdb").First.WaitForAsync();
-        await SaveAsync(page, "dashboard-resources");
+        await page.GetByText("Don't ask again").ClickAsync(); // a question about the dashboard itself, on every page
+        await Save("dashboard-resources");
 
-        await page.GotoAsync("/?view=Graph");
+        await Visible(page.GetByText("Overview")).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Graph", Exact = true }).ClickAsync();
         await page.WaitForTimeoutAsync(3000); // the graph moves into place without saying when it is done
-        await SaveAsync(page, "dashboard-graph");
+        await Save("dashboard-graph");
 
         await page.GotoAsync("/structuredlogs/resource/apiservice");
         await Visible(page.GetByPlaceholder("Filter...")).ClickAsync();
         await page.Keyboard.TypeAsync("Executed DbCommand"); // not every line, because some name this computer's folders
         await Visible(page.GetByText("Executed DbCommand").First).WaitForAsync();
         await page.WaitForTimeoutAsync(3000);
-        await SaveAsync(page, "dashboard-logs");
+        await Save("dashboard-logs");
 
         await page.GotoAsync("/traces/resource/apiservice");
         await Visible(page.GetByText("GET /api/my-tenants")).WaitForAsync();
         await page.WaitForTimeoutAsync(3000); // the first rows come before the rest of the list
-        await SaveAsync(page, "dashboard-traces");
+        await Save("dashboard-traces");
         await Visible(page.GetByPlaceholder("Filter...")).ClickAsync();
         await page.Keyboard.TypeAsync("generation-status"); // a request that reads both the database and the cache
         await page.WaitForTimeoutAsync(1500);
-        await Visible(page.GetByText("cache (")).ClickAsync();
+        // By the request's name: the names of the services beside it can be hidden behind a "…".
+        await Visible(page.GetByRole(AriaRole.Row).Filter(new() { HasText = "cache (" }).GetByText("generation-status")).ClickAsync();
         await page.WaitForURLAsync("**/traces/detail/**");
+        await page.Mouse.MoveAsync(900, 600); // to an empty spot: what is under the mouse shows a tooltip
         await page.WaitForTimeoutAsync(1000);
-        await SaveAsync(page, "dashboard-trace");
+        await Save("dashboard-trace");
 
         await page.GotoAsync("/metrics/resource/apiservice?meter=Microsoft.AspNetCore.Hosting&instrument=http.server.request.duration&duration=5&view=Graph");
         await page.WaitForTimeoutAsync(3000);
-        await SaveAsync(page, "dashboard-metrics");
+        await Save("dashboard-metrics");
     }
 
     /// <summary>The dashboard also keeps its texts in closed menus, which come first on the page.</summary>
@@ -324,10 +332,10 @@ public sealed class GuideScreenshots(MealPlannerApp app)
         for (const p of document.querySelectorAll('p')) p.textContent = p.textContent.replace('127.0.0.1', 'recipes.example.com')
         """);
 
-    private static async Task SaveAsync(IPage page, string name)
+    private static async Task SaveAsync(IPage page, string name, ScreenshotAnimations animations = ScreenshotAnimations.Disabled)
     {
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-        await page.ScreenshotAsync(new() { Path = Path.Combine(Images, $"{name}.jpg"), Type = ScreenshotType.Jpeg, Quality = 75, Animations = ScreenshotAnimations.Disabled });
+        await page.ScreenshotAsync(new() { Path = Path.Combine(Images, $"{name}.jpg"), Type = ScreenshotType.Jpeg, Quality = 75, Animations = animations });
     }
 
     private static DateOnly NextMonday()
