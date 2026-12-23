@@ -259,7 +259,10 @@ public sealed class GuideScreenshots(MealPlannerApp app)
         await page.WaitForTimeoutAsync(3000); // the graph moves into place without saying when it is done
         await SaveAsync(page, "dashboard-graph");
 
-        await page.GotoAsync("/structuredlogs/resource/apiservice?logLevel=Error");
+        await page.GotoAsync("/structuredlogs/resource/apiservice");
+        await Visible(page.GetByPlaceholder("Filter...")).ClickAsync();
+        await page.Keyboard.TypeAsync("Executed DbCommand"); // not every line, because some name this computer's folders
+        await Visible(page.GetByText("Executed DbCommand").First).WaitForAsync();
         await page.WaitForTimeoutAsync(3000);
         await SaveAsync(page, "dashboard-logs");
 

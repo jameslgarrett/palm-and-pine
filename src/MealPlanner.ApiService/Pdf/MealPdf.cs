@@ -22,13 +22,16 @@ public static class MealPdf
     private const string Heading = "#141414";
     private const string Rule = "#dedede";
 
+    // Lato comes with QuestPDF. The others have the symbols it lacks, such as ✓ and ★, on macOS, Windows and Linux.
+    private static readonly string[] FontFamilies = ["Lato", "Zapf Dingbats", "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans"];
+
     private static byte[] Render(Doc d) => Document.Create(container =>
     {
         container.Page(page =>
         {
             page.Size(PageSizes.Letter);
             page.Margin(0.6f, Unit.Inch);
-            page.DefaultTextStyle(t => t.FontSize(11).FontColor(Ink));
+            page.DefaultTextStyle(t => t.FontFamily(FontFamilies).FontSize(11).FontColor(Ink));
 
             page.Content().Column(col =>
             {

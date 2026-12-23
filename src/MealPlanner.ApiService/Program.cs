@@ -10,6 +10,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 // QuestPDF Community license (free for individuals & orgs under $1M USD/yr).
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+// Recipes come from anywhere, so they can contain any character. By default, QuestPDF makes no PDF at all when its own font
+// lacks one. Use this computer's fonts too, and print an empty box for a character that none of them has.
+QuestPDF.Settings.UseSystemFonts = true;
+QuestPDF.Settings.ThrowOnMissingTextGlyphs = false;
+QuestPDF.Settings.ThrowOnMissingFontFamilies = false;
 
 // Aspire defaults + shared persistence/tenant wiring.
 builder.AddServiceDefaults();

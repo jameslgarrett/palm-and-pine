@@ -164,12 +164,13 @@ Each resource has its state, addresses and buttons to stop, restart or read its 
 
 ### What went wrong?
 
-A red number next to a resource counts its errors. Click it to see only those.
+A red number next to a resource counts its errors. Click it to see only those. No number means no errors.
 
-![Structured logs filtered to two errors from apiservice](images/dashboard-logs.jpg)
+**Structured logs** has every line, not only the errors, and you can search it. These are the database commands of `apiservice`:
 
-These two are harmless, and you will see them on every first start. Entity Framework looks for its two migration history
-tables, doesn't find them in an empty database, and creates them. On the second start they are gone.
+![Structured logs of apiservice, filtered to the database commands it ran](images/dashboard-logs.jpg)
+
+The link under **Trace** opens the request that a line belongs to.
 
 ### Why was that slow?
 

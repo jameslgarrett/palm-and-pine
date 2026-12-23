@@ -45,7 +45,7 @@ aspire run --apphost src/MealPlanner.AppHost
 ```
 
 Brings up Postgres (auto-migrated + seeded), Redis, the API, the MCP server, the React app, and the
-Aspire dashboard. Requires Docker, the .NET 10 SDK, the Aspire CLI and Node 20.19 or newer. AI planning also needs the `claude`
+Aspire dashboard. Requires Docker, the .NET 11 SDK, the Aspire CLI and Node 20.19 or newer. AI planning also needs the `claude`
 command; everything else works without it.
 
 - **Dashboard:** https://localhost:18110 — ports are pinned in `AppHost/Properties/launchSettings.json`
