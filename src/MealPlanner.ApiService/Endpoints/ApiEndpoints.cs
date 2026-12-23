@@ -370,11 +370,11 @@ public static class ApiEndpoints
             // Only the page fetches run in parallel; the DbContext is not thread-safe.
             var pages = await Task.WhenAll(recipes.Select(r => enricher.FetchAsync(r.SourceUrl!, ct)));
             int images = 0, times = 0;
-            foreach (var (r, (img, mins, prep, cook)) in recipes.Zip(pages))
+            foreach (var (r, (img, prep, cook)) in recipes.Zip(pages))
             {
                 if (r.ImageUrl == null && !string.IsNullOrWhiteSpace(img)) { r.ImageUrl = img; images++; }
                 var before = (r.PrepMinutes, r.CookMinutes);
-                RecipeImageEnricher.ApplyTiming(r, mins, prep, cook);
+                RecipeImageEnricher.ApplyTiming(r, prep, cook);
                 if ((r.PrepMinutes, r.CookMinutes) != before) times++;
             }
             if (images + times > 0) await db.SaveChangesAsync(ct);
