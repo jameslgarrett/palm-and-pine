@@ -19,6 +19,14 @@ public sealed class IngredientTests
     [InlineData("Weeknight Tacos", "ground beef", "Beef")]
     [InlineData("Pad Thai", "shrimp", "Seafood")]
     [InlineData("Black Bean Soup", "black beans", "Vegetarian")]
+    [InlineData("Eggplant Curry", "eggplant", "Vegetarian")]      // no egg
+    [InlineData("Veggie Bowl", "graham crackers", "Vegetarian")]   // no egg, and no ham
+    [InlineData("Hamburgers", "sesame buns", "Beef")]
+    [InlineData("Cheeseburger Soup", "cheddar", "Beef")]
+    [InlineData("Swedish Meatballs", "cream", "Beef")]
+    [InlineData("Grilled Swordfish", "lemon", "Fish")]
+    [InlineData("Puttanesca", "anchovies", "Fish")]
+    [InlineData("Shakshuka", "eggs", "Egg")]
     public void The_protein_is_recognized_from_the_name_or_the_ingredients(string recipe, string ingredient, string protein) =>
         Assert.Equal(protein, ProteinClassifier.Infer(recipe, [ingredient]));
 }
