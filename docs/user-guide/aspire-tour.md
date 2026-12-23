@@ -154,17 +154,19 @@ retries for outgoing requests, service discovery, and the logs, traces and metri
 
 ![The dashboard's resource list, with every resource running](images/dashboard-resources.jpg)
 
-Each resource has its state, addresses and buttons to stop, restart or read its console output.
+Each resource has its state, its addresses and a button to stop or start it. **⋯** has the rest, such as **Restart**. To read
+what a resource prints, select it and open **Console logs**.
 
 ### How does it fit together?
 
 ![The resource graph: web points to apiservice, which points to the database, the cache and the MCP server](images/dashboard-graph.jpg)
 
-**Graph** is drawn from the AppHost, so it is an architecture diagram that can't go out of date.
+**Overview** opens with a summary: recent errors, live requests and the slowest addresses. The buttons at its top right switch
+to the graph and back. The graph is drawn from the AppHost, so it is an architecture diagram that can't go out of date.
 
 ### What went wrong?
 
-A red number next to a resource counts its errors. Click it to see only those. No number means no errors.
+A red number next to a resource counts its new errors. Click it to see only those. No number means nothing new went wrong.
 
 **Structured logs** has every line, not only the errors, and you can search it. These are the database commands of `apiservice`:
 
