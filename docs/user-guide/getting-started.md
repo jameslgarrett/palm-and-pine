@@ -2,7 +2,7 @@
 
 ## Start the app
 
-You need [Docker](https://www.docker.com/products/docker-desktop/) running, the .NET 10 SDK, Node 20.19 or newer, and the
+You need [Docker](https://www.docker.com/products/docker-desktop/) running, the .NET 11 SDK, Node 20.19 or newer, and the
 [Aspire CLI](https://aspire.dev/get-started/install-cli/). For AI planning, also install the `claude` command and sign in
 to it once with your own Claude account. Everything else works without it.
 

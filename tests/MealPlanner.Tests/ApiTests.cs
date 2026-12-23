@@ -89,6 +89,27 @@ public sealed class ApiTests(MealPlannerApp app)
         }
     }
 
+    /// <summary>The font that comes with QuestPDF has none of these characters, and by default it then refuses to make the PDF.</summary>
+    [Fact]
+    public async Task A_recipe_with_emoji_and_other_scripts_still_becomes_a_pdf()
+    {
+        using var client = await app.SignInAsync();
+        var recipe = await RecipeEditingTests.AddAsync(client, RecipeEditingTests.Recipe("Miso Ramen 味噌ラーメン 🍜") with
+        {
+            Steps = [new("✓ Boil the noodles ★")],
+            Notes = "شكشوكة, ผัดไทย, ❤️",
+        });
+
+        var response = await client.GetAsync($"/api/recipes/{recipe}/pdf", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var pdf = await response.Content.ReadAsByteArrayAsync(Ct);
+        Assert.Equal("%PDF"u8.ToArray(), pdf[..4]);
+        var folder = Directory.CreateDirectory(Path.Combine(Browser.RepositoryRoot, "tmp", "screenshots", "tests"));
+        await File.WriteAllBytesAsync(Path.Combine(folder.FullName, "pdf-emoji-and-scripts.pdf"), pdf, Ct);
+        (await client.DeleteAsync($"/api/recipes/{recipe}", Ct)).EnsureSuccessStatusCode();
+    }
+
     [Fact]
     public async Task Starting_an_order_explains_each_choice_but_buys_nothing()
     {

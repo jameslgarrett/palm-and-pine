@@ -15,7 +15,7 @@
     <OutputType>Exe</OutputType>
     <!-- The Aspire package says so too, but only once it is restored. Without this, `aspire run` finds no AppHost in a fresh clone. -->
     <IsAspireHost>true</IsAspireHost>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <UserSecretsId>2fe83d65-7ff8-47cc-909e-08e6a1d33cbd</UserSecretsId>

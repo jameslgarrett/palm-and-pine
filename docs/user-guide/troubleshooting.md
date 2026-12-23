@@ -9,7 +9,7 @@
 | `web` says the port is in use | Another copy is running. Stop it, or start this one with `WEB_PORT=18116` |
 | `apiservice` goes from **Running** to **Finished** | A database migration failed. Read its console log in the [dashboard](aspire-tour.md#the-dashboard) |
 | `tunnel` failed to start | Install its tool and sign in: [dev tunnel](../remote-access.md#option-c--dev-tunnel-quickest-for-trying-it-out). At home the app works without it |
-| Two red errors on `apiservice` after the very first start | Harmless. [Here is why](aspire-tour.md#what-went-wrong) |
+| `NETSDK1045`: the current .NET SDK does not support targeting .NET 11.0 | Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), then run the app again |
 | `aspire run` warns about the Docker version | It is a warning. Update Docker Desktop when convenient |
 
 ## Using the app

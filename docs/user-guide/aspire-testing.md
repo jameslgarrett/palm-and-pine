@@ -63,7 +63,7 @@ If a resource can't start, the test fails with the last lines of that resource's
 | Tests | Prove that |
 | --- | --- |
 | `AppHostTests` | Every resource becomes healthy, no test database is ever a saved one, and the first account's password is made up |
-| `ApiTests` | Sign-in works, households stay apart, amounts are added up, last-minute and shortcut items reach the right list and leave it once bought, planned breakfasts are breakfasts, a deleted week is empty, PDFs are PDFs, an order run buys nothing |
+| `ApiTests` | Sign-in works, households stay apart, amounts are added up, last-minute and shortcut items reach the right list and leave it once bought, planned breakfasts are breakfasts, a deleted week is empty, PDFs are PDFs, also with emoji and other scripts in a recipe, an order run buys nothing |
 | `HouseholdAccessTests` | Every address of the API needs a sign-in, and a new account can't read, change or delete a household's data, whatever household it asks for. Starting the app again adds no accounts, members or households |
 | `InvitationTests` | Only a member can invite, and a link lets one person in, once, until it expires, is cancelled or its maker is removed. To let a week pass, the test changes the date in its own throwaway database |
 | `PasswordTests` | A changed password works, the old one doesn't, and other devices can't stay signed in with it |
