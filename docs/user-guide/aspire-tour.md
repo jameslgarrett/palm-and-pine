@@ -232,7 +232,7 @@ spent waiting for Claude. After that, the meals are saved. (For this picture a [
 answered in a moment. The real Claude's bar is by far the longest.)
 
 If planning fails, both steps get a red mark. Click one to read the reason, such as "Not logged in · Please
-run /login" from `claude`. The app itself only says that something went wrong.
+run /login" from `claude`. The app itself only closes its progress window, so look here.
 
 A step takes one line, in [`GenerationService.cs`](../../src/MealPlanner.ApiService/Planning/GenerationService.cs):
 
@@ -279,4 +279,4 @@ checkout or a git worktree: two copies from the same folder would share a databa
 
 Add `SEED_COMMAND=true` in front to be able to fill it with [ready-made households](seeding.md#try-one-by-hand).
 
-Next: [how the tests use the same AppHost](aspire-testing.md).
+Next: [testing, step by step](testing-walkthrough.md).

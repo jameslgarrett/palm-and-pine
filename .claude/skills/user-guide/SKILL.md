@@ -39,6 +39,7 @@ walks through every screen, and then photographs the Aspire dashboard that watch
 | `README.md` | What the app does, and a list of all chapters |
 | `getting-started.md` … `claude-desktop.md` | The household: one chapter per job, in the order a week goes |
 | `aspire-tour.md` | Developers: what each line of `AppHost.cs` gives us, and the dashboard |
+| `testing-walkthrough.md` | Developers: every kind of test, seeds and stand-ins, and the same by hand with the Aspire CLI |
 | `aspire-testing.md` | Developers: how the tests start the real app |
 | `seeding.md` | Developers: ready-made households for tests and for trying things out |
 | `troubleshooting.md` | Both: symptoms first, then the fix |
@@ -55,6 +56,9 @@ Give a new feature a section in the chapter for its job. Add a chapter only for 
   `aspire docs search "<topic>"`; it changes between versions.
 - Phone pictures: `<img src="images/recipes.jpg" width="260" alt="…">`, with an `alt` that says what is shown. Wide ones:
   `![…](images/dashboard-graph.jpg)`.
+- In `testing-walkthrough.md`, a `csharp`, `xml` or `sh` block is a quote, and `WalkthroughTests` fails when no file has that
+  code. A line with only `…` leaves something out. Use `diff` for code the reader writes, and `bash` for commands.
+- `Terminal.SaveAsync` photographs what a command really printed. Hide passwords there, as in `terminal-seed`.
 - Never write in features that are planned. The guide describes this version only.
 
 ## How the merge check works

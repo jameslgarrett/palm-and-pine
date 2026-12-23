@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
 using MealPlanner.Domain.Seeding;
 using Microsoft.Playwright;
 
@@ -7,7 +9,7 @@ namespace MealPlanner.Tests;
 /// Takes every picture in docs/user-guide from the running app and its Aspire dashboard, so the guide always shows the
 /// current screens. It is not part of a normal test run: `.claude/skills/user-guide/scripts/guide.sh capture` starts it.
 /// </summary>
-public sealed class GuideScreenshots(MealPlannerApp app)
+public sealed partial class GuideScreenshots(MealPlannerApp app)
 {
     private static readonly string Images = Path.Combine(Browser.RepositoryRoot, "docs", "user-guide", "images");
 
@@ -23,6 +25,7 @@ public sealed class GuideScreenshots(MealPlannerApp app)
         await CaptureAppAsync(browser);
         await CaptureKitchenAsync(browser);
         await CaptureDashboardAsync(browser);
+        await CaptureWalkthroughAsync(browser);
     }
 
     private async Task CaptureAppAsync(IBrowser browser)
@@ -342,6 +345,61 @@ public sealed class GuideScreenshots(MealPlannerApp app)
         await page.GetByText("Finalized").WaitForAsync();
         await SaveAsync(page, "review-over-after");
     }
+
+    /// <summary>The steps of testing-walkthrough.md, in its order: the small tests, then a household that plans with a stand-in for Claude.</summary>
+    private async Task CaptureWalkthroughAsync(IBrowser browser)
+    {
+        const string appHost = "--apphost src/MealPlanner.AppHost";
+        Task<string> Run(string name, string command, Func<string, string>? hide = null) =>
+            Terminal.SaveAsync(browser, Path.Combine(Images, $"{name}.jpg"), command, hide);
+
+        await Run("terminal-unit-tests", "dotnet test --project tests/MealPlanner.UnitTests --output Detailed --filter-class MealPlanner.UnitTests.GroceryListTests");
+
+        await Run("terminal-describe", $"aspire describe {appHost}");
+        await Run("terminal-seed-help", $"aspire resource apiservice seed --help {appHost}");
+        var answer = await Run("terminal-seed", $"aspire resource apiservice seed --scenario planned-week {appHost}",
+            hide: output => PasswordInJson().Replace(output, "$1…"));
+        var alex = JsonSerializer.Deserialize<MealPlannerApp.SeededHousehold>(answer[answer.IndexOf('{')..(answer.LastIndexOf('}') + 1)], JsonSerializerOptions.Web)!;
+
+        var page = await Browser.SignInAsync(browser, app, alex.Email, alex.Password);
+        await page.GotoAsync($"/?week={alex.WeekStart.AddDays(7):yyyy-MM-dd}");
+        await page.GetByLabel("Last-minute instructions").FillAsync("Pretend to fail");
+        await SaveAsync(page, "stand-in-wish");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Plan This Week for Me" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog).WaitForAsync();
+        await page.GetByRole(AriaRole.Dialog).WaitForAsync(new() { State = WaitForSelectorState.Detached });
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Plan This Week for Me" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog).WaitForAsync();
+        await SaveAsync(page, "stand-in-working");
+        await page.GetByText("Stand-In Stew").First.WaitForAsync();
+        await SaveAsync(page, "stand-in-planned");
+
+        // The last steps of a trace arrive a while after the first.
+        var failed = "";
+        for (var tries = 0; tries < 20 && failed == ""; tries++)
+            failed = await Terminal.RunAsync($"aspire otel traces --has-error --format Json {appHost} 2>/dev/null | jq -r '.[0].traceId // empty'");
+        await app.TraceAsync(ActivityTraceId.CreateFromString(failed), until: TraceTests.LastRedisCall);
+        await Run("terminal-failed-traces", $"aspire otel traces --has-error {appHost}");
+        await Run("terminal-failed-reason", $$"""
+            aspire otel traces --has-error --format Json {{appHost}} |
+              jq -r '.[].spans[] | select(.status == "Error") | "\(.name): \(.statusMessage)"'
+            """);
+
+        var signIn = await app.DashboardAsync();
+        var dashboard = await Browser.NewPageAsync(browser, signIn.GetLeftPart(UriPartial.Authority), 1280, 860);
+        await dashboard.GotoAsync(signIn.PathAndQuery);
+        await dashboard.GetByText("Don't ask again").ClickAsync();
+        await dashboard.GetByText("Don't ask again").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+        await dashboard.WaitForTimeoutAsync(500);   // until it has saved the answer
+        await dashboard.GotoAsync($"/traces/detail/{failed}");
+        await Visible(dashboard.GetByText("claude picks the meals")).WaitForAsync();
+        await dashboard.WaitForTimeoutAsync(1500);
+        await SaveAsync(dashboard, "dashboard-failed-plan", ScreenshotAnimations.Allow);
+    }
+
+    [GeneratedRegex("""("password":\s*")[^"]*""")]
+    private static partial Regex PasswordInJson();
 
     /// <summary>The dashboard also keeps its texts in closed menus, which come first on the page.</summary>
     private static ILocator Visible(ILocator texts) => texts.Filter(new() { Visible = true }).First;
