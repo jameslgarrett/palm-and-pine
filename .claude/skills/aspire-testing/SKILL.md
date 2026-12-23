@@ -91,7 +91,7 @@ tests or a git worktree instead.
 | --- | --- |
 | What is running, and where? | `aspire describe` |
 | What did a service print? | `aspire logs apiservice --tail 50` |
-| Which requests were slow or failed? | `aspire otel traces` |
+| Which requests or plans were slow or failed, and why? | `aspire otel traces`, with `--has-error` for the failed ones |
 | Structured logs, with fields | `aspire otel logs apiservice` |
 
 Stop it with `aspire stop --apphost src/MealPlanner.AppHost`. Always pass `--apphost`; without it you could stop the

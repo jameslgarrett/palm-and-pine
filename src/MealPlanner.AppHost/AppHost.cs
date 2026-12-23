@@ -23,6 +23,7 @@ var apiService = builder.AddDotnetProject("apiservice", "../MealPlanner.ApiServi
     .WithReference(cache)
     .WaitFor(cache)
     .WithEnvironment("Starter__Password", starterPassword)
+    .WithRequiredCommand("claude", helpLink: "https://code.claude.com/docs/en/setup")   // for planning; without it Aspire only warns
     .WithHttpHealthCheck("/health");   // healthy = migrated, seeded and answering; the web app waits for this
 
 // MCP server (tools + prompts served to Claude Desktop). Claude Desktop keeps its address, so the port is always the one in
