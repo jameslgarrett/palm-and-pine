@@ -14,6 +14,9 @@ also gives the preparation and cooking times. The link is kept with the recipe.
 This takes a few minutes. A panel shows what Claude is doing. You can close it, leave the page or reload, and the work
 goes on. One plan at a time can be made for a household.
 
+If planning doesn't work, the app says so to whoever asked for it, even if they only come back later that day. Just try
+again. If it keeps happening, tell the person who runs Palm & Pine for you: [the reason is in the dashboard](aspire-tour.md#why-was-that-slow).
+
 **Pick Meals Myself** (`/pick`) uses recipes you already have:
 
 1. Choose a day, and **Breakfast**, **Lunch** or **Dinner**.

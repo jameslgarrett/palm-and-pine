@@ -51,6 +51,8 @@ line each on the grocery list:
 [InlineData("2 tbsp", "1/4 cup", "6 tbsp")]
 [InlineData("8 oz", "1 lb", "1.5 lb")]
 [InlineData("1 can", "2 cans", "3 cans")]
+[InlineData("1 quart", "2 cups", "6 cups")]
+[InlineData("1 qt", "1 quart", "2 quarts")]
 public void Amounts_of_the_same_ingredient_are_added_up(string monday, string tuesday, string together)
 {
     var line = Assert.Single(Consolidate([Item("Black beans", monday), Item("black beans", tuesday)], storeBrand: true));
@@ -81,7 +83,7 @@ Run one class. Docker doesn't have to be running for this:
 dotnet test --project tests/MealPlanner.UnitTests --output Detailed --filter-class MealPlanner.UnitTests.GroceryListTests
 ```
 
-![Six tests pass in under two seconds, each with its name and its values](images/terminal-unit-tests.jpg)
+![Eight tests pass in under two seconds, each with its name and its values](images/terminal-unit-tests.jpg)
 
 ### See it fail
 
@@ -413,10 +415,10 @@ The dashboard has the same command, in the **⋯** menu of `apiservice`:
 
 1. Open http://localhost:18116 and sign in with the address and password you got.
 2. Choose **Next Week**, type `Pretend to fail`, and choose **Plan This Week for Me**.
-3. The progress window opens and closes again, and there is still no plan. The app doesn't say why, or that it failed.
-4. Choose **Plan This Week for Me** again, without the instructions. Now you get a stew.
+3. The app says that planning didn't work, but not why. Choose **OK**. Your instructions are still there, to try again.
+4. Remove them and choose **Plan This Week for Me** again. Now you get a stew.
 
-<img src="images/stand-in-wish.jpg" width="260" alt="Next week without a plan, with the instructions Pretend to fail"> <img src="images/stand-in-working.jpg" width="260" alt="The progress window while the week is planned"> <img src="images/stand-in-planned.jpg" width="260" alt="Next week with Stand-In Stew on Monday">
+<img src="images/stand-in-wish.jpg" width="260" alt="Next week without a plan, with the instructions Pretend to fail"> <img src="images/stand-in-failed.jpg" width="260" alt="The message Planning Didn’t Work, with the instructions still filled in"> <img src="images/stand-in-working.jpg" width="260" alt="The progress window while the week is planned"> <img src="images/stand-in-planned.jpg" width="260" alt="Next week with Stand-In Stew on Monday">
 
 ### Find out why
 
