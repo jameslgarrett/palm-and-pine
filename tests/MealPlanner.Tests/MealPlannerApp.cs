@@ -46,6 +46,7 @@ public sealed class MealPlannerApp : IAsyncLifetime
             [
                 $"WEB_PORT={webPort}",
                 "DEV_TUNNEL=",   // whatever this computer has saved, a test never opens a way in from outside
+                "SEED_COMMAND=true",
                 $"Parameters:starter-password={DemoPassword}",   // instead of one that Aspire makes up and saves
             ],
             (options, _) => options.DisableDashboard = !CapturingGuide);
@@ -189,6 +190,18 @@ public sealed class MealPlannerApp : IAsyncLifetime
         command.Parameters.Add(new() { Value = (object?)email ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
         command.Parameters.Add(new() { Value = member });
         if (await command.ExecuteNonQueryAsync() != 1) throw new InvalidOperationException("There is no such member.");
+    }
+
+    public sealed record SeededHousehold(string Household, string Email, string Password, Guid PlanId, DateOnly WeekStart);
+
+    /// <summary>Makes a ready-made household with the AppHost's own command, the one the Aspire CLI and the dashboard run.</summary>
+    public async Task<SeededHousehold> SeedAsync(string scenario)
+    {
+        var arguments = new InteractionInputCollection([new() { Name = "scenario", InputType = InputType.Choice, Value = scenario }]);
+        var result = await App.ResourceCommands.ExecuteCommandAsync("apiservice", "seed", arguments);
+        return result is { Success: true, Data: { } made }
+            ? JsonSerializer.Deserialize<SeededHousehold>(made.Value, JsonSerializerOptions.Web)!
+            : throw new InvalidOperationException($"The household was not made. {result.Message}");
     }
 
     /// <summary>Starts the API again on the same database, as a new version or a restarted computer does.</summary>

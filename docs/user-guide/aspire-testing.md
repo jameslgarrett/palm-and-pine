@@ -16,14 +16,14 @@ leave your own copy running. Start one run per folder at a time.
 
 ```csharp
 var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MealPlanner_AppHost>(
-    [$"WEB_PORT={webPort}", "DEV_TUNNEL=", $"Parameters:starter-password={DemoPassword}"], …);
+    [$"WEB_PORT={webPort}", "DEV_TUNNEL=", "SEED_COMMAND=true", $"Parameters:starter-password={DemoPassword}"], …);
 ```
 
 There is no second description of the app to maintain for tests. What changes is made to the same model, before it starts.
 
 ## Safe by design
 
-[`MealPlannerApp.cs`](../../tests/MealPlanner.Tests/MealPlannerApp.cs) makes six changes:
+[`MealPlannerApp.cs`](../../tests/MealPlanner.Tests/MealPlannerApp.cs) makes seven changes:
 
 | Change | Why |
 | --- | --- |
@@ -33,6 +33,7 @@ There is no second description of the app to maintain for tests. What changes is
 | Serves a few recipe pages itself | Saving a recipe from its link is tested without the internet |
 | Turns the [tunnel](aspire-tour.md#a-way-in-from-outside) off | A test never opens the app to the internet, whatever this computer has saved |
 | Sets the [first account's password](aspire-tour.md#a-password-nobody-has-to-think-of) | The tests know it, and none is saved on this computer |
+| Turns the [seed command](aspire-tour.md#a-command-of-our-own) on | A test can start from a ready-made household, made the way you would make one |
 
 Resources are data, so the first change is only a loop:
 
@@ -62,11 +63,12 @@ If a resource can't start, the test fails with the last lines of that resource's
 
 | Tests | Prove that |
 | --- | --- |
-| `AppHostTests` | Every resource becomes healthy, no test database is ever a saved one, and the first account's password is made up |
+| `AppHostTests` | Every resource becomes healthy, no test database is ever a saved one, the first account's password is made up, and the seed command is off unless asked for |
 | `ApiTests` | Sign-in works, households stay apart, amounts are added up, last-minute and shortcut items reach the right list and leave it once bought, planned breakfasts are breakfasts, a deleted week is empty, PDFs are PDFs, also with emoji and other scripts in a recipe, an order run buys nothing |
 | `HouseholdAccessTests` | Every address of the API needs a sign-in, and a new account can't read, change or delete a household's data, whatever household it asks for. Starting the app again adds no accounts, members or households |
 | `InvitationTests` | Only a member can invite, and a link lets one person in, once, until it expires, is cancelled or its maker is removed. To let a week pass, the test changes the date in its own throwaway database |
 | `PasswordTests` | A changed password works, the old one doesn't, and other devices can't stay signed in with it |
+| `SeedTests` | A ready-made household has a week and groceries that nobody else sees, and a week becomes final once the time for its review is over |
 | `RecipeEditingTests` | Recipe pages are read correctly, missing times are filled in from them, addresses inside your network are refused, also after a redirect, and nobody can change another household's recipe |
 | `KitchenLinkTests` | The sign-in-free link opens only its own household, and stops working when turned off |
 | `McpTests` | Claude Desktop's tools work through a real MCP client, but only with a member's key and only for the household it was made in. The grocery list brings the household's own notes, and recording an order takes what was bought off it |

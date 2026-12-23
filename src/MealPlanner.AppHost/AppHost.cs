@@ -34,6 +34,11 @@ var mcp = builder.AddDotnetProject("mcp", "../MealPlanner.Mcp/MealPlanner.Mcp.cs
 
 apiService.WithReference(mcp);   // Household settings shows the MCP server's address to set up Claude Desktop with
 
+// Ready-made households for trying things out. Off unless asked for, and not tied to the Development environment, because the
+// copy a family uses runs with `aspire run` too.
+if (builder.Configuration["SEED_COMMAND"] == "true")
+    apiService.WithSeedCommand(mealPlannerDb);
+
 // React + Tailwind PWA (cook-mode + review screens). Aspire injects PORT via the http endpoint.
 // The port is fixed and unproxied: a page pinned on Apple HomeView and calendar subscriptions need the same address after
 // every restart, and Aspire's proxy only listens on this computer while Vite also serves the home network.
