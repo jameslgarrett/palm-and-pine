@@ -55,6 +55,16 @@ public sealed class AppHostTests(MealPlannerApp app)
         Assert.Equal(on, commands.Any(c => c.Name == "seed"));
     }
 
+    /// <summary>Planning is the only thing that needs it, so without this nobody hears of it before the first plan fails.</summary>
+    [Fact]
+    public async Task Aspire_checks_that_the_claude_command_is_there()
+    {
+        var command = Assert.Single((await ModelAsync()).Single(r => r.Name == "apiservice").Annotations.OfType<RequiredCommandAnnotation>());
+
+        Assert.Equal("claude", command.Command);
+        Assert.StartsWith("https://", command.HelpLink);   // how to install it
+    }
+
     [Fact]
     public async Task A_named_tunnel_leads_to_the_web_app_only_and_lets_in_only_its_owner()
     {

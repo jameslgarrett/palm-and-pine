@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.Extensions.Caching.Distributed;
@@ -65,7 +66,22 @@ public sealed class GenerationStatus(IDistributedCache cache)
 
 /// <summary>A generation job. When RefinePlanId is set it's a refine (tweak); otherwise a fresh generate.</summary>
 public sealed record GenerationJob(Guid TenantId, DateOnly WeekStart, string? Instructions,
-    Guid? RefinePlanId = null, string? Feedback = null);
+    Guid? RefinePlanId = null, string? Feedback = null)
+{
+    /// <summary>The request that asked for it, so the work that comes later is part of the same trace.</summary>
+    public ActivityContext AskedBy { get; } = Activity.Current?.Context ?? default;
+}
+
+/// <summary>Shows planning in Aspire's dashboard, from the request to the saved meals. See "Why was that slow?" in docs/user-guide/aspire-tour.md.</summary>
+internal static class PlanningTrace
+{
+    // The service's own name, which ServiceDefaults already listens to.
+    private static readonly ActivitySource Source = new(typeof(PlanningTrace).Assembly.GetName().Name!);
+
+    public static Activity? Start(string step, ActivityContext askedBy = default) => Source.StartActivity(step, ActivityKind.Internal, askedBy);
+
+    public static void Failed(this Activity? step, Exception ex) => step?.AddException(ex).SetStatus(ActivityStatusCode.Error, ex.Message);
+}
 
 /// <summary>In-process queue of generation jobs consumed by <see cref="GenerationWorker"/>.</summary>
 public sealed class GenerationQueue
@@ -91,7 +107,12 @@ public sealed class GenerationWorker(
     {
         await foreach (var job in queue.ReadAllAsync(stoppingToken))
         {
-            var report = (Func<string, Task>)(msg => progress.AddAsync(job.TenantId, msg, CancellationToken.None));
+            using var trace = PlanningTrace.Start(job.RefinePlanId is null ? "plan a week" : "change a week", job.AskedBy);
+            var report = (Func<string, Task>)(async msg =>
+            {
+                Activity.Current = null;   // keeps it out of the trace: a note a second, three Redis calls each, would bury the rest
+                await progress.AddAsync(job.TenantId, msg, CancellationToken.None);
+            });
             try
             {
                 await progress.ResetAsync(job.TenantId, "Getting started…", stoppingToken);
@@ -105,6 +126,7 @@ public sealed class GenerationWorker(
             }
             catch (Exception ex)
             {
+                trace.Failed(ex);
                 logger.LogError(ex, "Background plan job failed for tenant {TenantId}", job.TenantId);
                 await report("Something went wrong — please try again.");
             }

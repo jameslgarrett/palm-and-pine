@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Net.Sockets;
 using MealPlanner.Domain.Seeding;
 using MealPlanner.Tests;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -24,7 +26,7 @@ public sealed class MealPlannerApp : IAsyncLifetime
     // Generous because the first run also downloads container images and npm packages.
     private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(5);
 
-    /// <summary>True when the guide screenshots are being taken, which also needs the Aspire dashboard.</summary>
+    /// <summary>True when the guide screenshots are being taken.</summary>
     public static bool CapturingGuide => Environment.GetEnvironmentVariable("CAPTURE_GUIDE") == "1";
 
     private DistributedApplication? _app;
@@ -50,12 +52,17 @@ public sealed class MealPlannerApp : IAsyncLifetime
                 "SEED_COMMAND=true",
                 $"Parameters:starter-password={DemoPassword}",   // instead of one that Aspire makes up and saves
             ],
-            (options, _) => options.DisableDashboard = !CapturingGuide);
+            (options, _) => options.DisableDashboard = false);   // it collects the traces that TraceAsync reads
 
         // Without its volume, Postgres starts empty and everything is gone when the tests end.
         foreach (var resource in builder.Resources)
             foreach (var mount in resource.Annotations.OfType<ContainerMountAnnotation>().ToList())
                 resource.Annotations.Remove(mount);
+
+        // The stand-in below takes its place, so nobody needs the real one for the tests.
+        var apiService = builder.Resources.Single(r => r.Name == "apiservice");
+        foreach (var command in apiService.Annotations.OfType<RequiredCommandAnnotation>().ToList())
+            apiService.Annotations.Remove(command);
 
         builder.CreateResourceBuilder<IResourceWithEnvironment>("apiservice")
             .WithEnvironment("ClaudeCli__ExecutablePath", Path.Combine(Browser.RepositoryRoot, "tests", "MealPlanner.Tests", "claude-stand-in.sh"))
@@ -213,6 +220,49 @@ public sealed class MealPlannerApp : IAsyncLifetime
         var result = await App.ResourceCommands.ExecuteCommandAsync("apiservice", KnownResourceCommands.RestartCommand);
         if (!result.Success) throw new InvalidOperationException($"The API did not restart. {result.Message}");
         await WaitUntilHealthyAsync("apiservice");
+    }
+
+    /// <summary>The dashboard's address, with the token that signs in to it.</summary>
+    public async Task<Uri> DashboardAsync()
+    {
+        var dashboard = await App.ResourceNotifications
+            .WaitForResourceAsync("aspire-dashboard", e => e.Snapshot.Urls.Any(u => u.Url.Contains("/login")))
+            .WaitAsync(TimeSpan.FromSeconds(30));
+        return new(dashboard.Snapshot.Urls.First(u => u.Url.Contains("/login")).Url);
+    }
+
+    /// <summary>One step of a trace. The times are in nanoseconds.</summary>
+    public sealed record Span(string Id, string? Parent, string Name, long Start, long End, string? Error);
+
+    /// <summary>
+    /// Everything the services did in one trace, from the dashboard's own API, which `aspire otel traces` reads too. Services
+    /// send their traces a moment later, and a step only once it is over, so this waits for the step that ends last.
+    /// </summary>
+    public async Task<IReadOnlyList<Span>> TraceAsync(ActivityTraceId id, string until)
+    {
+        using var dashboard = new HttpClient { BaseAddress = new((await DashboardAsync()).GetLeftPart(UriPartial.Authority)) };
+        dashboard.DefaultRequestHeaders.Add("x-api-key", App.Services.GetRequiredService<IConfiguration>()["AppHost:DashboardApiKey"]);
+
+        List<Span> spans = [];
+        for (var tries = 0; tries < 60 && spans.All(s => s.Name != until); tries++)
+        {
+            await Task.Delay(500);
+            var answer = await dashboard.GetAsync($"/api/telemetry/traces/{id}");
+            if (!answer.IsSuccessStatusCode) continue;   // it has not heard of this trace yet
+            spans = [.. (await answer.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("resourceSpans").EnumerateArray()
+                .SelectMany(r => r.GetProperty("scopeSpans").EnumerateArray())
+                .SelectMany(s => s.GetProperty("spans").EnumerateArray())
+                .Select(ReadSpan)];
+        }
+        return spans;
+    }
+
+    private static Span ReadSpan(JsonElement span)
+    {
+        string? Text(string name) => span.TryGetProperty(name, out var value) ? value.GetString() : null;
+        var failed = span.TryGetProperty("status", out var status) && status.TryGetProperty("code", out var code) && code.GetInt32() == 2;
+        return new(Text("spanId")!, Text("parentSpanId"), Text("name")!, long.Parse(Text("startTimeUnixNano")!), long.Parse(Text("endTimeUnixNano")!),
+            failed ? status.TryGetProperty("message", out var message) ? message.GetString() : "" : null);
     }
 
     // The first account of a new database (see README.md). In the tests it is in the sample household only.

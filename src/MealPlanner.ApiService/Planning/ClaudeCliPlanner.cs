@@ -361,11 +361,20 @@ public sealed class ClaudeCliPlanner(
 
     private async Task<PlanDto> RunAsync(ClaudeCliOptions opt, string prompt, Func<string, Task>? report, CancellationToken ct)
     {
-        var structured = opt.Stream
-            ? await RunClaudeStreamingAsync(opt, prompt, report, ct)
-            : await RunClaudeAsync(opt, prompt, ct);
-        return structured.Deserialize<PlanDto>(JsonOpts)
-               ?? throw new InvalidOperationException("Could not parse plan from claude output.");
+        using var step = PlanningTrace.Start("claude picks the meals");
+        try
+        {
+            var structured = opt.Stream
+                ? await RunClaudeStreamingAsync(opt, prompt, report, ct)
+                : await RunClaudeAsync(opt, prompt, ct);
+            return structured.Deserialize<PlanDto>(JsonOpts)
+                   ?? throw new InvalidOperationException("Could not parse plan from claude output.");
+        }
+        catch (Exception ex)
+        {
+            step.Failed(ex);
+            throw;
+        }
     }
 
     private static ProcessStartInfo BuildPsi(ClaudeCliOptions opt, string prompt, bool stream)

@@ -247,10 +247,7 @@ public sealed class GuideScreenshots(MealPlannerApp app)
     /// <summary>The Aspire dashboard, showing what the pages above just made the services do.</summary>
     private async Task CaptureDashboardAsync(IBrowser browser)
     {
-        var dashboard = await app.App.ResourceNotifications
-            .WaitForResourceAsync("aspire-dashboard", e => e.Snapshot.Urls.Any(u => u.Url.Contains("/login")))
-            .WaitAsync(TimeSpan.FromSeconds(30));
-        var signIn = new Uri(dashboard.Snapshot.Urls.First(u => u.Url.Contains("/login")).Url);
+        var signIn = await app.DashboardAsync();
 
         var page = await Browser.NewPageAsync(browser, signIn.GetLeftPart(UriPartial.Authority), 1280, 760);
         // Not with the animations stopped, as elsewhere: that shows the hints at the bottom on top of each other.
@@ -286,6 +283,14 @@ public sealed class GuideScreenshots(MealPlannerApp app)
         await page.Mouse.MoveAsync(900, 600); // to an empty spot: what is under the mouse shows a tooltip
         await page.WaitForTimeoutAsync(1000);
         await Save("dashboard-trace");
+
+        var (planning, _) = await TraceTests.PlanAsync(app, "plan a week", "More soup", until: TraceTests.LastRedisCall);
+        await page.SetViewportSizeAsync(1280, 960); // room for every step
+        await page.GotoAsync($"/traces/detail/{planning}");
+        await Visible(page.GetByText("claude picks the meals")).WaitForAsync();
+        await page.WaitForTimeoutAsync(1500);
+        await Save("dashboard-planning-trace");
+        await page.SetViewportSizeAsync(1280, 760);
 
         await page.GotoAsync("/metrics/resource/apiservice?meter=Microsoft.AspNetCore.Hosting&instrument=http.server.request.duration&duration=5&view=Graph");
         await page.WaitForTimeoutAsync(3000);

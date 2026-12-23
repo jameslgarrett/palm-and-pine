@@ -23,13 +23,14 @@ There is no second description of the app to maintain for tests. What changes is
 
 ## Safe by design
 
-[`MealPlannerApp.cs`](../../tests/MealPlanner.Tests/MealPlannerApp.cs) makes seven changes:
+[`MealPlannerApp.cs`](../../tests/MealPlanner.Tests/MealPlannerApp.cs) makes eight changes:
 
 | Change | Why |
 | --- | --- |
 | Removes every container volume | The tests get an empty database that disappears afterwards. Your plans are never touched |
 | Uses a free web port | Your own copy keeps running on 18115 |
 | Turns off ordering, and gives planning a stand-in for `claude` | A test can't buy groceries or use up a subscription |
+| Drops the [check for `claude`](aspire-tour.md#a-program-the-app-needs) | Thanks to the stand-in, you can run the tests without it |
 | Serves a few recipe pages itself | Saving a recipe from its link is tested without the internet |
 | Turns the [tunnel](aspire-tour.md#a-way-in-from-outside) off | A test never opens the app to the internet, whatever this computer has saved |
 | Sets the [first account's password](aspire-tour.md#a-password-nobody-has-to-think-of) | The tests know it, and none is saved on this computer |
@@ -59,16 +60,32 @@ await App.ResourceNotifications.WaitForResourceHealthyAsync(name, WaitBehavior.S
 
 If a resource can't start, the test fails with the last lines of that resource's own log.
 
+## Traces can be tested too
+
+What happens in the background doesn't show in an answer from the API. It does show in a trace, and the dashboard has an API to
+read those. `aspire otel traces` uses it, and so do the tests:
+
+```csharp
+using var test = new Activity("test") { ActivityTraceFlags = ActivityTraceFlags.Recorded }.Start();
+await person.PostAsJsonAsync("/api/plans/generate", …);
+var steps = await app.TraceAsync(test.TraceId, until: "plan a week");
+```
+
+.NET sends the test's own trace along with every request, so everything the request sets off is in that trace.
+[`TraceTests.cs`](../../tests/MealPlanner.Tests/TraceTests.cs) uses this to check that
+[planning is one trace](aspire-tour.md#our-own-steps-in-a-trace) from the request to the saved meals.
+
 ## What is covered
 
 | Tests | Prove that |
 | --- | --- |
-| `AppHostTests` | Every resource becomes healthy, no test database is ever a saved one, the first account's password is made up, and the seed command is off unless asked for |
+| `AppHostTests` | Every resource becomes healthy, no test database is ever a saved one, the first account's password is made up, the seed command is off unless asked for, and Aspire checks for the `claude` command |
 | `ApiTests` | Sign-in works, households stay apart, amounts are added up, last-minute and shortcut items reach the right list and leave it once bought, planned breakfasts are breakfasts, a deleted week is empty, PDFs are PDFs, also with emoji and other scripts in a recipe, an order run buys nothing |
 | `HouseholdAccessTests` | Every address of the API needs a sign-in, and a new account can't read, change or delete a household's data, whatever household it asks for. Starting the app again adds no accounts, members or households |
 | `InvitationTests` | Only a member can invite, and a link lets one person in, once, until it expires, is cancelled or its maker is removed. To let a week pass, the test changes the date in its own throwaway database |
 | `PasswordTests` | A changed password works, the old one doesn't, and other devices can't stay signed in with it |
 | `SeedTests` | Every ready-made household is what [the list](seeding.md#the-scenarios) says, works with the endpoints that name it, and has a week and groceries that nobody else sees. A week becomes final once the time for its review is over |
+| `TraceTests` | Planning or changing a week is one trace, from the request to the saved meals, and it gives the reason when Claude fails |
 | `RecipeEditingTests` | Recipe pages are read correctly, missing times are filled in from them, addresses inside your network are refused, also after a redirect, and nobody can change another household's recipe |
 | `KitchenLinkTests` | The sign-in-free link opens only its own household, and stops working when turned off |
 | `McpTests` | Claude Desktop's tools work through a real MCP client, but only with a member's key and only for the household it was made in. The grocery list brings the household's own notes, and recording an order takes what was bought off it |
@@ -80,8 +97,7 @@ If a resource can't start, the test fails with the last lines of that resource's
 ## The guide is a test too
 
 The pictures in this guide come from
-[`GuideScreenshots.cs`](../../tests/MealPlanner.Tests/GuideScreenshots.cs). It uses the same fixture with the dashboard
-switched on, walks through every screen, then photographs the logs and traces that walk left behind. If a screen breaks, the
+[`GuideScreenshots.cs`](../../tests/MealPlanner.Tests/GuideScreenshots.cs). It uses the same fixture, walks through every screen, then photographs the logs and traces that walk left behind. If a screen breaks, the
 guide can't be built.
 
 Every merge needs a fresh guide:

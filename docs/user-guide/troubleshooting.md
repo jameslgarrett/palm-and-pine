@@ -10,6 +10,7 @@
 | `apiservice` goes from **Running** to **Finished** | A database migration failed. Read its console log in the [dashboard](aspire-tour.md#the-dashboard) |
 | `tunnel` failed to start | Install its tool and sign in: [dev tunnel](../remote-access.md#option-c--dev-tunnel-quickest-for-trying-it-out). At home the app works without it |
 | `NETSDK1045`: the current .NET SDK does not support targeting .NET 11.0 | Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), then run the app again |
+| The dashboard says **Missing command** about `claude` | Everything but AI planning works. For that too, install it with the link next to the message, sign in to it once, and start the app again |
 | `aspire run` warns about the Docker version | It is a warning. Update Docker Desktop when convenient |
 
 ## Using the app
@@ -23,7 +24,7 @@
 | "You're Not in a Household" | That account isn't a member of any household, or was removed from it. Ask a member to [invite you](household.md#let-someone-sign-in), or tap **Sign Out** and use the account that is |
 | "This invitation no longer works" | It was used, cancelled or replaced, or is more than 7 days old. Ask for [a new link](household.md#let-someone-sign-in) |
 | An invitation link doesn't open on the other person's phone | A link with `.local` in it only works on your home Wi-Fi. [Make it at the remote address](household.md#let-someone-sign-in) |
-| Planning ends without a plan | Run `claude` in a terminal on the computer running the app and check that it is signed in |
+| Planning ends without a plan | Run `claude` in a terminal on the computer running the app and check that it is signed in. If it is, the [trace of the failed plan](aspire-tour.md#our-own-steps-in-a-trace) gives the reason |
 | A recipe site "didn't let Palm & Pine read that page" | The site refuses automated readers. Tap **Type It In**. The [link is kept](recipes.md#add-a-recipe) with the recipe |
 | A swapped meal's ingredients aren't on the grocery list | Tap **Refresh** on [Groceries](groceries.md) |
 | An item you added by voice is not on the grocery list | Tap **Refresh** on [Groceries](groceries.md#by-voice-or-camera), and look at the first week still to come |

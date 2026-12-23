@@ -79,6 +79,17 @@ over as `services:mcp:http:0`, so it is right in every copy of the app, also in 
 
 `AddDotnetProject` is Aspire 17's way to add a .NET project by its path. It replaced `AddProject<T>`.
 
+### A program the app needs
+
+```csharp
+apiService.WithRequiredCommand("claude", helpLink: "https://code.claude.com/docs/en/setup");
+```
+
+Planning runs the `claude` command, which Aspire can't download like a container. So Aspire looks for it at every start. If it
+isn't there, the dashboard says **Missing command** above the resources, with a link to install it. The app starts anyway, as
+only planning needs it. Aspire doesn't check whether you are signed in to `claude`. A failed plan's [trace](#our-own-steps-in-a-trace)
+shows that.
+
 ### One cache, two jobs
 
 The API connects to Redis with one line, again only by name:
@@ -209,6 +220,32 @@ The link under **Trace** opens the request that a line belongs to.
 This is the web app asking whether Claude is still planning. The API looks up the household in PostgreSQL, then reads the
 progress from Redis. We wrote no code for this view.
 
+#### Our own steps in a trace
+
+Planning a week takes minutes, but its request is answered at once and the work goes on in the background. Aspire can't know
+that the two belong together, so here a little code of ours helps:
+
+![The trace of planning a week: the request, the planning, and Claude's part of it, with the database calls around it](images/dashboard-planning-trace.jpg)
+
+The request is the short bar at the top. **plan a week** is all the work after it, and **claude picks the meals** is the part
+spent waiting for Claude. After that, the meals are saved. (For this picture a [stand-in](aspire-testing.md#safe-by-design)
+answered in a moment. The real Claude's bar is by far the longest.)
+
+If planning fails, both steps get a red mark. Click one to read the reason, such as "Not logged in · Please
+run /login" from `claude`. The app itself only says that something went wrong.
+
+A step takes one line, in [`GenerationService.cs`](../../src/MealPlanner.ApiService/Planning/GenerationService.cs):
+
+```csharp
+using var trace = PlanningTrace.Start("plan a week", job.AskedBy);
+```
+
+`AskedBy` is where the request was in its trace when it put the job in the queue. That is what ties the two together. The steps
+themselves are .NET's own `Activity`. The [shared defaults](#shared-defaults) send them to the dashboard.
+
+Leaving something out can help as much. While Claude works, the app saves a progress note every second or so, and each one is
+three calls to Redis. They would bury the steps that matter, so we keep them out of the trace.
+
 ### How is it doing over time?
 
 ![A graph of how long requests to apiservice take](images/dashboard-metrics.jpg)
@@ -228,7 +265,7 @@ app. Add `--apphost src/MealPlanner.AppHost` to each:
 | --- | --- |
 | `aspire describe` | Resources, health and addresses |
 | `aspire logs apiservice --follow` | Console output, live |
-| `aspire otel traces --has-error` | Failed requests |
+| `aspire otel traces --has-error` | Failed requests and plans |
 | `aspire wait web` | Nothing, until `web` is healthy. Useful in scripts |
 
 ## Run a second copy
