@@ -289,6 +289,14 @@ public sealed class GuideScreenshots(MealPlannerApp app)
         await page.GotoAsync("/metrics/resource/apiservice?meter=Microsoft.AspNetCore.Hosting&instrument=http.server.request.duration&duration=5&view=Graph");
         await page.WaitForTimeoutAsync(3000);
         await Save("dashboard-metrics");
+
+        // Last, because the dashboard counts it as a notification on every page after this.
+        await page.GotoAsync("/");
+        await page.GetByLabel("Actions for apiservice").ClickAsync();
+        await Visible(page.GetByRole(AriaRole.Menuitem, new() { Name = "Seed a Scenario" })).ClickAsync();
+        await page.GetByText("Makes a new household").WaitForAsync();
+        await page.WaitForTimeoutAsync(1000);
+        await Save("dashboard-seed");
     }
 
     /// <summary>The dashboard also keeps its texts in closed menus, which come first on the page.</summary>
