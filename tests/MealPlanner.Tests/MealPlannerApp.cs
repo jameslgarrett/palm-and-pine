@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using MealPlanner.Domain.Seeding;
 using MealPlanner.Tests;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -195,6 +196,8 @@ public sealed class MealPlannerApp : IAsyncLifetime
     public sealed record SeededHousehold(string Household, string Email, string Password, Guid PlanId, DateOnly WeekStart);
 
     /// <summary>Makes a ready-made household with the AppHost's own command, the one the Aspire CLI and the dashboard run.</summary>
+    public Task<SeededHousehold> SeedAsync(Scenario scenario) => SeedAsync(scenario.Name());
+
     public async Task<SeededHousehold> SeedAsync(string scenario)
     {
         var arguments = new InteractionInputCollection([new() { Name = "scenario", InputType = InputType.Choice, Value = scenario }]);

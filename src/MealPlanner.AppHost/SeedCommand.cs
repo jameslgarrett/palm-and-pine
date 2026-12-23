@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Aspire.Hosting.ApplicationModel;
+using MealPlanner.Domain.Seeding;
 using MealPlanner.Seed;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -13,9 +14,10 @@ internal static class SeedCommand
         where T : IResource =>
         api.WithCommand("seed", "Seed a Scenario", async context =>
         {
+            var scenario = Seeds.All.Single(s => s.Name == context.Arguments.GetString("scenario")).Scenario;   // Aspire refused any other name
             var connectionString = await database.Resource.GetConnectionStringAsync(context.CancellationToken)
                 ?? throw new InvalidOperationException("The database has no address yet.");
-            var seeded = await Scenarios.PlantAsync(context.Arguments.GetString("scenario")!, connectionString, context.CancellationToken);
+            var seeded = await Scenarios.PlantAsync(scenario, connectionString, context.CancellationToken);
             return CommandResults.Success($"Made the household \"{seeded.Household}\".",
                 JsonSerializer.Serialize(seeded, JsonSerializerOptions.Web), CommandResultFormat.Json);
         },
@@ -27,7 +29,10 @@ internal static class SeedCommand
                 new InteractionInput
                 {
                     Name = "scenario", Label = "Scenario", InputType = InputType.Choice, Required = true,
-                    Options = [.. Scenarios.All.Select(s => KeyValuePair.Create(s.Key, s.Value))],
+                    Options = [.. Seeds.All.Select(s => KeyValuePair.Create(s.Name, s.Name))],
+                    // Below the choice in the dashboard, and in the terminal with --help, which shows Markdown as it is typed.
+                    Description = string.Concat(Seeds.All.Select(s => $"\n- `{s.Name}`: {s.Makes}. Use it when {s.UseWhen}.")) + "\n",
+                    EnableDescriptionMarkdown = true,
                 },
             ],
             // The API makes the tables when it starts, so there is nothing to save into before it is healthy.

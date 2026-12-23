@@ -1,3 +1,4 @@
+using MealPlanner.Domain.Seeding;
 using Microsoft.Playwright;
 
 namespace MealPlanner.Tests;
@@ -293,10 +294,48 @@ public sealed class GuideScreenshots(MealPlannerApp app)
         // Last, because the dashboard counts it as a notification on every page after this.
         await page.GotoAsync("/");
         await page.GetByLabel("Actions for apiservice").ClickAsync();
-        await Visible(page.GetByRole(AriaRole.Menuitem, new() { Name = "Seed a Scenario" })).ClickAsync();
+        var seed = Visible(page.GetByRole(AriaRole.Menuitem, new() { Name = "Seed a Scenario" }));
+        await seed.HoverAsync();
+        await page.WaitForTimeoutAsync(1000);
+        await Save("dashboard-seed-menu");
+        await seed.ClickAsync();
         await page.GetByText("Makes a new household").WaitForAsync();
         await page.WaitForTimeoutAsync(1000);
         await Save("dashboard-seed");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Seed a Scenario" }).Last.ClickAsync();
+        await page.GetByText("View response").First.ClickAsync();
+        var answer = page.Locator("[data-text*=planId]");
+        await answer.WaitForAsync();
+        var seeded = JsonSerializer.Deserialize<MealPlannerApp.SeededHousehold>((await answer.GetAttributeAsync("data-text"))!, JsonSerializerOptions.Web)!;
+        await HidePasswordAsync(page, seeded.Password);
+        await page.WaitForTimeoutAsync(1000);
+        await Save("dashboard-seed-response");
+        await CaptureSeededAsync(browser, seeded);
+    }
+
+    /// <summary>What the person in the dashboard's answer sees, and a week that becomes final.</summary>
+    private async Task CaptureSeededAsync(IBrowser browser, MealPlannerApp.SeededHousehold seeded)
+    {
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await page.GetByText("Seeded Bean Chili").First.WaitForAsync();
+        await SaveAsync(page, "seeded-week");
+        await OpenGroceriesAsync(page);
+        await SaveAsync(page, "seeded-groceries");
+
+        var over = await app.SeedAsync(Scenario.ReviewOver);
+        page = await Browser.SignInAsync(browser, app, over.Email, over.Password);
+        await OpenAsync(page, "/review", "Meals");
+        await page.GetByText("In Review").WaitForAsync();
+        await SaveAsync(page, "review-over-before");
+        await app.RestartApiAsync();
+        for (var tries = 0; tries < 40 && await page.GetByText("Finalized").CountAsync() == 0; tries++)
+        {
+            await page.WaitForTimeoutAsync(250);
+            await OpenAsync(page, "/review", "Meals");
+            await page.GetByText("Seeded Bean Chili").WaitForAsync();
+        }
+        await page.GetByText("Finalized").WaitForAsync();
+        await SaveAsync(page, "review-over-after");
     }
 
     /// <summary>The dashboard also keeps its texts in closed menus, which come first on the page.</summary>
@@ -334,6 +373,14 @@ public sealed class GuideScreenshots(MealPlannerApp app)
         const settings = document.querySelector('pre')
         settings.textContent = settings.textContent.replace(/Bearer [\w-]+/, 'Bearer x7Qm…').replace(/localhost:\d+/, 'localhost:5073')
         """);
+
+    /// <summary>It opens nothing once the tests end, but a guide should not show what looks like a real password.</summary>
+    private static Task HidePasswordAsync(IPage page, string password) => page.EvaluateAsync("""
+        password => {
+            const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+            while (texts.nextNode()) texts.currentNode.data = texts.currentNode.data.replace(password, '…')
+        }
+        """, password);
 
     /// <summary>The recipe comes from the tests' own site on this computer. A reader's comes from a web page.</summary>
     private static Task HideRecipeSiteAsync(IPage page) => page.EvaluateAsync("""

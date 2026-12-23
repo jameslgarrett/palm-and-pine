@@ -67,6 +67,9 @@ Starts the real AppHost with `Aspire.Hosting.Testing` on an empty throwaway data
 your own copy. AI planning and ordering are switched off. Needs Google Chrome as well. See
 [Testing the whole app](docs/user-guide/aspire-testing.md).
 
+Tests can start from a ready-made household: a planned week, or one whose review time is over. The same scenarios work in the
+Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/user-guide/seeding.md)** shows how, with pictures.
+
 ## Features
 
 - **Plan a week** — AI-generated from household + per-member preferences, or **hand-pick** meals

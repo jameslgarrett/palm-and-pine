@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using MealPlanner.ApiService.Shopping;
 using MealPlanner.Domain.Data;
+using MealPlanner.Domain.Seeding;
 using Microsoft.AspNetCore.Authentication;
 
 namespace MealPlanner.ApiService.Endpoints;
@@ -17,7 +18,7 @@ public static class ShoppingEndpoints
         var group = app.MapGroup("/api/plans/{id:guid}/shopping-list").RequireHousehold();
 
         // The list that is there, or a new one from the plan.
-        group.MapGet("", async (AppDbContext db, SharedShoppingList list, ShoppingListUpdates updates, HttpContext ctx, Guid id, bool? rebuild) =>
+        group.MapGet("", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, SharedShoppingList list, ShoppingListUpdates updates, HttpContext ctx, Guid id, bool? rebuild) =>
         {
             if (await ApiEndpoints.GetOrBuildShoppingListAsync(db, id, rebuild == true) is null) return Results.NotFound();
             if (rebuild == true) updates.Changed(id);

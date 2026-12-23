@@ -151,16 +151,18 @@ To try something out, you often need a household in a certain state first. This 
 `apiservice`. It makes a new household with a week of its own and a person who can sign in, and changes nothing that is
 already there.
 
-![The dialog of the seed command, with a list to choose the scenario from](images/dashboard-seed.jpg)
+![The dialog of the seed command, with what each scenario makes and when to use it](images/dashboard-seed.jpg)
 
 [`SeedCommand.cs`](../../src/MealPlanner.AppHost/SeedCommand.cs) is one call to Aspire's `WithCommand`. From that, Aspire
 makes the menu item, the dialog and a command for the terminal, and [the tests](aspire-testing.md) run it too:
 
-- **`Arguments`** lists the scenarios to choose from. Aspire refuses any other name before our code runs.
+- **`Arguments`** lists the scenarios to choose from, with what each one makes and when to use it. Aspire refuses any other name
+  before our code runs.
 - **`UpdateState`** keeps the command switched off until the API is healthy, because the API makes the tables.
 - **`CommandResults.Success`** hands back the new sign-in as JSON.
 
-It is off unless you ask for it, so your family's copy doesn't have it. [Run a second copy](#run-a-second-copy) shows how.
+It is off unless you ask for it, so your family's copy doesn't have it. [Ready-made households for tests](seeding.md) shows how to
+use it, and how to add a scenario.
 
 ### Shared defaults
 
@@ -238,17 +240,6 @@ WEB_PORT=18116 aspire start --isolated --apphost src/MealPlanner.AppHost
 `--isolated` gives this copy its own ports and secrets, and `WEB_PORT` moves the one port we fixed. Run it from another
 checkout or a git worktree: two copies from the same folder would share a database.
 
-Add `SEED_COMMAND=true` in front to fill it with [ready-made households](#a-command-of-our-own):
-
-```bash
-aspire resource apiservice seed --scenario planned-week --apphost src/MealPlanner.AppHost
-```
-
-| Scenario | What it makes |
-| --- | --- |
-| `planned-week` | This week with two dinners, open for review |
-| `review-over` | The same, but the time for the review ended an hour ago. Restart `apiservice`, and the week becomes final |
-
-The answer has the new person's email address and password. There is no command to remove a household again.
+Add `SEED_COMMAND=true` in front to be able to fill it with [ready-made households](seeding.md#try-one-by-hand).
 
 Next: [how the tests use the same AppHost](aspire-testing.md).

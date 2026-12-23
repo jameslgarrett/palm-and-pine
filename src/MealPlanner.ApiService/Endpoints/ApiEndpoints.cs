@@ -6,6 +6,7 @@ using MealPlanner.ApiService.Shopping;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Seeding;
 using MealPlanner.Domain.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -421,7 +422,7 @@ public static class ApiEndpoints
             return plan is null ? Results.NoContent() : Results.Ok(plan);
         });
 
-        api.MapGet("/plans/current", async (AppDbContext db) =>
+        api.MapGet("/plans/current", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db) =>
         {
             var plan = await db.MealPlans.AsNoTracking()
                 .Include(p => p.Entries).ThenInclude(e => e.Recipe)
@@ -430,20 +431,20 @@ public static class ApiEndpoints
             return plan is null ? Results.NoContent() : Results.Ok(plan);
         });
 
-        api.MapGet("/plans/{id:guid}", async (AppDbContext db, Guid id) =>
+        api.MapGet("/plans/{id:guid}", [SeedWith(Scenario.PlannedWeek), SeedWith(Scenario.ReviewOver)] async (AppDbContext db, Guid id) =>
             await db.MealPlans.AsNoTracking().Include(p => p.Entries).ThenInclude(e => e.Recipe)
                 .Include(p => p.Suggestions).FirstOrDefaultAsync(p => p.Id == id) is { } p
                 ? Results.Ok(p) : Results.NotFound());
 
         // Printable weekly meal plan (PDF). Server sets the download filename via Content-Disposition.
-        api.MapGet("/plans/{id:guid}/pdf", async (AppDbContext db, Guid id) =>
+        api.MapGet("/plans/{id:guid}/pdf", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, Guid id) =>
             await db.MealPlans.AsNoTracking().Include(p => p.Entries).ThenInclude(e => e.Recipe)
                 .FirstOrDefaultAsync(p => p.Id == id) is { } plan
                 ? Results.File(MealPdf.WeeklyPlan(plan), "application/pdf", $"meal-plan-{plan.WeekStart:yyyy-MM-dd}.pdf")
                 : Results.NotFound());
 
         // Printable weekly menu (PDF) — same days but annotated with who's away.
-        api.MapGet("/plans/{id:guid}/menu-pdf", async (AppDbContext db, Guid id) =>
+        api.MapGet("/plans/{id:guid}/menu-pdf", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, Guid id) =>
         {
             var plan = await db.MealPlans.AsNoTracking().Include(p => p.Entries).ThenInclude(e => e.Recipe)
                 .FirstOrDefaultAsync(p => p.Id == id);
@@ -659,7 +660,7 @@ public static class ApiEndpoints
             return Results.Ok(new { plan.Id, status = plan.Status.ToString(), plan.ReviewClosesAt });
         });
 
-        api.MapPost("/plans/{id:guid}/finalize", async (AppDbContext db, Guid id) =>
+        api.MapPost("/plans/{id:guid}/finalize", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, Guid id) =>
         {
             var plan = await db.MealPlans.FindAsync(id);
             if (plan is null) return Results.NotFound();
@@ -669,7 +670,7 @@ public static class ApiEndpoints
         });
 
         // Printable grocery list (PDF) — same consolidated lines as the on-screen list.
-        api.MapGet("/plans/{id:guid}/shopping-list/pdf", async (AppDbContext db, Guid id) =>
+        api.MapGet("/plans/{id:guid}/shopping-list/pdf", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, Guid id) =>
         {
             var plan = await db.MealPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
             if (plan is null) return Results.NotFound();
