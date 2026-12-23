@@ -11,6 +11,8 @@ public sealed class GroceryListTests
     [InlineData("2 tbsp", "1/4 cup", "6 tbsp")]
     [InlineData("8 oz", "1 lb", "1.5 lb")]
     [InlineData("1 can", "2 cans", "3 cans")]
+    [InlineData("1 quart", "2 cups", "6 cups")]
+    [InlineData("1 qt", "1 quart", "2 quarts")]
     public void Amounts_of_the_same_ingredient_are_added_up(string monday, string tuesday, string together)
     {
         var line = Assert.Single(Consolidate([Item("Black beans", monday), Item("black beans", tuesday)], storeBrand: true));

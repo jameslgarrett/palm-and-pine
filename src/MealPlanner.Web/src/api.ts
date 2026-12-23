@@ -236,7 +236,7 @@ export const api = {
   deleteClaudeKey: () => http('/claude-key', { method: 'DELETE' }),
   generate: (weekStart?: string, instructions?: string) =>
     http<{ generating: boolean; weekStart: string }>('/plans/generate', { method: 'POST', body: JSON.stringify({ weekStart, instructions }) }),
-  generationStatus: () => http<{ generating: boolean; weekStart: string | null; progress: string[] }>('/plans/generation-status'),
+  generationStatus: () => http<{ generating: boolean; weekStart: string | null; progress: string[]; failed: boolean }>('/plans/generation-status'),
   refine: (planId: string, feedback: string) => http(`/plans/${planId}/refine`, { method: 'POST', body: JSON.stringify({ feedback }) }),
   planRevisions: (planId: string) => http<PlanRevision[]>(`/plans/${planId}/revisions`),
   deletePlan: (planId: string) => http(`/plans/${planId}`, { method: 'DELETE' }),

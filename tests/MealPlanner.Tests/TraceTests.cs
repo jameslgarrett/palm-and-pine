@@ -24,7 +24,7 @@ public sealed class TraceTests(MealPlannerApp app)
         Assert.DoesNotContain(trace, s => s.Error is not null);
     }
 
-    /// <summary>The app only says that something went wrong. The reason is for whoever runs it.</summary>
+    /// <summary>The app only says that it didn't work. The reason is for whoever runs it.</summary>
     [Fact]
     public async Task When_Claude_fails_the_trace_says_why()
     {

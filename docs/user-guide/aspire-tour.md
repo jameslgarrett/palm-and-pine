@@ -232,7 +232,7 @@ spent waiting for Claude. After that, the meals are saved. (For this picture a [
 answered in a moment. The real Claude's bar is by far the longest.)
 
 If planning fails, both steps get a red mark. Click one to read the reason, such as "Not logged in · Please
-run /login" from `claude`. The app itself only closes its progress window, so look here.
+run /login" from `claude`. The app itself only says that planning didn't work, so look here.
 
 A step takes one line, in [`GenerationService.cs`](../../src/MealPlanner.ApiService/Planning/GenerationService.cs):
 

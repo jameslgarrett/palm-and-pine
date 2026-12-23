@@ -199,14 +199,15 @@ public static partial class ShoppingListConsolidator
         if (parsed.All(p => p is not null))
         {
             var families = parsed.Select(p => Family(p!.Value.unit)).Distinct().ToList();
-            // Same measure family (all volume / all weight) → convert to a base unit, sum, express cleanly.
-            if (families.Count == 1 && families[0] is "vol" or "weight")
+            var units = parsed.Select(p => p!.Value.unit).Distinct().ToList();
+            // Same measure family (all volume / all weight) → convert to a base unit, sum, express cleanly. What is all in
+            // quarts stays in quarts: nobody buys milk by the cup.
+            if (families.Count == 1 && families[0] is "vol" or "weight" && units is not ["pint" or "quart" or "gallon" or "l"])
             {
                 var baseTotal = parsed.Sum(p => p!.Value.qty * BaseFactor(p!.Value.unit));
                 return families[0] == "vol" ? FormatVolume(baseTotal) : FormatWeight(baseTotal);
             }
             // Same exact unit (counts like cloves/cans, or unitless) → plain sum.
-            var units = parsed.Select(p => p!.Value.unit).Distinct().ToList();
             if (units.Count == 1)
             {
                 var total = parsed.Sum(p => p!.Value.qty);
@@ -280,9 +281,9 @@ public static partial class ShoppingListConsolidator
             "kg" or "kilogram" => "kg",
             "ml" or "milliliter" => "ml",
             "l" or "liter" => "l",
-            "qt" or "quart" => "qt",
-            "pt" or "pint" => "pt",
-            "gal" or "gallon" => "gal",
+            "qt" or "quart" => "quart",
+            "pt" or "pint" => "pint",
+            "gal" or "gallon" => "gallon",
             "clove" => "clove",
             "can" => "can",
             "slice" => "slice",
@@ -300,13 +301,13 @@ public static partial class ShoppingListConsolidator
     // Measure families + conversion to a base unit (volume → tsp, weight → g) so mixed units within a family sum.
     private static string Family(string u) => u switch
     {
-        "tsp" or "tbsp" or "cup" or "pint" or "quart" or "gal" or "ml" or "l" => "vol",
+        "tsp" or "tbsp" or "cup" or "pint" or "quart" or "gallon" or "ml" or "l" => "vol",
         "g" or "kg" or "lb" or "oz" => "weight",
         _ => "other",
     };
     private static double BaseFactor(string u) => u switch
     {
-        "tsp" => 1, "tbsp" => 3, "cup" => 48, "pint" => 96, "quart" => 192, "gal" => 768, "ml" => 0.202884, "l" => 202.884,
+        "tsp" => 1, "tbsp" => 3, "cup" => 48, "pint" => 96, "quart" => 192, "gallon" => 768, "ml" => 0.202884, "l" => 202.884,
         "g" => 1, "kg" => 1000, "lb" => 453.592, "oz" => 28.3495,
         _ => 1,
     };

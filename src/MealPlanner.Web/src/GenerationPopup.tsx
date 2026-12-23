@@ -3,6 +3,19 @@ import { Icon } from './Icon'
 import { Spinner } from './Spinner'
 import { Sheet } from './ui'
 
+// Stays until it is closed. The reason is in the logs, for whoever runs the app.
+export function PlanningFailed({ onClose }: { onClose: () => void }) {
+  return (
+    <Sheet title="Planning Didn’t Work" onClose={onClose}>
+      <div role="alert" className="space-y-3 px-5 pb-5 short:pb-3">
+        <p>Claude couldn’t finish. Please try again.</p>
+        <p className="text-footnote text-secondary">If it keeps happening, tell the person who runs Palm &amp; Pine for you.</p>
+        <button type="button" onClick={onClose} className="btn w-full bg-tint-fill text-white">OK</button>
+      </div>
+    </Sheet>
+  )
+}
+
 // Live "Claude is working" popup. Streams progress lines; can be dismissed (work continues in the background).
 export function GenerationPopup({ title, lines, onDismiss }: {
   title: string; lines: string[]; onDismiss: () => void

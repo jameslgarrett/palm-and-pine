@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using MealPlanner.Domain.Seeding;
 using Microsoft.Playwright;
 using ModelContextProtocol.Client;
 
@@ -435,6 +436,66 @@ public sealed class WebTests(MealPlannerApp app)
         await Browser.SaveStepAsync(page, "start-over-3-deleted");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "No Plan Yet" })).ToBeVisibleAsync();
     }
+
+    /// <summary>The household is its own, because the app remembers for a day that planning failed.</summary>
+    [Fact]
+    public async Task When_Claude_cant_plan_a_week_whoever_asked_is_told_and_can_try_again()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var nextWeek = $"/?week={seeded.WeekStart.AddDays(7):yyyy-MM-dd}";
+        var instructions = page.GetByLabel("Last-minute instructions");
+
+        await page.GotoAsync(nextWeek);
+        await instructions.FillAsync("Pretend to fail");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Plan This Week for Me" }).ClickAsync();
+        await Assertions.Expect(Failure(page)).ToBeVisibleAsync(new() { Timeout = 30_000 });
+        await Browser.SaveStepAsync(page, "plan-fails-1-told");
+        await Assertions.Expect(instructions).ToHaveValueAsync("Pretend to fail");   // nothing to type again
+
+        // A phone may have dropped the page in the meantime. Somebody else in the household didn't ask for anything.
+        await page.ReloadAsync();
+        await Assertions.Expect(Failure(page)).ToBeVisibleAsync();
+        var other = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await other.RunAndWaitForResponseAsync(() => other.GotoAsync(nextWeek), answer => answer.Url.EndsWith("/generation-status"));
+        await Assertions.Expect(other.GetByRole(AriaRole.Heading, new() { Name = "No Plan Yet" })).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(other, "plan-fails-2-somebody-else");
+        await Assertions.Expect(Failure(other)).ToHaveCountAsync(0);
+
+        await Failure(page).GetByRole(AriaRole.Button, new() { Name = "OK" }).ClickAsync();
+        await page.RunAndWaitForResponseAsync(() => page.ReloadAsync(), answer => answer.Url.EndsWith("/generation-status"));
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "No Plan Yet" })).ToBeVisibleAsync();
+        await Assertions.Expect(Failure(page)).ToHaveCountAsync(0);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Plan This Week for Me" }).ClickAsync();
+        await Assertions.Expect(Meal(page, "Stand-In Stew")).ToBeVisibleAsync(new() { Timeout = 30_000 });
+        await Browser.SaveStepAsync(page, "plan-fails-3-planned-after-all");
+        await Assertions.Expect(Failure(page)).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task When_Claude_cant_change_a_week_whoever_asked_is_told_and_keeps_the_week()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var tweak = page.GetByLabel("Tweak This Plan");
+
+        await tweak.FillAsync("Pretend to fail");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Send" }).ClickAsync();
+        await Assertions.Expect(Failure(page)).ToBeVisibleAsync(new() { Timeout = 30_000 });
+        await Browser.SaveStepAsync(page, "change-fails-1-told");
+        await Failure(page).GetByRole(AriaRole.Button, new() { Name = "OK" }).ClickAsync();
+
+        await Assertions.Expect(Meal(page, "Seeded Lemon Chicken")).ToBeVisibleAsync();
+        await Assertions.Expect(tweak).ToHaveValueAsync("Pretend to fail");
+        await tweak.ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "change-fails-2-try-again");
+    }
+
+    private static ILocator Failure(IPage page) => page.GetByRole(AriaRole.Dialog, new() { Name = "Planning Didn’t Work" });
 
     /// <summary>The page gives its cooking time as "P0DT0H30M", as some recipe plugins do.</summary>
     [Fact]

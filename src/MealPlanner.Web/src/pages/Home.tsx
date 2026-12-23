@@ -46,14 +46,22 @@ export default function Home() {
 
   async function generate() {
     setStarting(true)
-    try { await api.generate(week, instructions || undefined); setInstructions(''); gen.begin('Planning your week…') }
+    try {
+      await api.generate(week, instructions || undefined)
+      setInstructions('')
+      gen.begin('Planning your week…', () => setInstructions((typed) => typed || instructions))
+    }
     finally { setStarting(false) }
   }
   async function refine() {
     if (!plan || !feedback.trim()) return
     setBusy(true)
     const msg = feedback.trim()
-    try { await api.refine(plan.id, msg); setPending({ planId: plan.id, text: msg }); setFeedback(''); gen.begin('Updating your plan…') }
+    try {
+      await api.refine(plan.id, msg)
+      setPending({ planId: plan.id, text: msg }); setFeedback('')
+      gen.begin('Updating your plan…', () => setFeedback((typed) => typed || msg))
+    }
     finally { setBusy(false) }
   }
   async function remove() {
