@@ -24,6 +24,9 @@ orchestrator comes with it). A run takes about a minute once the images are down
 | One test | `--filter-method "*Calendar_feed*"` |
 | Names and full errors | `--output Detailed` |
 
+`dotnet test --project tests/MealPlanner.UnitTests` checks calculations and database queries without starting the app, in about 15
+seconds. Run it too, and first: it is the quickest way to find a mistake.
+
 Start one run per checkout at a time. With two at once the web app of one failed to start, probably because each run
 installs the web packages into the same folder first.
 
@@ -50,6 +53,9 @@ Never point a test at a running copy, at port 18115, or at a `mealplanner.apphos
 real plans.
 
 ## Add a test
+
+If the rule is a calculation or a single query, put the test in `tests/MealPlanner.UnitTests`. `EmptyDatabase` there starts
+Postgres alone, without the volume that holds a household's plans: keep it that way. Everything else needs the whole app:
 
 1. Put it in the class for its area: `AppHostTests` (resources and wiring), `ApiTests`, `RecipeEditingTests`,
    `KitchenLinkTests`, `McpTests`, `InvitationTests`, `PasswordTests`, `ShoppingTests`, or `WebTests`, `AccountWebTests` and
@@ -78,12 +84,14 @@ Services run as separate processes. You can't replace a class inside one; change
 Start a second copy beside the one in use, from your own checkout:
 
 ```bash
-WEB_PORT=18116 aspire start --isolated --non-interactive --apphost src/MealPlanner.AppHost
+SEED_COMMAND=true WEB_PORT=18116 ClaudeCli__ExecutablePath="$PWD/tests/MealPlanner.Tests/claude-stand-in.sh" \
+  aspire start --isolated --non-interactive --apphost src/MealPlanner.AppHost
 aspire wait web --apphost src/MealPlanner.AppHost --timeout 120
 ```
 
 Open http://localhost:18116 and sign in as `admin@home.local`. Its password is the
-`starter-password` parameter in this copy's dashboard. This copy keeps its data in a volume that
+`starter-password` parameter in this copy's dashboard. Planning uses the stand-in for Claude, and `seed` makes
+[ready-made households](../../../docs/user-guide/testing-walkthrough.md#6-do-it-by-hand-with-the-aspire-cli). This copy keeps its data in a volume that
 belongs to your checkout's folder. If you are working in the main checkout, that is the household's real data: use the
 tests or a git worktree instead.
 

@@ -90,8 +90,8 @@ aspire resource apiservice seed --scenario planned-week --apphost src/MealPlanne
 | Sign-in, the API, background work | The whole app | [`app.SeedAsync`](#tests-of-the-whole-app) |
 | What somebody sees and taps | The whole app and Chrome | [`app.SeedAsync`, then the browser](#tests-in-the-browser) |
 
-This project has only the last two kinds today, and no separate unit tests. [Testing the whole app](aspire-testing.md) says
-why its tests start everything. The first two kinds are for when you want many quick checks of one rule.
+The first two kinds are in `tests/MealPlanner.UnitTests`, the others in `tests/MealPlanner.Tests`. [Testing, step by
+step](testing-walkthrough.md) has an example of each.
 
 ## Tests of the whole app
 
@@ -194,81 +194,15 @@ The phone pictures on this page were taken this way, in
 
 ## Small tests with only a database
 
-`Scenarios.PlantAsync` needs no app, only the address of a database with our tables. So a small test can start Postgres alone and
-use the classes in `MealPlanner.Domain` directly. This one takes about 10 seconds, most of it for starting Postgres. Making a
-household takes a fraction of a second:
+`Scenarios.PlantAsync` needs no app, only the address of a database with our tables. So the unit tests start Postgres alone and use
+the classes in `MealPlanner.Domain` directly:
 
 ```csharp
-using Aspire.Hosting;
-using Aspire.Hosting.ApplicationModel;
-using Aspire.Hosting.Testing;
-using MealPlanner.Domain.Auth;
-using MealPlanner.Domain.Data;
-using MealPlanner.Domain.Entities;
-using MealPlanner.Domain.Seeding;
-using MealPlanner.Domain.Tenancy;
-using MealPlanner.Seed;
-using Microsoft.EntityFrameworkCore;
-using Xunit;
-
-public sealed class GroceryRuleTests
-{
-    [Fact]
-    public async Task What_someone_needs_is_on_the_list_of_their_own_household_only()
-    {
-        var builder = DistributedApplicationTestingBuilder.Create();
-        builder.AddPostgres("postgres").AddDatabase("db");   // no volume, so it is empty and disappears afterwards
-        await using var app = await builder.BuildAsync();
-        await app.StartAsync();
-        await app.ResourceNotifications.WaitForResourceHealthyAsync("db").WaitAsync(TimeSpan.FromMinutes(5));
-        var address = (await app.GetConnectionStringAsync("db"))!;
-        await MakeTablesAsync(address);
-
-        var mine = await Scenarios.PlantAsync(Scenario.PlannedWeek, address);
-        var other = await Scenarios.PlantAsync(Scenario.PlannedWeek, address);
-
-        await using var db = await OpenAsync(address, mine);
-        db.NeededItems.Add(new NeededItem { Name = "Milk" });
-        await db.SaveChangesAsync();
-
-        Assert.Equal("Milk", Assert.Single(await db.NeededItemsForListAsync(mine.WeekStart)).Name);
-        await using var theirs = await OpenAsync(address, other);
-        Assert.Empty(await theirs.NeededItemsForListAsync(other.WeekStart));
-    }
-
-    private static async Task MakeTablesAsync(string address)
-    {
-        await using var accounts = new AppIdentityDbContext(new DbContextOptionsBuilder<AppIdentityDbContext>()
-            .UseNpgsql(address, o => o.MigrationsHistoryTable("__EFMigrationsHistory_Identity")).Options);
-        await accounts.Database.MigrateAsync();
-        await using var db = Open(address, new TenantContext());
-        await db.Database.MigrateAsync();
-    }
-
-    /// <summary>The database as this household sees it.</summary>
-    private static async Task<AppDbContext> OpenAsync(string address, Seeded seeded)
-    {
-        var tenant = new TenantContext();
-        await using (var all = Open(address, tenant))
-            tenant.SetTenant(await all.Households.Where(h => h.Name == seeded.Household).Select(h => h.Id).SingleAsync());
-        return Open(address, tenant);
-    }
-
-    private static AppDbContext Open(string address, TenantContext tenant) =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(address).Options, tenant);
-}
+var (mine, other) = (await database.SeedAsync(Scenario.PlannedWeek), await database.SeedAsync(Scenario.PlannedWeek));
 ```
 
-This is an example to start from, not a file in this project. Put such tests in a project of their own, because every test in
-`MealPlanner.Tests` starts the whole app first. The project file needs:
-
-- a reference to `MealPlanner.Seed`, with `IsAspireProjectResource="false"` because Aspire shouldn't start it
-- the packages `Aspire.Hosting.AppHost`, `Aspire.Hosting.PostgreSQL`, `Aspire.Hosting.Testing` and `xunit.v3`
-- `<IsAspireHost>true</IsAspireHost>` and `<OutputType>Exe</OutputType>`
-
-When you have many of these, start Postgres once for all of them, the way
-[`MealPlannerApp.cs`](../../tests/MealPlanner.Tests/MealPlannerApp.cs) does for the app. Each test still gets a household of its
-own.
+Making a household takes a fraction of a second. [Testing, step by step](testing-walkthrough.md#2-test-a-database-query) shows the
+whole test and how its database starts.
 
 ## Add a scenario
 

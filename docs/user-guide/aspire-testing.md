@@ -52,6 +52,8 @@ builder.CreateResourceBuilder<IResourceWithEnvironment>("apiservice")
     .WithEnvironment("ClaudeCli__ExecutablePath", …)
 ```
 
+[Testing, step by step](testing-walkthrough.md#4-what-is-simulated) shows how to make it answer something else.
+
 Then it waits for the same health checks the dashboard shows:
 
 ```csharp
@@ -77,6 +79,9 @@ var steps = await app.TraceAsync(test.TraceId, until: "plan a week");
 
 ## What is covered
 
+These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations and database queries have quicker ones in
+`tests/MealPlanner.UnitTests`. [Testing, step by step](testing-walkthrough.md) shows both.
+
 | Tests | Prove that |
 | --- | --- |
 | `AppHostTests` | Every resource becomes healthy, no test database is ever a saved one, the first account's password is made up, the seed command is off unless asked for, and Aspire checks for the `claude` command |
@@ -97,7 +102,7 @@ var steps = await app.TraceAsync(test.TraceId, until: "plan a week");
 ## The guide is a test too
 
 The pictures in this guide come from
-[`GuideScreenshots.cs`](../../tests/MealPlanner.Tests/GuideScreenshots.cs). It uses the same fixture, walks through every screen, then photographs the logs and traces that walk left behind. If a screen breaks, the
+[`GuideScreenshots.cs`](../../tests/MealPlanner.Tests/GuideScreenshots.cs). It uses the same fixture, walks through every screen, then photographs the logs and traces that walk left behind, and what the Aspire CLI prints about them. If a screen breaks, the
 guide can't be built.
 
 Every merge needs a fresh guide:
@@ -111,7 +116,7 @@ Every merge needs a fresh guide:
 
 [`tests.yml`](../../.github/workflows/tests.yml) runs these tests for every pull request. They need a computer with
 Docker, .NET, Node, Chrome and the Aspire CLI, and no database or cache set up beforehand: Aspire starts those too. The browser tests and the others run
-at the same time, each with their own copy of the app.
+at the same time, each with their own copy of the app. The unit tests run just before the others.
 
 The `aspire-testing` skill teaches coding agents to run and extend these tests. Both skills are in
 [`.claude/skills`](../../.claude/skills).

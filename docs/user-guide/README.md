@@ -22,8 +22,9 @@ with one command.
 ## How it uses Aspire
 
 8. [A tour of the AppHost and dashboard](aspire-tour.md): what each line gives us, with pictures from this app
-9. [Testing the whole app](aspire-testing.md): how the tests start the real thing, safely
-10. [Ready-made households for tests](seeding.md): start a test, or a try by hand, from the state you need
+9. [Testing, step by step](testing-walkthrough.md): from a unit test to a pretend Claude in your terminal, with code and pictures
+10. [Testing the whole app](aspire-testing.md): how the tests start the real thing, safely
+11. [Ready-made households for tests](seeding.md): start a test, or a try by hand, from the state you need
 
 [Troubleshooting](troubleshooting.md) covers both halves.
 

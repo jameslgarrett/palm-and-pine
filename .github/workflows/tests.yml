@@ -44,6 +44,9 @@ jobs:
       - name: Check the web app
         run: npm ci && npm run lint && npm run build
         working-directory: src/MealPlanner.Web
+      - name: Unit tests
+        if: matrix.name == 'App and API'   # once is enough
+        run: dotnet test --project tests/MealPlanner.UnitTests --output Detailed
       - name: Test
         run: >
           dotnet test --project tests/MealPlanner.Tests --output Detailed ${{ matrix.filter }}

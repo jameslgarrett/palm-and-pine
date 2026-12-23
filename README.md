@@ -67,6 +67,15 @@ Starts the real AppHost with `Aspire.Hosting.Testing` on an empty throwaway data
 your own copy. AI planning and ordering are switched off. Needs Google Chrome as well. See
 [Testing the whole app](docs/user-guide/aspire-testing.md).
 
+```bash
+dotnet test --project tests/MealPlanner.UnitTests
+```
+
+Checks calculations and database queries in about 15 seconds.
+
+**[Testing, step by step](docs/user-guide/testing-walkthrough.md)** walks through both, and through trying things by hand with the Aspire
+CLI and a stand-in for Claude, with code and pictures.
+
 Tests can start from a ready-made household: a planned week, or one whose review time is over. The same scenarios work in the
 Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/user-guide/seeding.md)** shows how, with pictures.
 
