@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Seeding;
 using MealPlanner.Domain.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -18,19 +19,17 @@ public sealed record Seeded(string Scenario, string Household, string Email, str
 /// </summary>
 public static class Scenarios
 {
-    /// <summary>The names that can be asked for, each with what it makes.</summary>
-    public static readonly IReadOnlyDictionary<string, string> All = new Dictionary<string, string>
+    /// <summary>What is different about each one. A scenario that is missing here does not compile.</summary>
+    private static TimeSpan ReviewEndsIn(Scenario scenario) => scenario switch
     {
-        ["planned-week"] = "This week has two dinners and is open for review",
-        ["review-over"] = "This week's review time ended an hour ago, and nothing has noticed yet",
+        Scenario.PlannedWeek => TimeSpan.FromHours(24),
+        Scenario.ReviewOver => TimeSpan.FromHours(-1),
     };
 
-    public static async Task<Seeded> PlantAsync(string scenario, string connectionString, CancellationToken ct = default)
+    public static async Task<Seeded> PlantAsync(Scenario scenario, string connectionString, CancellationToken ct = default)
     {
-        if (!All.ContainsKey(scenario)) throw new ArgumentException($"There is no scenario '{scenario}'.", nameof(scenario));
-
         var tag = Guid.NewGuid().ToString("N")[..8];
-        var household = new Household { Name = $"Seeded {scenario} {tag}", Subdomain = $"seed-{tag}" };
+        var household = new Household { Name = $"Seeded {scenario.Name()} {tag}", Subdomain = $"seed-{tag}" };
         var email = $"alex-{tag}@example.com";
         var password = $"Aa1!{Convert.ToHexString(RandomNumberGenerator.GetBytes(12))}";
         var user = new AppUser
@@ -45,7 +44,7 @@ public static class Scenarios
         var plan = new MealPlan
         {
             WeekStart = monday, Status = PlanStatus.InReview, ReviewOpensAt = DateTimeOffset.UtcNow.AddDays(-1),
-            ReviewClosesAt = DateTimeOffset.UtcNow.AddHours(scenario == "review-over" ? -1 : 24),
+            ReviewClosesAt = DateTimeOffset.UtcNow + ReviewEndsIn(scenario),
             Entries =
             [
                 new() { Date = monday, Slot = MealSlot.Dinner, Recipe = Recipe("Seeded Lemon Chicken", 15, 30, ("chicken thighs", "2 lb", ItemCategory.MeatDeli), ("lemons", "2", ItemCategory.Produce)) },
@@ -74,7 +73,7 @@ public static class Scenarios
         await db.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
-        return new(scenario, household.Name, email, password, plan.Id, monday);
+        return new(scenario.Name(), household.Name, email, password, plan.Id, monday);
     }
 
     private static Recipe Recipe(string name, int prep, int cook, params (string Name, string Amount, ItemCategory Category)[] ingredients) => new()

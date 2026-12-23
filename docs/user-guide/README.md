@@ -23,6 +23,7 @@ with one command.
 
 8. [A tour of the AppHost and dashboard](aspire-tour.md): what each line gives us, with pictures from this app
 9. [Testing the whole app](aspire-testing.md): how the tests start the real thing, safely
+10. [Ready-made households for tests](seeding.md): start a test, or a try by hand, from the state you need
 
 [Troubleshooting](troubleshooting.md) covers both halves.
 

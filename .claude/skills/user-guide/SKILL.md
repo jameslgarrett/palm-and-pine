@@ -40,6 +40,7 @@ walks through every screen, and then photographs the Aspire dashboard that watch
 | `getting-started.md` … `claude-desktop.md` | The household: one chapter per job, in the order a week goes |
 | `aspire-tour.md` | Developers: what each line of `AppHost.cs` gives us, and the dashboard |
 | `aspire-testing.md` | Developers: how the tests start the real app |
+| `seeding.md` | Developers: ready-made households for tests and for trying things out |
 | `troubleshooting.md` | Both: symptoms first, then the fix |
 
 Give a new feature a section in the chapter for its job. Add a chapter only for a new job, and link it from `README.md`.

@@ -20,7 +20,7 @@ QuestPDF.Settings.ThrowOnMissingFontFamilies = false;
 builder.AddServiceDefaults();
 builder.AddMealPlannerPersistence();
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddSeedLinks());
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());

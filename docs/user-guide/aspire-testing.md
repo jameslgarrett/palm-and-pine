@@ -33,7 +33,7 @@ There is no second description of the app to maintain for tests. What changes is
 | Serves a few recipe pages itself | Saving a recipe from its link is tested without the internet |
 | Turns the [tunnel](aspire-tour.md#a-way-in-from-outside) off | A test never opens the app to the internet, whatever this computer has saved |
 | Sets the [first account's password](aspire-tour.md#a-password-nobody-has-to-think-of) | The tests know it, and none is saved on this computer |
-| Turns the [seed command](aspire-tour.md#a-command-of-our-own) on | A test can start from a ready-made household, made the way you would make one |
+| Turns the [seed command](aspire-tour.md#a-command-of-our-own) on | A test can start from a [ready-made household](seeding.md), made the way you would make one |
 
 Resources are data, so the first change is only a loop:
 
@@ -68,7 +68,7 @@ If a resource can't start, the test fails with the last lines of that resource's
 | `HouseholdAccessTests` | Every address of the API needs a sign-in, and a new account can't read, change or delete a household's data, whatever household it asks for. Starting the app again adds no accounts, members or households |
 | `InvitationTests` | Only a member can invite, and a link lets one person in, once, until it expires, is cancelled or its maker is removed. To let a week pass, the test changes the date in its own throwaway database |
 | `PasswordTests` | A changed password works, the old one doesn't, and other devices can't stay signed in with it |
-| `SeedTests` | A ready-made household has a week and groceries that nobody else sees, and a week becomes final once the time for its review is over |
+| `SeedTests` | Every ready-made household is what [the list](seeding.md#the-scenarios) says, works with the endpoints that name it, and has a week and groceries that nobody else sees. A week becomes final once the time for its review is over |
 | `RecipeEditingTests` | Recipe pages are read correctly, missing times are filled in from them, addresses inside your network are refused, also after a redirect, and nobody can change another household's recipe |
 | `KitchenLinkTests` | The sign-in-free link opens only its own household, and stops working when turned off |
 | `McpTests` | Claude Desktop's tools work through a real MCP client, but only with a member's key and only for the household it was made in. The grocery list brings the household's own notes, and recording an order takes what was bought off it |
@@ -99,3 +99,5 @@ at the same time, each with their own copy of the app.
 
 The `aspire-testing` skill teaches coding agents to run and extend these tests. Both skills are in
 [`.claude/skills`](../../.claude/skills).
+
+Next: [how a test starts from a ready-made household](seeding.md).
