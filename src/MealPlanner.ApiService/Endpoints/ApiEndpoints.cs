@@ -496,10 +496,10 @@ public static class ApiEndpoints
 
         api.MapGet("/plans/generation-status", async (GenerationStatus status, GenerationProgress progress, ITenantContext tenant, CancellationToken ct) =>
         {
-            if (tenant.TenantId is not { } tid) return Results.Ok(new { generating = false, weekStart = (string?)null, progress = Array.Empty<string>() });
+            if (tenant.TenantId is not { } tid) return Results.Ok(new { generating = false, weekStart = (string?)null, progress = Array.Empty<string>(), failed = false });
             var ws = await status.GetAsync(tid, ct);
-            var lines = await progress.GetAsync(tid, ct);
-            return Results.Ok(new { generating = ws is not null, weekStart = ws, progress = lines });
+            var notes = await progress.GetAsync(tid, ct);   // after the lock, so a job that has just ended has already said how
+            return Results.Ok(new { generating = ws is not null, weekStart = ws, progress = notes.Lines, failed = ws is null && notes.Failed });
         });
 
         // Refine a plan with free-text feedback — runs in the background worker with the same live progress + lock as generate.

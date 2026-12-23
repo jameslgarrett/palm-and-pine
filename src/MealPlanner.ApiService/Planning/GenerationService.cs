@@ -9,10 +9,18 @@ namespace MealPlanner.ApiService.Planning;
 public sealed class GenerationProgress(IDistributedCache cache)
 {
     private static readonly DistributedCacheEntryOptions Ttl = new() { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15) };
-    private static string Key(Guid tenantId) => $"genprog:{tenantId}";
 
-    public Task ResetAsync(Guid tenantId, string first, CancellationToken ct = default) =>
-        cache.SetStringAsync(Key(tenantId), JsonSerializer.Serialize(new List<string> { first }), Ttl, ct);
+    // Whoever asked may only look again hours later.
+    private static readonly DistributedCacheEntryOptions FailedTtl = new() { AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(1) };
+    private static string Key(Guid tenantId) => $"genprogress:{tenantId}";
+
+    public sealed record Notes(List<string> Lines, bool Failed = false);
+
+    public Task ResetAsync(Guid tenantId, string first, CancellationToken ct = default) => SaveAsync(tenantId, new([first]), Ttl, ct);
+
+    /// <summary>Remembers that it didn't work, until the next job starts.</summary>
+    public async Task FailAsync(Guid tenantId, CancellationToken ct = default) =>
+        await SaveAsync(tenantId, new((await GetAsync(tenantId, ct)).Lines, Failed: true), FailedTtl, ct);
 
     // The stable "head" of a message — text before the trailing "(…)" or "— …" detail.
     private static string Head(string m)
@@ -25,21 +33,21 @@ public sealed class GenerationProgress(IDistributedCache cache)
 
     public async Task AddAsync(Guid tenantId, string message, CancellationToken ct = default)
     {
-        var lines = await GetAsync(tenantId, ct);
+        var lines = (await GetAsync(tenantId, ct)).Lines;
         // Collapse repeated ticks of the same phase: replace the last line in place; only new phases append.
         if (lines.Count > 0 && Head(lines[^1]) == Head(message))
             lines[^1] = message;
         else
             lines.Add(message);
         if (lines.Count > 25) lines = lines.GetRange(lines.Count - 25, 25);
-        await cache.SetStringAsync(Key(tenantId), JsonSerializer.Serialize(lines), Ttl, ct);
+        await SaveAsync(tenantId, new(lines), Ttl, ct);
     }
 
-    public async Task<List<string>> GetAsync(Guid tenantId, CancellationToken ct = default)
-    {
-        var s = await cache.GetStringAsync(Key(tenantId), ct);
-        return s is null ? [] : JsonSerializer.Deserialize<List<string>>(s) ?? [];
-    }
+    public async Task<Notes> GetAsync(Guid tenantId, CancellationToken ct = default) =>
+        await cache.GetStringAsync(Key(tenantId), ct) is { } saved ? JsonSerializer.Deserialize<Notes>(saved)! : new([]);
+
+    private Task SaveAsync(Guid tenantId, Notes notes, DistributedCacheEntryOptions ttl, CancellationToken ct) =>
+        cache.SetStringAsync(Key(tenantId), JsonSerializer.Serialize(notes), ttl, ct);
 
     public Task ClearAsync(Guid tenantId, CancellationToken ct = default) => cache.RemoveAsync(Key(tenantId), ct);
 }
@@ -108,32 +116,35 @@ public sealed class GenerationWorker(
         await foreach (var job in queue.ReadAllAsync(stoppingToken))
         {
             using var trace = PlanningTrace.Start(job.RefinePlanId is null ? "plan a week" : "change a week", job.AskedBy);
-            var report = (Func<string, Task>)(async msg =>
-            {
-                Activity.Current = null;   // keeps it out of the trace: a note a second, three Redis calls each, would bury the rest
-                await progress.AddAsync(job.TenantId, msg, CancellationToken.None);
-            });
+            Task Report(string msg) => UntracedAsync(() => progress.AddAsync(job.TenantId, msg, CancellationToken.None));
             try
             {
                 await progress.ResetAsync(job.TenantId, "Getting started…", stoppingToken);
                 using var scope = scopeFactory.CreateScope();
                 var planner = scope.ServiceProvider.GetRequiredService<IDraftPlanner>();
                 if (job.RefinePlanId is { } planId)
-                    await planner.RefineAsync(job.TenantId, planId, job.Feedback ?? "", report, stoppingToken);
+                    await planner.RefineAsync(job.TenantId, planId, job.Feedback ?? "", Report, stoppingToken);
                 else
-                    await planner.GenerateDraftAsync(job.TenantId, job.WeekStart, job.Instructions, report, stoppingToken);
-                await report("Done ✓");
+                    await planner.GenerateDraftAsync(job.TenantId, job.WeekStart, job.Instructions, Report, stoppingToken);
+                await Report("Done ✓");
             }
             catch (Exception ex)
             {
                 trace.Failed(ex);
                 logger.LogError(ex, "Background plan job failed for tenant {TenantId}", job.TenantId);
-                await report("Something went wrong — please try again.");
+                await UntracedAsync(() => progress.FailAsync(job.TenantId, CancellationToken.None));   // the app says so in its own words
             }
             finally
             {
                 await status.ClearAsync(job.TenantId, CancellationToken.None);
             }
         }
+    }
+
+    /// <summary>Keeps a progress note out of the trace: one a second, three Redis calls each, would bury the rest.</summary>
+    private static async Task UntracedAsync(Func<Task> note)
+    {
+        Activity.Current = null;
+        await note();
     }
 }
