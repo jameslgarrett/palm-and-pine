@@ -1,3 +1,5 @@
+<img src="src/MealPlanner.Web/public/favicon.svg" width="112" alt="The Palm &amp; Pine icon: a plate like a setting sun, with a palm tree for a fork and a pine tree for a knife">
+
 # Palm & Pine
 
 A meal planner and grocery helper for the whole household, built with [Aspire](https://aspire.dev). It plans a week of

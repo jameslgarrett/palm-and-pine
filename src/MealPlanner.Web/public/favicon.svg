@@ -1,10 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb340"/><stop offset="1" stop-color="#ff6a00"/></linearGradient></defs>
-  <rect width="512" height="512" fill="url(#g)"/>
-  <circle cx="256" cy="256" r="106" fill="#fff"/>
-  <circle cx="256" cy="256" r="68" fill="none" stroke="#ff8a1f" stroke-opacity=".35" stroke-width="10"/>
-  <g fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M82 128v256M54 128v50a28 28 0 0 0 56 0v-50"/>
-    <path d="M436 384V128c-24 10-36 40-36 84v40h36"/>
+  <defs>
+    <linearGradient id="tile" gradientUnits="userSpaceOnUse" x2="0" y1="0" y2="512"><stop stop-color="#fff"/><stop offset="1" stop-color="#e6edf2"/></linearGradient>
+    <linearGradient id="plate" gradientUnits="userSpaceOnUse" x2="0" y1="150" y2="380"><stop stop-color="#ffc44d"/><stop offset="1" stop-color="#ff6044"/></linearGradient>
+    <linearGradient id="palm" gradientUnits="userSpaceOnUse" x2="0" y1="110" y2="410"><stop stop-color="#3ed6c5"/><stop offset="1" stop-color="#078c96"/></linearGradient>
+    <linearGradient id="pine" gradientUnits="userSpaceOnUse" x2="0" y1="110" y2="410"><stop stop-color="#4fca78"/><stop offset="1" stop-color="#0f7a4c"/></linearGradient>
+    <filter id="glass" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="9"/><feOffset dy="10" result="low"/>
+      <feFlood flood-color="#27506a" flood-opacity=".3"/><feComposite in2="low" operator="in"/><feComposite in2="SourceAlpha" operator="out" result="shadow"/>
+      <feOffset in="SourceAlpha" dx="3" dy="5" result="a"/><feComposite in="SourceAlpha" in2="a" operator="out"/><feGaussianBlur stdDeviation="1.2" result="lit"/>
+      <feFlood flood-color="#fff" flood-opacity=".95"/><feComposite in2="lit" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="top"/>
+      <feOffset in="SourceAlpha" dx="-2" dy="-4" result="b"/><feComposite in="SourceAlpha" in2="b" operator="out"/><feGaussianBlur stdDeviation="1.3" result="back"/>
+      <feFlood flood-color="#fff" flood-opacity=".45"/><feComposite in2="back" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="bottom"/>
+      <feMerge><feMergeNode in="shadow"/><feMergeNode in="SourceGraphic"/><feMergeNode in="bottom"/><feMergeNode in="top"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="115" fill="url(#tile)"/>
+  <rect x="1.5" y="1.5" width="509" height="509" rx="113.5" fill="none" stroke="#0b3a4a" stroke-opacity=".12" stroke-width="3"/>
+  <g transform="translate(12.8 8.8) scale(0.95)" stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="256" cy="264" r="112" fill="url(#plate)" filter="url(#glass)"/>
+    <circle cx="256" cy="264" r="72" fill="none" stroke="#fff" stroke-opacity=".78" stroke-width="9"/>
+    <g filter="url(#glass)" opacity="0.93" fill="url(#palm)" stroke="url(#palm)" stroke-width="8">
+      <path d="M118 182Q101 149 84 133Q101 182 118 182ZM118 182Q78 134 38 160Q78 175 118 182ZM118 182Q80 141 41 225Q80 184 118 182ZM118 182Q140 149 161 136Q140 182 118 182ZM118 182Q159 135 199 166Q159 176 118 182ZM118 182Q154 142 190 229Q154 185 118 182Z"/>
+      <path d="M118 186Q134 289 118 396" fill="none" stroke-width="26"/>
+    </g>
+    <g filter="url(#glass)" opacity="0.93" fill="url(#pine)" stroke="url(#pine)" stroke-width="14">
+      <path d="M402 122Q416 170 435 188Q427 191 420 187Q432 236 450 254Q439 257 428 253Q444 302 465 320Q402 325 339 320Q360 302 376 253Q365 257 354 254Q372 236 384 187Q377 191 369 188Q388 170 402 122Z"/>
+      <path d="M402 320V396" stroke-width="26"/>
+    </g>
   </g>
 </svg>
