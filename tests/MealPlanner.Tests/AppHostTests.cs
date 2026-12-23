@@ -45,6 +45,16 @@ public sealed class AppHostTests(MealPlannerApp app)
         Assert.NotNull(password.Default);   // what makes one up, so nobody is asked for it
     }
 
+    /// <summary>The copy a family uses starts the same way, so it must not have the command by accident.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true, "SEED_COMMAND=true")]
+    public async Task Making_ready_made_households_is_off_unless_asked_for(bool on, params string[] settings)
+    {
+        var commands = (await ModelAsync(settings)).SelectMany(r => r.Annotations.OfType<ResourceCommandAnnotation>());
+        Assert.Equal(on, commands.Any(c => c.Name == "seed"));
+    }
+
     [Fact]
     public async Task A_named_tunnel_leads_to_the_web_app_only_and_lets_in_only_its_owner()
     {

@@ -11,6 +11,11 @@
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- A library for the seed command, not something Aspire starts. -->
+    <ProjectReference Include="..\..\tests\MealPlanner.Seed\MealPlanner.Seed.csproj" IsAspireProjectResource="false" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <!-- The Aspire package says so too, but only once it is restored. Without this, `aspire run` finds no AppHost in a fresh clone. -->
