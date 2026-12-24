@@ -25,10 +25,13 @@ var apiService = builder.AddDotnetProject("apiservice", "../MealPlanner.ApiServi
     .WithEnvironment("Starter__Password", starterPassword)
     .WithHttpHealthCheck("/health");   // healthy = migrated, seeded and answering; the web app waits for this
 
-if (builder.Configuration["OLLAMA_MODEL"] is { } model && !string.IsNullOrWhiteSpace(model))
-    apiService.WithEnvironment("OLLAMA_MODEL", model);
-else
+// Which AI plans: claude, unless PLANNER says otherwise. The API's Program.cs has the list. Without the command Aspire only warns.
+var planner = builder.Configuration["PLANNER"] is { Length: > 0 } choice ? choice.ToLowerInvariant() : "claude";
+apiService.WithEnvironment("PLANNER", planner);
+if (planner == "claude")
     apiService.WithRequiredCommand("claude", helpLink: "https://code.claude.com/docs/en/setup");
+if (builder.Configuration["OLLAMA_MODEL"] is { Length: > 0 } model)
+    apiService.WithEnvironment("OLLAMA_MODEL", model);
 
 // MCP server (tools + prompts served to Claude Desktop). Claude Desktop keeps its address, so the port is always the one in
 // that project's launchSettings.json (5073).

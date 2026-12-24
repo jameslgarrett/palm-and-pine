@@ -65,7 +65,7 @@ public sealed class MealPlannerApp : IAsyncLifetime
             apiService.Annotations.Remove(command);
 
         builder.CreateResourceBuilder<IResourceWithEnvironment>("apiservice")
-            .WithEnvironment("OLLAMA_MODEL", "")
+            .WithEnvironment("PLANNER", "claude")
             .WithEnvironment("ClaudeCli__ExecutablePath", Path.Combine(Browser.RepositoryRoot, "tests", "MealPlanner.Tests", "claude-stand-in.sh"))
             .WithEnvironment("Ordering__Enabled", "false")
             .WithEnvironment("RecipePages__TestSite", RecipeSite.HostAndPort)   // the one private address it may read

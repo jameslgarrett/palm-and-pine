@@ -9,6 +9,7 @@ using MealPlanner.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace MealPlanner.UnitTests;
 
@@ -62,6 +63,15 @@ public sealed class EmptyDatabase : IAsyncLifetime
         await using (var all = Open(tenant))
             tenant.SetTenant(await all.Households.Where(h => h.Name == seeded.Household).Select(h => h.Id).SingleAsync());
         return Open(tenant);
+    }
+
+    /// <summary>A second database in the same Postgres, with our tables as they were after this migration. For testing the next one.</summary>
+    public async Task<AppDbContext> OpenAsItWasAsync(string migration)
+    {
+        var address = new NpgsqlConnectionStringBuilder(_address) { Database = $"before_{Guid.NewGuid():N}" }.ConnectionString;
+        var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(address).Options, new TenantContext());
+        await db.Database.MigrateAsync(migration);
+        return db;
     }
 
     private AppDbContext Open(TenantContext tenant) => new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(_address).Options, tenant);

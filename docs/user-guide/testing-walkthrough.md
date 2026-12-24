@@ -161,6 +161,75 @@ public sealed class NeededItemTests(EmptyDatabase database) : IClassFixture<Empt
 
 They don't get in each other's way, because each test seeds households of its own.
 
+### Test a change to saved data
+
+An update sometimes has to correct what is already saved. A migration does that, and Entity Framework runs it once per database, when
+the API starts. An empty database can't show whether it works, so
+[`SavedProteinTests`](../../tests/MealPlanner.UnitTests/SavedProteinTests.cs) first makes one as it was before that migration, and
+saves a recipe with the old mistake in it:
+
+```csharp
+await using var db = await database.OpenAsItWasAsync("ShopTogether");
+await SaveAsync(db, "Classic Hamburgers", "Pork", Planned, "Ground meat", "Buns");
+```
+
+Then it updates the database the way the app does, and looks at the result:
+
+```csharp
+await db.Database.MigrateAsync(Ct);
+```
+
+`OpenAsItWasAsync` takes the name of the last migration to run. Save the old rows with SQL, as `SaveAsync` does: our classes belong to
+today's tables, and a later version may have columns that weren't there yet. Test what must stay the same too. Here that is a protein
+somebody picked, before the update or after it.
+
+### Test planning without an AI
+
+[`WeekPlanner`](../../src/MealPlanner.ApiService/Planning/WeekPlanner.cs) plans a week: it reads what the household wants, has the
+meals picked, and saves them with their recipes. Only the picking needs an AI, so that is behind an interface:
+
+```csharp
+public interface IMealWriter
+{
+…
+    string Name { get; }
+…
+    Task<WrittenWeek> WriteAsync(PlanRequest request, Func<string, Task>? report, CancellationToken ct);
+}
+```
+
+In the app, that is Claude or [Ollama](planning.md#plan-without-claude). [`Program.cs`](../../src/MealPlanner.ApiService/Program.cs)
+chooses, and no other code asks:
+
+```csharp
+switch (planner)
+{
+    case "claude": builder.Services.AddClaudeMealWriter(builder.Configuration); break;   // the owner of this computer signed in to it
+    case "ollama": builder.Services.AddOllamaMealWriter(); break;                        // a model on this computer
+```
+
+A unit test brings one that answers whatever the test needs. In
+[this one](../../tests/MealPlanner.UnitTests/WeekPlannerTests.cs), Tuesday's lunch is left over from Monday's dinner:
+
+```csharp
+var writer = new PretendWriter(_ => new(
+[
+    new(Day(monday, 1), "Lunch", "Pea Soup", LeftoverOf: "Pea Soup"),
+    new(Day(monday, 0), "Dinner", "Pea Soup", PrepMinutes: 10, Ingredients: [new("peas", "1 lb", "Produce")], Steps: ["Boil 1 lb peas."]),
+]));
+```
+
+Both meals have to use the same recipe, also when the lunch comes first in the answer:
+
+```csharp
+Assert.Single(meals.Select(m => m.RecipeId).Distinct());   // leftovers are the same recipe again
+```
+
+This tests what the app does with an answer. Whether it runs the `claude` command the right way is for the [stand-in](#claude).
+[`OllamaMealWriterTests`](../../tests/MealPlanner.UnitTests/OllamaMealWriterTests.cs) check what Ollama is asked, with a pretend one that answers.
+
+### Run the unit tests
+
 Run all unit tests with this. It takes about 15 seconds:
 
 ```bash
@@ -219,7 +288,7 @@ The app plans by running the `claude` command. Which command that is, is a setti
 
 ```csharp
 builder.CreateResourceBuilder<IResourceWithEnvironment>("apiservice")
-    .WithEnvironment("OLLAMA_MODEL", "")
+    .WithEnvironment("PLANNER", "claude")
     .WithEnvironment("ClaudeCli__ExecutablePath", Path.Combine(Browser.RepositoryRoot, "tests", "MealPlanner.Tests", "claude-stand-in.sh"))
 ```
 

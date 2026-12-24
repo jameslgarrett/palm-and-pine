@@ -1,6 +1,6 @@
-using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService;
 using MealPlanner.ApiService.Endpoints;
+using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService.Scheduling;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Tenancy;
@@ -51,12 +51,16 @@ if (!string.IsNullOrWhiteSpace(msCfg["ClientId"]))
 // Background scheduler: advances meal-plan review windows (no AI).
 builder.Services.AddHostedService<PlanningScheduler>();
 
-// Local inference is opt-in. Never forward a household prompt to a redirect target.
-builder.Services.AddOllamaPlanner();
-builder.Services.Configure<MealPlanner.ApiService.Planning.ClaudeCliOptions>(
-    builder.Configuration.GetSection("ClaudeCli"));
+// Who picks the meals. Another AI is another IMealWriter with an Add… method of its own. Choose between them here and nowhere else.
+var planner = builder.Configuration["PLANNER"] is { Length: > 0 } choice ? choice : "claude";
+switch (planner)
+{
+    case "claude": builder.Services.AddClaudeMealWriter(builder.Configuration); break;   // the owner of this computer signed in to it
+    case "ollama": builder.Services.AddOllamaMealWriter(); break;                        // a model on this computer
+    default: throw new InvalidOperationException($"There is no planner called '{planner}'. Set PLANNER to claude or ollama.");
+}
 builder.Services.AddScoped<MealPlanner.ApiService.Planning.IDraftPlanner,
-    MealPlanner.ApiService.Planning.ClaudeCliPlanner>();
+    MealPlanner.ApiService.Planning.WeekPlanner>();
 builder.Services.AddSingleton<MealPlanner.ApiService.Recipes.PublicWebReader>();
 builder.Services.AddSingleton<MealPlanner.ApiService.Planning.RecipeImageEnricher>();
 

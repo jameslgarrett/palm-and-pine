@@ -16,7 +16,7 @@ cook-mode, review, and ordering.
 - **Frontend:** React + Vite + TypeScript + Tailwind (PWA). No Blazor.
 - **AI:** the planner runs the `claude` command on your computer, with the sign-in you gave it, and **streams progress**.
   The app never sees or stores that sign-in, and the use counts toward your own Claude plan. Recipes are grounded in real
-  pages via the CLI's WebSearch/WebFetch.
+  pages via the CLI's WebSearch/WebFetch. [Ollama can plan instead](#local-planning-with-ollama).
 - **MCP server:** exposes tools/prompts (recipe capture, planning, ordering) to Claude Desktop.
 
 ## Architecture
@@ -28,7 +28,7 @@ Aspire (C#)
 ├─ AppHost            orchestrates Postgres, Redis, apiservice, mcp, web
 ├─ ServiceDefaults    OTel + health + shared wiring
 ├─ Domain             EF Core entities + multi-tenant AppDbContext + Identity (AppIdentityDbContext)
-├─ ApiService         REST for the PWA + planner (claude CLI) + ordering (Playwright, gated)
+├─ ApiService         REST for the PWA + planner (claude CLI or Ollama) + ordering (Playwright, gated)
 ├─ Mcp                MCP server (tools + prompts) for Claude Desktop
 ├─ Web                React + Tailwind PWA
 ├─ Postgres           Aspire-managed container (data volume)
@@ -45,7 +45,8 @@ aspire run --apphost src/MealPlanner.AppHost
 ```
 
 Brings up Postgres (auto-migrated + seeded), Redis, the API, the MCP server, the React app, and the
-Aspire dashboard. Requires Docker, the .NET 11 SDK, the Aspire CLI and Node 20.19 or newer. AI planning uses the `claude` command by default. You can also [plan with Qwen locally](#local-planning-with-ollama).
+Aspire dashboard. Requires Docker, the .NET 11 SDK, the Aspire CLI and Node 20.19 or newer. AI planning also needs the `claude`
+command, or [a model that Ollama runs on your computer](#local-planning-with-ollama). Everything else works without them.
 
 - **Dashboard:** https://localhost:18110 — ports are pinned in `AppHost/Properties/launchSettings.json`
   to the `1811x` block so this can run **alongside a second Aspire app** (give the other app a different
@@ -58,16 +59,23 @@ Aspire dashboard. Requires Docker, the .NET 11 SDK, the Aspire CLI and Node 20.1
 
 ## Local planning with Ollama
 
-Install [Ollama](https://ollama.com/), start it on the same computer as the API, then run the following from the repository root in a macOS or Linux shell.
+Install [Ollama](https://ollama.com/) and start it on the computer that runs the app. Then, in a macOS or Linux shell:
 
 ```bash
 ollama pull qwen3:14b
-OLLAMA_MODEL=qwen3:14b aspire run --apphost src/MealPlanner.AppHost
+PLANNER=ollama aspire run --apphost src/MealPlanner.AppHost
 ```
 
-This selects Ollama for new plans and revisions across all households on this instance. Leave `OLLAMA_MODEL` unset to use Claude again. The local planner sends preferences and meal details to Ollama at `127.0.0.1:11434`. Use a locally installed model that supports structured output. It never falls back to Claude if Ollama fails.
+This plans and changes weeks with Ollama, for every household in this copy of the app. Without `PLANNER`, Claude plans. To use
+another model, set `OLLAMA_MODEL` to its name. It has to support structured output.
 
-Qwen drafts recipes without searching the web, checking sales ads or fetching photos. Review generated ingredients, allergens and cooking instructions before use. Revisions can fill empty slots unless the day is marked as dining out. The planner sends up to five slots at a time with the household constraints in every request. An incomplete response leaves the previous plan intact. Generating a week can take several minutes. If a large plan times out, try dinners only. Claude Desktop and the MCP server are unchanged.
+- **It stays on this computer.** What the household wants goes to Ollama at `127.0.0.1:11434`, and never to Claude, also when
+  Ollama fails.
+- **The model makes the recipes up.** It doesn't search the web, read sales ads or fetch photos. Check ingredients, allergens and
+  cooking instructions before you use them. Each of these recipes says so in its notes.
+- **It takes several minutes,** and stops after 9. If a week takes longer, plan dinners only. When it fails, the week stays as it was.
+
+Claude Desktop and the MCP server work as before.
 
 ## Test it
 

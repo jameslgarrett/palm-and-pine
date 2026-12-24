@@ -25,6 +25,25 @@ again. If it keeps happening, tell the person who runs Palm & Pine for you: [the
 
 Filter by protein, total time, or a family member's favorites.
 
+### Plan without Claude
+
+A model on the computer that runs the app can plan instead, so nothing about your household leaves it. Install
+[Ollama](https://ollama.com/), get a model, and start the app with `PLANNER=ollama`:
+
+```bash
+ollama pull qwen3:14b
+PLANNER=ollama aspire run --apphost src/MealPlanner.AppHost
+```
+
+This is for everyone who uses this copy of the app. What is different:
+
+- **The recipes are made up,** not from a web page, and have no photo. Each one says so under **Notes**. Check its ingredients and
+  instructions before you cook it, above all when somebody has an allergy.
+- **The sales ad is not used.** The model can't open links.
+- **It can take up to 9 minutes.** If it needs longer, planning fails. Try again with dinners only.
+
+`OLLAMA_MODEL` chooses another model.
+
 ## Adjust it
 
 <img src="images/this-week.jpg" width="260" alt="This Week with a card per day and Mark as Dining Out under each">

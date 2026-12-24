@@ -14,6 +14,8 @@
 ## Stack
 - Backend: Aspire (not ".NET Aspire", its old name), C# only. Frontend: React + Tailwind (no Blazor).
 - Planning shells out to the headless `claude` CLI (the sign-in it already has; never handle or store it), streaming progress.
+- One AI is one `IMealWriter`, with everything only that AI needs. `WeekPlanner` is the same for all of them and never asks which one
+  it has. Choose it in `Program.cs`, nowhere else.
 - Recipes must be grounded in REAL web pages (WebSearch/WebFetch) — never hallucinated URLs; the real og:image is fetched server-side.
 
 ## Gotchas (learned the hard way)
