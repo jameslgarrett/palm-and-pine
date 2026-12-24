@@ -1,5 +1,6 @@
 using MealPlanner.ApiService;
 using MealPlanner.ApiService.Endpoints;
+using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService.Scheduling;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Tenancy;
@@ -50,11 +51,11 @@ if (!string.IsNullOrWhiteSpace(msCfg["ClientId"]))
 // Background scheduler: advances meal-plan review windows (no AI).
 builder.Services.AddHostedService<PlanningScheduler>();
 
-// Autonomous draft generation via the headless `claude` CLI, which the owner of this computer signed in to.
-builder.Services.Configure<MealPlanner.ApiService.Planning.ClaudeCliOptions>(
-    builder.Configuration.GetSection("ClaudeCli"));
+// Who picks the meals: the headless `claude` CLI, which the owner of this computer signed in to. Another AI is another IMealWriter
+// with an Add… method of its own. Choose between them here and nowhere else.
+builder.Services.AddClaudeMealWriter(builder.Configuration);
 builder.Services.AddScoped<MealPlanner.ApiService.Planning.IDraftPlanner,
-    MealPlanner.ApiService.Planning.ClaudeCliPlanner>();
+    MealPlanner.ApiService.Planning.WeekPlanner>();
 builder.Services.AddSingleton<MealPlanner.ApiService.Recipes.PublicWebReader>();
 builder.Services.AddSingleton<MealPlanner.ApiService.Planning.RecipeImageEnricher>();
 
