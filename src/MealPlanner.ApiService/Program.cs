@@ -1,3 +1,4 @@
+using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService;
 using MealPlanner.ApiService.Endpoints;
 using MealPlanner.ApiService.Scheduling;
@@ -51,9 +52,7 @@ if (!string.IsNullOrWhiteSpace(msCfg["ClientId"]))
 builder.Services.AddHostedService<PlanningScheduler>();
 
 // Local inference is opt-in. Never forward a household prompt to a redirect target.
-builder.Services.AddHttpClient<MealPlanner.ApiService.Planning.OllamaPlannerClient>(client =>
-    client.Timeout = TimeSpan.FromMinutes(9))
-    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
+builder.Services.AddOllamaPlanner();
 builder.Services.Configure<MealPlanner.ApiService.Planning.ClaudeCliOptions>(
     builder.Configuration.GetSection("ClaudeCli"));
 builder.Services.AddScoped<MealPlanner.ApiService.Planning.IDraftPlanner,

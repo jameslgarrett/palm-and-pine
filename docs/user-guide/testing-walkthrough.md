@@ -219,6 +219,7 @@ The app plans by running the `claude` command. Which command that is, is a setti
 
 ```csharp
 builder.CreateResourceBuilder<IResourceWithEnvironment>("apiservice")
+    .WithEnvironment("OLLAMA_MODEL", "")
     .WithEnvironment("ClaudeCli__ExecutablePath", Path.Combine(Browser.RepositoryRoot, "tests", "MealPlanner.Tests", "claude-stand-in.sh"))
 ```
 

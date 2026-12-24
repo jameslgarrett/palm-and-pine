@@ -162,13 +162,16 @@ public sealed class ClaudeCliPlanner(
         await Report(report, ollama.Enabled ? $"Updating locally with {ollama.Model}…" : "Applying your changes with Claude…");
         var prompt = BuildRefinePrompt(profile, members, plan, current, feedback, ollama.Enabled);
         var dto = ollama.Enabled
-            ? await LocalAsync(prompt, current.Select(e => (e.Date, e.Slot.ToString())), ct)
+            ? await LocalAsync(prompt, PlannerSlot.Revision(plan, current), ct)
             : await RunAsync(opt, prompt, report, ct);
         await Report(report, "Saving the updated week…");
 
         var existingEntries = await db.MealPlanEntries.IgnoreQueryFilters()
             .Where(e => e.MealPlanId == planId).ToListAsync(ct);
-        db.MealPlanEntries.RemoveRange(existingEntries);
+        var kept = dto.meals.Where(m => m.keptEntryId.HasValue).Select(m => m.keptEntryId!.Value).ToHashSet();
+        if (!current.Select(e => e.Id).ToHashSet().SetEquals(existingEntries.Select(e => e.Id)))
+            throw new InvalidOperationException("The week changed during planning. Please retry.");
+        db.MealPlanEntries.RemoveRange(existingEntries.Where(e => !kept.Contains(e.Id)));
         var count = await ApplyMealsAsync(plan, tenantId, dto, profile?.LowCarb ?? false, ct);
 
         // Record the tweak + a computed diff of what actually changed (chat history).
@@ -190,16 +193,15 @@ public sealed class ClaudeCliPlanner(
     private static string SummarizeChanges(IReadOnlyList<MealPlanEntry> before, MealDto[] after)
     {
         static string Key(DateOnly d, MealSlot s) => $"{d:yyyy-MM-dd}|{s.DayOrder()}";
-        // Weeks planned before there was a breakfast slot can have two dinners on a day.
-        var b = before.DistinctBy(e => Key(e.Date, e.Slot))
-            .ToDictionary(e => Key(e.Date, e.Slot), e => (e.Date, e.Slot, Name: e.Recipe?.Name ?? "?"));
-        var a = new Dictionary<string, (DateOnly Date, MealSlot Slot, string Name)>();
-        foreach (var m in after)
-        {
-            var d = DateOnly.TryParse(m.date, out var dd) ? dd : default;
-            var s = Enum.TryParse<MealSlot>(m.slot, true, out var ss) ? ss : MealSlot.Dinner;
-            a[Key(d, s)] = (d, s, m.name);
-        }
+        // Preserve each occurrence when legacy plans contain two dinners on one day.
+        static Dictionary<string, (DateOnly Date, MealSlot Slot, string Name)> Index(
+            IEnumerable<(DateOnly Date, MealSlot Slot, string Name)> rows) =>
+            rows.GroupBy(r => Key(r.Date, r.Slot))
+                .SelectMany(g => g.Select((row, i) => (Key: $"{g.Key}|{i}", Row: row)))
+                .ToDictionary(pair => pair.Key, pair => pair.Row);
+        var b = Index(before.OrderBy(e => e.Id).Select(e => (e.Date, e.Slot, e.Recipe?.Name ?? "?")));
+        var a = Index(after.Select(m => (DateOnly.TryParse(m.date, out var day) ? day : default,
+            Enum.TryParse<MealSlot>(m.slot, true, out var slot) ? slot : MealSlot.Dinner, m.name)));
 
         var changes = new List<string>();
         foreach (var key in b.Keys.Union(a.Keys).OrderBy(k => k))
@@ -323,7 +325,7 @@ public sealed class ClaudeCliPlanner(
         foreach (var r in existing) byName.TryAdd(r.Name.ToLowerInvariant(), r);
 
         // Real meals first (so leftovers can resolve to their dinner's recipe), leftovers second.
-        var ordered = dto.meals.OrderBy(m => string.IsNullOrWhiteSpace(m.leftoverOf) ? 0 : 1);
+        var ordered = dto.meals.Where(m => m.keptEntryId == null).OrderBy(m => string.IsNullOrWhiteSpace(m.leftoverOf) ? 0 : 1);
         foreach (var m in ordered)
         {
             var isLeftover = !string.IsNullOrWhiteSpace(m.leftoverOf);
@@ -375,18 +377,18 @@ public sealed class ClaudeCliPlanner(
 
     private static Task Report(Func<string, Task>? report, string message) => report?.Invoke(message) ?? Task.CompletedTask;
 
-    private static IEnumerable<(DateOnly, string)> WeeklySlots(DateOnly start, HouseholdProfile? profile)
+    private static IEnumerable<PlannerSlot> WeeklySlots(DateOnly start, HouseholdProfile? profile)
     {
         for (var day = 0; day < 7; day++)
         {
             var date = start.AddDays(day);
-            if (profile?.IncludeBreakfast == true) yield return (date, "Breakfast");
-            if (profile?.IncludeLunch != false) yield return (date, "Lunch");
-            yield return (date, "Dinner");
+            if (profile?.IncludeBreakfast == true) yield return new(date, "Breakfast");
+            if (profile?.IncludeLunch != false) yield return new(date, "Lunch");
+            yield return new(date, "Dinner");
         }
     }
 
-    private async Task<PlanDto> LocalAsync(string prompt, IEnumerable<(DateOnly, string)> slots, CancellationToken ct)
+    private async Task<PlanDto> LocalAsync(string prompt, IEnumerable<PlannerSlot> slots, CancellationToken ct)
     {
         using var step = PlanningTrace.Start("ollama picks the meals");
         var result = await ollama.GenerateAsync(prompt, slots, ct);
@@ -584,7 +586,7 @@ public sealed class ClaudeCliPlanner(
     }
 
     private sealed record PlanDto(MealDto[] meals, ExtraRecipeDto[]? extraRecipes);
-    private sealed record MealDto(string date, string slot, string name, string? sourceUrl, string? leftoverOf, bool isEasyNight, int? prepMinutes, int? cookMinutes, IngredientDto[]? ingredients, string[]? steps);
+    private sealed record MealDto(string date, string slot, string name, string? sourceUrl, string? leftoverOf, bool isEasyNight, int? prepMinutes, int? cookMinutes, IngredientDto[]? ingredients, string[]? steps, Guid? keptEntryId = null);
     private sealed record ExtraRecipeDto(string name, string? sourceUrl, IngredientDto[]? ingredients, string[]? steps);
     private sealed record IngredientDto(string name, string? amount, string category);
 }

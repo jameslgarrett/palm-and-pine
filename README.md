@@ -67,7 +67,7 @@ OLLAMA_MODEL=qwen3:14b aspire run --apphost src/MealPlanner.AppHost
 
 This selects Ollama for new plans and revisions across all households on this instance. Leave `OLLAMA_MODEL` unset to use Claude again. The local planner sends preferences and meal details to Ollama at `127.0.0.1:11434`. Use a locally installed model that supports structured output. It never falls back to Claude if Ollama fails.
 
-Qwen drafts recipes without searching the web, checking sales ads or fetching photos. Review generated ingredients, allergens and cooking instructions before use. Revisions keep the existing meal slots. Generating a week can take several minutes. If a large plan times out, try dinners only. Claude Desktop and the MCP server are unchanged.
+Qwen drafts recipes without searching the web, checking sales ads or fetching photos. Review generated ingredients, allergens and cooking instructions before use. Revisions can fill empty slots unless the day is marked as dining out. The planner sends up to five slots at a time with the household constraints in every request. An incomplete response leaves the previous plan intact. Generating a week can take several minutes. If a large plan times out, try dinners only. Claude Desktop and the MCP server are unchanged.
 
 ## Test it
 
