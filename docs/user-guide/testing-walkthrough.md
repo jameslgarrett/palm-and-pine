@@ -161,6 +161,30 @@ public sealed class NeededItemTests(EmptyDatabase database) : IClassFixture<Empt
 
 They don't get in each other's way, because each test seeds households of its own.
 
+### Test a change to saved data
+
+An update sometimes has to correct what is already saved. A migration does that, and Entity Framework runs it once per database, when
+the API starts. An empty database can't show whether it works, so
+[`SavedProteinTests`](../../tests/MealPlanner.UnitTests/SavedProteinTests.cs) first makes one as it was before that migration, and
+saves a recipe with the old mistake in it:
+
+```csharp
+await using var db = await database.OpenAsItWasAsync("ShopTogether");
+await SaveAsync(db, "Classic Hamburgers", "Pork", Planned, "Ground meat", "Buns");
+```
+
+Then it updates the database the way the app does, and looks at the result:
+
+```csharp
+await db.Database.MigrateAsync(Ct);
+```
+
+`OpenAsItWasAsync` takes the name of the last migration to run. Save the old rows with SQL, as `SaveAsync` does: our classes belong to
+today's tables, and a later version may have columns that weren't there yet. Test what must stay the same too. Here that is a protein
+somebody picked, before the update or after it.
+
+### Run the unit tests
+
 Run all unit tests with this. It takes about 15 seconds:
 
 ```bash

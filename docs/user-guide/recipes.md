@@ -31,6 +31,8 @@ times, servings, ingredients and steps. Check it, change what you like, and tap 
 
 - **Automatic** picks the protein and an ingredient's category from the names. The category is the heading the ingredient is
   listed under in the recipe.
+- An earlier version saved some proteins wrong, such as pork for hamburgers. They are corrected once, when this version starts
+  for the first time. Where you had picked another protein yourself, yours stays.
 - Enter after an ingredient's name starts the next ingredient.
 - You can't add a photo of your own. A recipe without a picture shows a food symbol that fits its name.
 
