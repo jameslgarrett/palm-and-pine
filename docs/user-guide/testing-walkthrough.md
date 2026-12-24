@@ -183,6 +183,46 @@ await db.Database.MigrateAsync(Ct);
 today's tables, and a later version may have columns that weren't there yet. Test what must stay the same too. Here that is a protein
 somebody picked, before the update or after it.
 
+### Test planning without an AI
+
+[`WeekPlanner`](../../src/MealPlanner.ApiService/Planning/WeekPlanner.cs) plans a week: it reads what the household wants, has the
+meals picked, and saves them with their recipes. Only the picking needs an AI, so that is behind an interface:
+
+```csharp
+public interface IMealWriter
+{
+…
+    string Name { get; }
+…
+    Task<WrittenWeek> WriteAsync(PlanRequest request, Func<string, Task>? report, CancellationToken ct);
+}
+```
+
+In the app, that is Claude. One line in [`Program.cs`](../../src/MealPlanner.ApiService/Program.cs) says so, and no other code asks:
+
+```csharp
+builder.Services.AddClaudeMealWriter(builder.Configuration);
+```
+
+A unit test brings one that answers whatever the test needs. In
+[this one](../../tests/MealPlanner.UnitTests/WeekPlannerTests.cs), Tuesday's lunch is left over from Monday's dinner:
+
+```csharp
+var writer = new PretendWriter(_ => new(
+[
+    new(Day(monday, 1), "Lunch", "Pea Soup", LeftoverOf: "Pea Soup"),
+    new(Day(monday, 0), "Dinner", "Pea Soup", PrepMinutes: 10, Ingredients: [new("peas", "1 lb", "Produce")], Steps: ["Boil 1 lb peas."]),
+]));
+```
+
+Both meals have to use the same recipe, also when the lunch comes first in the answer:
+
+```csharp
+Assert.Single(meals.Select(m => m.RecipeId).Distinct());   // leftovers are the same recipe again
+```
+
+This tests what the app does with an answer. Whether it runs the `claude` command the right way is for the [stand-in](#claude).
+
 ### Run the unit tests
 
 Run all unit tests with this. It takes about 15 seconds:

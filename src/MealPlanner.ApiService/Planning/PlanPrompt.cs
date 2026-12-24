@@ -1,0 +1,94 @@
+using System.Text;
+using MealPlanner.Domain.Entities;
+
+namespace MealPlanner.ApiService.Planning;
+
+/// <summary>Puts a request into words, from the household's settings. The same for every AI.</summary>
+public static class PlanPrompt
+{
+    /// <param name="rules">How this AI has to answer. What somebody typed for this week comes after them, so it has the last word.</param>
+    /// <param name="canOpenLinks">Whether it can read web pages. If not, the address of the sales ad is left out.</param>
+    public static string For(PlanRequest request, string rules, bool canOpenLinks)
+    {
+        var sb = new StringBuilder();
+        switch (request)
+        {
+            case NewWeek week: Describe(sb, week, canOpenLinks); break;
+            case WeekChange change: Describe(sb, change); break;
+            default: throw new ArgumentException($"No words for a {request.GetType().Name}.", nameof(request));
+        }
+        sb.AppendLine(rules);
+        if (request is NewWeek { Instructions: var typed } && !string.IsNullOrWhiteSpace(typed))
+            sb.Append($"\nIMPORTANT one-off instructions for THIS week (apply these, overriding defaults where needed): {typed}\n");
+        return sb.ToString();
+    }
+
+    private static void Describe(StringBuilder sb, NewWeek week, bool canOpenLinks)
+    {
+        var p = week.Profile;
+        sb.AppendLine($"Plan a week of meals for a household. Week starts {week.WeekStart:yyyy-MM-dd} (Monday).");
+
+        var slots = new List<string> { "dinners for all 7 days" };
+        var includeLunch = p?.IncludeLunch ?? true;
+        var includeBreakfast = p?.IncludeBreakfast ?? false;
+        if (includeLunch) slots.Add("lunches (usually leftovers)");
+        if (includeBreakfast) slots.Add("breakfasts");
+        sb.AppendLine($"Plan {string.Join(" and ", slots)}.");
+        if (!includeBreakfast) sb.AppendLine("Do NOT plan breakfast.");
+
+        if (p?.LowCarb == true) sb.AppendLine("Diet preference: low-carb.");
+        if (p is not null)
+        {
+            var size = week.Members.Count > 0 ? week.Members.Count : 2;
+            sb.AppendLine($"Household size: {size}. Appliances available: {string.Join(", ", p.AvailableAppliances)}.");
+            if (p.Dislikes.Count > 0) sb.AppendLine($"Household-wide avoid: {string.Join(", ", p.Dislikes)}.");
+            if (!string.IsNullOrWhiteSpace(p.Notes)) sb.AppendLine($"Notes: {p.Notes}");
+            if (canOpenLinks && !string.IsNullOrWhiteSpace(p.SalesAdUrl))
+                sb.AppendLine($"This week's grocery sales ad: {p.SalesAdUrl}. Where it doesn't compromise the diet/preferences, favor proteins and produce that are on sale to maximize savings.");
+        }
+        sb.AppendLine("On evening-meeting nights use easy crockpot or <=20-minute dinners; set isEasyNight=true.");
+
+        var mc = MemberContext(week.Members, week.WeekStart);
+        if (mc.Length > 0) sb.AppendLine(mc);
+        if (week.Recent.Count > 0) sb.AppendLine($"Avoid repeating recent meals: {string.Join(", ", week.Recent.Distinct())}.");
+        if (week.Saved.Count > 0) sb.AppendLine($"Prefer reusing these saved recipes when they fit: {string.Join(", ", week.Saved)}.");
+    }
+
+    private static void Describe(StringBuilder sb, WeekChange change)
+    {
+        var p = change.Profile;
+        sb.AppendLine("Revise this existing weekly meal plan based on the user's feedback. Return the FULL revised week.");
+        sb.AppendLine($"Week starts {change.WeekStart:yyyy-MM-dd}. Current plan:");
+        foreach (var e in change.Current.OrderBy(e => e.Date).ThenBy(e => e.Slot.DayOrder()))
+            sb.AppendLine($"- {e.Date:yyyy-MM-dd} {e.Slot}: {e.Recipe?.Name}");
+        sb.AppendLine($"USER FEEDBACK: {change.Feedback}");
+        sb.AppendLine("Keep the meals the user did not ask to change; apply their requested changes.");
+        if (p?.LowCarb == true) sb.AppendLine("Keep it low-carb unless the feedback says otherwise.");
+        if (p is not null && p.Dislikes.Count > 0) sb.AppendLine($"Still avoid: {string.Join(", ", p.Dislikes)}.");
+        var mc = MemberContext(change.Members, change.WeekStart);
+        if (mc.Length > 0) sb.AppendLine(mc);
+    }
+
+    /// <summary>Per-day household: only the members HOME that day constrain the meal.</summary>
+    private static string MemberContext(IReadOnlyList<HouseholdMember> members, DateOnly weekStart)
+    {
+        if (members.Count == 0) return "";
+        var sb = new StringBuilder();
+        sb.AppendLine("Per-day household — cook only to the needs of members who are HOME that day:");
+        for (var i = 0; i < 7; i++)
+        {
+            var d = weekStart.AddDays(i);
+            var home = members.Where(m => m.AwayDays.All(a => a.Date != d)).ToList();
+            var away = members.Where(m => m.AwayDays.Any(a => a.Date == d)).Select(m => m.Name).ToList();
+            var avoid = home.SelectMany(m => m.Dislikes.Concat(m.DietaryRestrictions)).Distinct().ToList();
+            var like = home.SelectMany(m => m.Likes).Distinct().ToList();
+
+            sb.Append($"- {d:yyyy-MM-dd} ({d.DayOfWeek}): home = {(home.Count > 0 ? string.Join(", ", home.Select(m => m.Name)) : "no one")}");
+            if (avoid.Count > 0) sb.Append($"; avoid: {string.Join(", ", avoid)}");
+            if (like.Count > 0) sb.Append($"; likes: {string.Join(", ", like)}");
+            if (away.Count > 0) sb.Append($"; away (ignore their restrictions): {string.Join(", ", away)}");
+            sb.AppendLine();
+        }
+        return sb.ToString();
+    }
+}
