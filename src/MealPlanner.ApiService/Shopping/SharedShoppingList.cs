@@ -126,8 +126,10 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
             while (!ct.IsCancellationRequested && DateTimeOffset.UtcNow < until
                 && await db.MealPlans.AnyAsync(p => p.Id == planId && db.Members.Any(m => m.IdentityUserId == userId)))
             {
-                // Read also when nobody said that it changed: Redis doesn't repeat a message that was lost, and Claude
-                // Desktop changes lists without telling.
+                // Look also when nobody said that something changed: Redis doesn't repeat a message that was lost, and Claude
+                // Desktop, shortcuts and edited recipes change lists without telling.
+                db.ChangeTracker.Clear();   // open for as long as the page is, and would otherwise go by what it read before
+                await ApiEndpoints.GetOrBuildShoppingListAsync(db, planId, rebuild: false);
                 var list = await ReadAsync(planId, userId);
                 var now = JsonSerializer.Serialize(list?.Grouped);
                 yield return list is null || now == sent ? new(null, "ping") : new(list, "list");

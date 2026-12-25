@@ -17,7 +17,7 @@ public static class ShoppingEndpoints
     {
         var group = app.MapGroup("/api/plans/{id:guid}/shopping-list").RequireHousehold();
 
-        // The list that is there, or a new one from the plan.
+        // The list as the plan is now, or started over.
         group.MapGet("", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, SharedShoppingList list, ShoppingListUpdates updates, HttpContext ctx, Guid id, bool? rebuild) =>
         {
             if (await ApiEndpoints.GetOrBuildShoppingListAsync(db, id, rebuild == true) is null) return Results.NotFound();

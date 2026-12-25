@@ -15,9 +15,13 @@
 **Copy** puts the list on the clipboard as text. The buttons at the top print it (`/print/grocery`) or download a PDF. To
 send it to Apple Reminders, see [kitchen display](kitchen-display.md).
 
-Tap **Refresh** after you change the plan. The list is made once and kept, so a swapped meal's ingredients only appear after
-a refresh. What is in the cart stays checked off, unless the plan now needs a different amount. What you checked off in
-[Order](#check-off-and-order) has to be checked off again.
+**The list follows the plan by itself.** Swap a meal, mark a day as dining out, tweak the week or edit a recipe, and the
+list changes too, also on the phone of someone who is already in the store. What you checked off stays checked off, even
+when no meal needs it any more. It only has to be bought again when the plan now needs more of it. Once a week is over, its
+list stays as it was.
+
+**Refresh** starts the list over, for example after you changed your [pantry staples](household.md). What is in the cart and
+still needed stays checked off. What you checked off in [Order](#check-off-and-order) has to be checked off again.
 
 ## In the store
 
@@ -66,14 +70,14 @@ list. **Delete Week & Start Over** deletes it too. If you typed something by mis
 
 <img src="images/shortcut-item.jpg" width="260" alt="Eggs in Order, marked as from a shortcut, with a checkbox">
 
-Items sent with the [voice and camera shortcuts](../apple-shortcut.md) join a list when it is made or when you tap
-**Refresh**. They say **From a shortcut**. Each one is on one week's list at a time, and stays until you have it:
+Items sent with the [voice and camera shortcuts](../apple-shortcut.md) join a list by themselves. They say
+**From a shortcut**. Each one is on one week's list at a time, and stays until you have it:
 
 - **You bought it:** check it off, here or in [Order](#check-off-and-order). It does not come back, even after a refresh.
   Uncheck it if that was a mistake.
 - **You ordered it with [Claude Desktop](claude-desktop.md):** it is checked off when Claude records the order.
-- **Nobody bought it:** once its week has begun, it moves to the next list you make or refresh. If you have lists for several
-  weeks ahead, it is on the first one.
+- **Nobody bought it:** once its week has begun, it moves to the list of the next week you open. If you have lists for
+  several weeks ahead, it is on the first one.
 
 Checking it off in Apple Reminders or on paper does not count, because the app can't see that. If you delete the week, the
 item is kept for another list. The app does not recognize what is in a photo: it is on the list as **(photo)**.

@@ -95,7 +95,7 @@ public static class PlanningTools
         };
     }
 
-    [McpServerTool(Name = "review_grocery_list"), Description("Review the weekly GROCERY LIST for a plan: the built shopping list grouped by store then zone/category. Use this for the 'review the list' step — separate from the meal plan. Call build_shopping_list first if none exists.")]
+    [McpServerTool(Name = "review_grocery_list"), Description("Review the weekly GROCERY LIST for a plan: the built shopping list grouped by store then zone/category. Use this for the 'review the list' step — separate from the meal plan. It is as it was when somebody last opened it in the app, so call build_shopping_list first if none exists or if the plan has changed since.")]
     public static async Task<object> ReviewGroceryList(AppDbContext db, [Description("Meal plan id (GUID)")] Guid planId)
     {
         var list = await db.ShoppingLists.AsNoTracking()

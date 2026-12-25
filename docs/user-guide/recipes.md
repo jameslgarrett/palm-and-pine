@@ -43,7 +43,7 @@ You can also ask [Claude Desktop](claude-desktop.md) to save a recipe.
 <img src="images/recipe-notes.jpg" width="260" alt="The end of a recipe: notes, two tags, and the link to the original page"> <img src="images/delete-recipe.jpg" width="260" alt="Deleting a recipe that is planned lists the day it is planned for">
 
 Open the recipe and tap the pencil at the top (`/recipes/edit`). The change shows wherever the recipe is used, in past weeks
-too. A grocery list you already have stays as it is until you tap **Refresh** on [Groceries](groceries.md).
+too. The [grocery lists](groceries.md) change with it, except for weeks that are over.
 
 **Notes** are for what the page didn't say, and tags are your own labels. Both are shown below the ingredients.
 

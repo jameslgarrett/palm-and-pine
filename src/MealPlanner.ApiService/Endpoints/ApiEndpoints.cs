@@ -59,8 +59,9 @@ public static class ApiEndpoints
         return today.AddDays(delta == 0 ? 7 : delta);
     }
 
-    // The weekly grocery list for a plan: return the persisted list, or build + persist one.
-    // Shared by the JSON endpoint, the PDF export and the kitchen link so all see identical, consolidated lines.
+    // The weekly grocery list for a plan, as the plan is now. Everything that shows the list asks here, so it follows every
+    // change of the plan, its recipes, the staples and the shortcut items, and nobody has to remember to update it.
+    // Rebuild starts it over: that also forgets what was checked off as being at home.
     internal static async Task<(Guid listId, List<ShoppingListLine> lines)?> GetOrBuildShoppingListAsync(
         AppDbContext db, Guid planId, bool rebuild)
     {
@@ -96,28 +97,54 @@ public static class ApiEndpoints
             existing = null;
         }
 
-        if (existing is not null) return (existing.Id, existing.Lines.ToList());
+        // A week that is over keeps the list it was shopped with, also when somebody changes one of its recipes later. A day
+        // later than that, because it is still Sunday in some places.
+        if (existing is not null && plan.WeekStart.AddDays(7) < DateOnly.FromDateTime(DateTime.UtcNow))
+            return (existing.Id, existing.Lines.ToList());
 
         var profile = await db.Profiles.AsNoTracking().FirstOrDefaultAsync();
         var storeBrand = profile?.StoreBrandByDefault ?? true;
         IEnumerable<string> pantry = profile is { PantryStaples.Count: > 0 } ? profile.PantryStaples : ShoppingListConsolidator.DefaultPantry;
+        // Only seasonings/dry-goods can be "on hand" — never produce/meat/bread (e.g. bell peppers ≠ pepper).
+        bool IsPantry(ShoppingListLine l) => l.Category is ItemCategory.SpicesSeasonings or ItemCategory.PantryDry or ItemCategory.Other
+            && ShoppingListConsolidator.IsPantry(l.Name, pantry);
         var raw = new List<ShoppingListConsolidator.RawItem>();
-        // Only buy for days that are actually being cooked (dining-out days are already entry-free).
-        foreach (var ing in plan.Entries.Where(e => e.Recipe != null).SelectMany(e => e.Recipe!.Ingredients))
+        // Only buy for days that are actually being cooked (dining-out days are already entry-free). Always in the same order,
+        // because names and amounts are put together in it.
+        foreach (var ing in plan.Entries.Where(e => e.Recipe != null).OrderBy(e => e.Date).ThenBy(e => e.Slot).ThenBy(e => e.Id)
+            .SelectMany(e => e.Recipe!.Ingredients.OrderBy(i => i.Order).ThenBy(i => i.Id)))
             raw.Add(new(ing.Name, ing.Amount, ing.Category, Store.Walmart));
-        foreach (var s in await db.Staples.AsNoTracking().Where(s => s.IsActive).ToListAsync())
+        foreach (var s in await db.Staples.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync())
             raw.Add(new(s.Name, s.DefaultAmount, s.Category, s.PreferredStore));
 
         var lines = ShoppingListConsolidator.Consolidate(raw, storeBrand);   // merge duplicates, sum quantities
         ShoppingListConsolidator.RouteBulkToSams(lines);                      // bulk proteins (≥3 lb) → Sam's
-        // Pantry staples: only seasonings/dry-goods can be "on hand" — never produce/meat/bread (e.g. bell peppers ≠ pepper).
-        foreach (var l in lines)
-            if (l.Category is ItemCategory.SpicesSeasonings or ItemCategory.PantryDry or ItemCategory.Other
-                && ShoppingListConsolidator.IsPantry(l.Name, pantry)) l.AlreadyHave = true;
+        foreach (var l in lines.Where(IsPantry)) l.AlreadyHave = true;
         foreach (var text in await db.LastMinuteItems(plan.WeekStart).ToListAsync())
             ShoppingListConsolidator.AddRequested(lines, text, storeBrand);
         var needed = (await db.NeededItemsForListAsync(plan.WeekStart))
             .Select(n => (Item: n, Line: ShoppingListConsolidator.AddNeeded(lines, n, storeBrand))).ToList();
+
+        if (existing is not null)
+        {
+            var known = new Dictionary<ShoppingListLine, ShoppingListLine>();
+            foreach (var (item, line) in needed)
+                if (item.ShoppingListLine is { } on && on.ShoppingListId == existing.Id) known.TryAdd(line, on);
+            // What somebody checked off stays, although nothing needs it any more: it is in the cart, or was a mistake to undo.
+            var (onList, gone) = ShoppingListConsolidator.Follow(existing.Lines, lines, known,
+                askedAgain: needed.Where(n => n.Item.ShoppingListLine?.ShoppingListId != existing.Id).Select(n => n.Line).ToHashSet(),
+                stays: l => l.AlreadyHave && (l.GotByMemberId is not null || l.OnlyNeededItems || !IsPantry(l)));
+            foreach (var line in onList.Values.Except(existing.Lines).ToList())
+            {
+                line.ShoppingListId = existing.Id;
+                db.ShoppingListLines.Add(line);
+            }
+            foreach (var (item, line) in needed) db.PutOnList(item, onList[line]);
+            db.ShoppingListLines.RemoveRange(gone);
+            await db.SaveChangesAsync();
+            return (existing.Id, existing.Lines.ToList());
+        }
+
         ShoppingListConsolidator.KeepShopping(lines, before, askedAgain: needed.Select(n => n.Line).ToHashSet());
 
         var list = new ShoppingList { MealPlanId = planId, GeneratedAt = DateTimeOffset.UtcNow, Lines = lines };
@@ -526,7 +553,7 @@ public static class ApiEndpoints
                 .ToListAsync()));
 
         // Swap a single meal to a chosen library recipe (direct, deterministic — picked from the recipe picker).
-        api.MapPut("/plans/{id:guid}/entries/{entryId:guid}/recipe", async (AppDbContext db, Guid id, Guid entryId, SwapDto dto) =>
+        api.MapPut("/plans/{id:guid}/entries/{entryId:guid}/recipe", async (AppDbContext db, ShoppingListUpdates updates, Guid id, Guid entryId, SwapDto dto) =>
         {
             var entry = await db.MealPlanEntries.FirstOrDefaultAsync(e => e.Id == entryId && e.MealPlanId == id);
             if (entry is null) return Results.NotFound();
@@ -536,11 +563,12 @@ public static class ApiEndpoints
             entry.IsLeftover = false;
             entry.IsEasyNight = recipe.IsEasyWeeknight;
             await db.SaveChangesAsync();
+            updates.Changed(id);
             return Results.Ok(new { entry.Id, recipe = recipe.Name });
         });
 
         // Mark/unmark a specific day as dining-out/away (independent of member profiles).
-        api.MapPost("/plans/{id:guid}/dining-out", async (AppDbContext db, Guid id, DiningOutDto dto) =>
+        api.MapPost("/plans/{id:guid}/dining-out", async (AppDbContext db, ShoppingListUpdates updates, Guid id, DiningOutDto dto) =>
         {
             if (!DateOnly.TryParse(dto.Date, out var day)) return Results.BadRequest("Bad date.");
             var plan = await db.MealPlans.Include(p => p.Entries).FirstOrDefaultAsync(p => p.Id == id);
@@ -557,6 +585,7 @@ public static class ApiEndpoints
                 plan.DiningOutDates.Remove(day);
             }
             await db.SaveChangesAsync();
+            updates.Changed(id);
             return Results.Ok(new { date = dto.Date, diningOut = dto.DiningOut });
         });
 
@@ -690,6 +719,7 @@ public static class ApiEndpoints
                 return Results.BadRequest($"This week starts {plan.WeekStart:MMM d} — ordering opens about a week before to avoid food waste. You can review the grocery list now.");
             try
             {
+                await GetOrBuildShoppingListAsync(db, id, rebuild: false);
                 var runId = await placer.StartAsync(tid, id, ct);
                 return Results.Ok(new { runId });
             }
@@ -732,18 +762,23 @@ public static class ApiEndpoints
                 ProposedRecipeId = dto.ProposedRecipeId,
                 MemberId = dto.MemberId,
             };
-            if (s.Type == SuggestionType.AddItem)
-            {
-                if (string.IsNullOrWhiteSpace(s.Text)) return Results.BadRequest("Name the item.");
-                var storeBrand = (await db.Profiles.AsNoTracking().FirstOrDefaultAsync())?.StoreBrandByDefault ?? true;
-                // Straight onto the list that is there, because building it again would clear what was checked off.
-                var list = await db.ShoppingLists.Include(l => l.Lines).Where(l => l.MealPlanId == id)
-                    .OrderByDescending(l => l.GeneratedAt).FirstOrDefaultAsync();
-                if (list is not null && ShoppingListConsolidator.AddRequested(list.Lines, s.Text, storeBrand) is { } line)
-                    db.ShoppingListLines.Add(line);
-            }
+            if (s.Type == SuggestionType.AddItem && string.IsNullOrWhiteSpace(s.Text)) return Results.BadRequest("Name the item.");
             db.PlanSuggestions.Add(s);
-            await db.SaveChangesAsync();
+            await BuildingList.WaitAsync();   // or a list that is updated right now would get the item a second time
+            try
+            {
+                if (s.Type == SuggestionType.AddItem)
+                {
+                    var storeBrand = (await db.Profiles.AsNoTracking().FirstOrDefaultAsync())?.StoreBrandByDefault ?? true;
+                    // Straight onto the list that is there: only now is it known that somebody wants it although it may be checked off.
+                    var list = await db.ShoppingLists.Include(l => l.Lines).Where(l => l.MealPlanId == id)
+                        .OrderByDescending(l => l.GeneratedAt).FirstOrDefaultAsync();
+                    if (list is not null && ShoppingListConsolidator.AddRequested(list.Lines, s.Text!, storeBrand) is { } line)
+                        db.ShoppingListLines.Add(line);
+                }
+                await db.SaveChangesAsync();
+            }
+            finally { BuildingList.Release(); }
             updates.Changed(id);
             return Results.Ok(new { s.Id });
         });

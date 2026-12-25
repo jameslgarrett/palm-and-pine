@@ -98,7 +98,7 @@ public static partial class ShoppingListConsolidator
     /// <summary>
     /// Making the list again must not undo what people are doing in the store. An item keeps its id, so that a tick which is
     /// still on its way finds it, and it keeps who is getting it and who got it. Somebody has to get it again only when the
-    /// plan now needs another amount, or when it is in <paramref name="askedAgain"/>.
+    /// plan now needs more of it, or when it is in <paramref name="askedAgain"/>.
     /// </summary>
     public static void KeepShopping(List<ShoppingListLine> lines, IEnumerable<ShoppingListLine> before, ISet<ShoppingListLine> askedAgain)
     {
@@ -106,10 +106,86 @@ public static partial class ShoppingListConsolidator
         {
             if (lines.Find(l => l.Name == old.Name && l.Store == old.Store) is not { } line) continue;
             line.Id = old.Id;
-            if (old.GotByMemberId is not null && (line.Amount != old.Amount || askedAgain.Contains(line))) continue;
+            if (old.GotByMemberId is not null && (NeedsMore(old.Amount, line.Amount) || askedAgain.Contains(line))) continue;
             line.ClaimedByMemberId = old.ClaimedByMemberId;
             if (old.GotByMemberId is { } member) (line.AlreadyHave, line.GotByMemberId) = (true, member);
         }
+    }
+
+    /// <summary>
+    /// Changes the lines of a list into what the plan needs now, and leaves alone what people did with them. An item that is
+    /// checked off has to be bought again only when the plan needs more of it, or when it is in <paramref name="askedAgain"/>.
+    /// </summary>
+    /// <param name="wanted">The lines that a new list would have.</param>
+    /// <param name="known">Wanted lines of which the caller knows already which line of the list they are.</param>
+    /// <param name="stays">Whether a line stays on the list although nothing needs it any more.</param>
+    /// <returns>For every wanted line the one on the list, which is itself when it is new, and the lines to take off the list.</returns>
+    public static (Dictionary<ShoppingListLine, ShoppingListLine> OnList, List<ShoppingListLine> Gone) Follow(
+        IEnumerable<ShoppingListLine> lines, List<ShoppingListLine> wanted, IReadOnlyDictionary<ShoppingListLine, ShoppingListLine> known,
+        ISet<ShoppingListLine> askedAgain, Func<ShoppingListLine, bool> stays)
+    {
+        var onList = known.ToDictionary();
+        var left = lines.Except(known.Values).ToList();
+        // The same name first. But the name can change with the recipe that comes first ("Tomato", "Fresh tomatoes"), and the
+        // store with the amount.
+        foreach (var isSame in (Func<ShoppingListLine, ShoppingListLine, bool>[])
+            [(a, b) => a.Store == b.Store && a.Name == b.Name, (a, b) => a.Store == b.Store && IsSameThing(a, b), IsSameThing])
+            foreach (var line in wanted.Where(w => !onList.ContainsKey(w) && w.Name != Photo))
+                if (left.Find(l => isSame(l, line)) is { } old)
+                {
+                    onList[line] = old;
+                    left.Remove(old);
+                }
+
+        foreach (var (now, line) in onList)
+        {
+            var checkedOff = line.AlreadyHave && !now.AlreadyHave;   // by a person, not because it is a pantry staple
+            if (askedAgain.Contains(now) || (checkedOff && NeedsMore(line.Amount, now.Amount)))
+            {
+                line.BuyAgain();
+                checkedOff = false;
+            }
+            (line.Name, line.Category) = (now.Name, now.Category);
+            (line.IsStoreBrand, line.OnlyNeededItems) = (now.IsStoreBrand, now.OnlyNeededItems);
+            // What was bought stays what it was. Otherwise a gallon of milk would turn into the cup that is needed now, and
+            // have to be bought again when the plan is changed back.
+            if (!checkedOff) (line.Amount, line.Store) = (now.Amount, now.Store);
+        }
+        foreach (var line in wanted) onList.TryAdd(line, line);
+        return (onList, left.FindAll(l => !stays(l)));
+    }
+
+    /// <summary>The name of every item that was sent as a photo, whatever is in it.</summary>
+    private const string Photo = "(photo)";
+
+    private static bool IsSameThing(ShoppingListLine a, ShoppingListLine b) =>
+        NormalizeName(a.Name) is { Length: > 0 } name && name == NormalizeName(b.Name);
+
+    /// <summary>
+    /// Whether what was bought for the first amount is not enough for the second one. Amounts that can't be compared count as
+    /// more, because an item too many on the list is better than one that is missing in the kitchen.
+    /// </summary>
+    public static bool NeedsMore(string? before, string? now)
+    {
+        if (string.IsNullOrWhiteSpace(now) || now == before) return false;
+        var had = Parts(before);
+        return !Parts(now).TrueForAll(part => had.Exists(h => Covers(h, part)));
+    }
+
+    /// <summary>Takes apart what <see cref="MergeAmounts"/> made: "2 × 2-3 sprigs + 1 tbsp" is twice "2-3 sprigs" and once "1 tbsp".</summary>
+    private static List<(double Times, string Each)> Parts(string? amount) =>
+    [
+        .. (amount ?? "").Split(" + ", StringSplitOptions.RemoveEmptyEntries).Select(part =>
+            part.Split(" × ", 2) is [var times, var each] && double.TryParse(times, CultureInfo.InvariantCulture, out var n) ? (n, each)
+            : part[0] == 'x' && double.TryParse(part[1..], CultureInfo.InvariantCulture, out n) ? (n, "")
+            : (1, part)),
+    ];
+
+    private static bool Covers((double Times, string Each) had, (double Times, string Each) needed)
+    {
+        if (Parse(had.Each) is { } h && Parse(needed.Each) is { } n && (h.unit == n.unit || (Family(h.unit) == Family(n.unit) && Family(h.unit) != "other")))
+            return had.Times * h.qty * BaseFactor(h.unit) + 0.001 >= needed.Times * n.qty * BaseFactor(n.unit);
+        return had.Each == needed.Each && had.Times >= needed.Times;
     }
 
     private static ShoppingListLine? Find(List<ShoppingListLine> lines, string text) =>

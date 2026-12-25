@@ -37,7 +37,7 @@ Filter by protein, total time, or a family member's favorites.
   [last-minute items](groceries.md#add-something-else). **Delete Week & Start Over** leaves the week empty, also when it
   was planned more than once. Either way, recipes stay in your library.
 
-After any change, tap **Refresh** on the [grocery list](groceries.md). It does not follow the plan by itself.
+The [grocery list](groceries.md) follows every change by itself.
 
 ## Review it with the family
 

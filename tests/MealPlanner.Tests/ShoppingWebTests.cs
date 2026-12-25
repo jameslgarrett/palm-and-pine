@@ -169,6 +169,37 @@ public sealed class ShoppingWebTests(MealPlannerApp app)
     }
 
     [Fact]
+    public async Task A_meal_swapped_at_home_changes_the_list_in_the_store()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
+        var soup = await RecipeEditingTests.AddAsync(trip.Demo, new("Shopping Trip Soup")
+        {
+            Ingredients = [new("Leeks", "3", "Produce"), new("Milk", "1 cup", "Refrigerated"), new("Bread", "1 loaf", "Bread")],
+        });
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var (home, store) = (await Browser.SignInAsync(browser, app), await OpenGroceriesAsync(browser, trip.RobinsEmail));
+        foreach (var name in new[] { "Milk", "Feta" }) await Item(store, name).GetByRole(AriaRole.Checkbox).CheckAsync();
+        await Assertions.Expect(store.GetByText("5 to buy · 2 in the cart · 0 already have")).ToBeVisibleAsync();
+        await Browser.SaveWholePageAsync(store, "list-follows-1-in-the-store");
+
+        await home.GetByRole(AriaRole.Link, new() { Name = "Meals", Exact = true }).ClickAsync();
+        await home.GetByRole(AriaRole.Button, new() { NameRegex = new("^Swap .*Shopping Trip Salad") }).ClickAsync();
+        await home.GetByRole(AriaRole.Dialog).GetByText("Shopping Trip Soup").ClickAsync();
+        await Assertions.Expect(home.GetByText("Swapped to Shopping Trip Soup")).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(home, "list-follows-2-swapped-at-home");
+
+        await Assertions.Expect(store.GetByText("2 to buy · 2 in the cart · 0 already have")).ToBeVisibleAsync();
+        await Assertions.Expect(Item(store, "Leeks")).ToBeVisibleAsync();
+        await Assertions.Expect(Item(store, "Lettuce")).ToHaveCountAsync(0);
+        await Assertions.Expect(Item(store, "Feta")).ToContainTextAsync("You got it");
+        await Assertions.Expect(Item(store, "Milk")).ToContainTextAsync("1 gallon");   // what is in the cart
+        await Browser.SaveWholePageAsync(store, "list-follows-3-new-list-in-the-store");
+        await trip.SwapAsync(trip.Recipe);   // so that the soup can be deleted
+        (await trip.Demo.DeleteAsync($"/api/recipes/{soup}", TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
     public async Task Someone_who_shops_alone_only_ticks_items_off()
     {
         await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
