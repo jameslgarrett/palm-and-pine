@@ -36,7 +36,7 @@ An older shortcut that sends `X-Tenant` and does not sign in is refused (401).
    Claude Desktop planning session via the `get_pending_camera_items` tool.
 
 ## How an item leaves the list
-An item joins the next grocery list that is made or refreshed, and is on one week's list at a time. It leaves when
+An item joins the grocery list of the next week by itself, and is on one week's list at a time. It leaves when
 someone ticks it off in **Groceries** or **Order**, or when Claude records an order that bought it (`record_order`). Until then it moves on
 to the next list once its week has begun. A photo has a line of its own, `(photo)`, which works the same way.
 

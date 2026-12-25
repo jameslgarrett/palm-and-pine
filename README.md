@@ -93,7 +93,8 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Live streaming progress** — generation/tweak shows what Claude is doing (searching → reviewing →
   composing), survives refresh/navigation, dismissible popup; one job per household (server-enforced lock).
 - **Tweak** the plan with plain text ("replace Tuesday dinner with salmon"); only that meal changes.
-- **Review** meals (per-day, who's away) and the **grocery list** (store → zone) as separate screens.
+- **Review** meals (per-day, who's away) and the **grocery list** (store → zone) as separate screens. The list follows every
+  change of the plan by itself, and keeps what was checked off.
 - **Shop together** — tag what you'll get, tick off what you got, and see on every phone at once what the others do
   (server-sent events, passed on by Redis). Ticks made without reception are sent later.
 - **Smart shopping list** — duplicate ingredients across the week are **consolidated into one

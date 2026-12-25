@@ -143,6 +143,7 @@ public sealed class McpTests(MealPlannerApp app)
 
         await CheckOffLineAsync(demo, planId, lines[0]);
         Assert.Single(await WaitingPhotosAsync(claude));
+        Assert.Equal(lines.Order(), (await PhotoLinesAsync(demo, planId)).Order());
         await CheckOffLineAsync(demo, planId, lines[1]);
         Assert.Empty(await WaitingPhotosAsync(claude));
     }

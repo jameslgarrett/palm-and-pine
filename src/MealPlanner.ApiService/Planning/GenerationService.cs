@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Channels;
+using MealPlanner.ApiService.Shopping;
 using Microsoft.Extensions.Caching.Distributed;
 
 namespace MealPlanner.ApiService.Planning;
@@ -109,6 +110,7 @@ public sealed class GenerationWorker(
     IServiceScopeFactory scopeFactory,
     GenerationStatus status,
     GenerationProgress progress,
+    ShoppingListUpdates groceries,
     ILogger<GenerationWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -123,7 +125,10 @@ public sealed class GenerationWorker(
                 using var scope = scopeFactory.CreateScope();
                 var planner = scope.ServiceProvider.GetRequiredService<IDraftPlanner>();
                 if (job.RefinePlanId is { } planId)
+                {
                     await planner.RefineAsync(job.TenantId, planId, job.Feedback ?? "", Report, stoppingToken);
+                    groceries.Changed(planId);
+                }
                 else
                     await planner.GenerateDraftAsync(job.TenantId, job.WeekStart, job.Instructions, Report, stoppingToken);
                 await Report("Done ✓");

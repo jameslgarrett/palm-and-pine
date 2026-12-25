@@ -26,8 +26,8 @@
 | An invitation link doesn't open on the other person's phone | A link with `.local` in it only works on your home Wi-Fi. [Make it at the remote address](household.md#let-someone-sign-in) |
 | Planning ends without a plan | Run `claude` in a terminal on the computer running the app and check that it is signed in. If it is, the [trace of the failed plan](aspire-tour.md#our-own-steps-in-a-trace) gives the reason |
 | A recipe site "didn't let Palm & Pine read that page" | The site refuses automated readers. Tap **Type It In**. The [link is kept](recipes.md#add-a-recipe) with the recipe |
-| A swapped meal's ingredients aren't on the grocery list | Tap **Refresh** on [Groceries](groceries.md) |
-| An item you added by voice is not on the grocery list | Tap **Refresh** on [Groceries](groceries.md#by-voice-or-camera), and look at the first week still to come |
+| A swapped meal's ingredients aren't on the grocery list | Look at the dates above the list: it may be another week's. The list of a week that is over only changes when you tap **Refresh** |
+| An item you added by voice is not on the grocery list | It is on [one week's list](groceries.md#by-voice-or-camera) at a time. Look at the first week still to come |
 | An item you added by voice comes back after you bought it | Check it off in **Groceries** or **Order** |
 | Groceries has no **I'll get it** buttons | Only one person in the household can sign in. [Invite the other one](household.md#let-someone-sign-in) |
 | Groceries says **No connection** | Keep the page open. It [sends your changes](groceries.md#without-reception) when it can reach the app again |
