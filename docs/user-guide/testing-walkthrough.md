@@ -225,7 +225,7 @@ This tests what the app does with an answer. Whether it runs the `claude` comman
 
 ### Run the unit tests
 
-Run all unit tests with this. It takes about 15 seconds:
+Run all unit tests with this. It takes about 25 seconds:
 
 ```bash
 dotnet test --project tests/MealPlanner.UnitTests

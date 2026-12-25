@@ -136,7 +136,14 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await SaveAsync(page, "change-password");
         await OpenAsync(page, "/admin", "Master Admin");
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Remove ") }).First.WaitForAsync();
+        await page.GetByText("Last backup:").WaitForAsync();
         await SaveAsync(page, "master-admin");
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Backup File" }));
+        await SaveAsync(page, "backups");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new(@"\d (KB|MB)$") }).First.ClickAsync();
+        await page.GetByText("Planned Weeks").WaitForAsync();
+        await SaveAsync(page, "restore-backup");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Change Nothing" }).ClickAsync();
     }
 
     /// <summary>Robin shops for the same list on another phone: one of them takes the meat, the other one the produce.</summary>
@@ -260,6 +267,12 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByText("mealplannerdb").First.WaitForAsync();
         await page.GetByText("Don't ask again").ClickAsync(); // a question about the dashboard itself, on every page
         await Save("dashboard-resources");
+
+        await page.GotoAsync("/resources/b2-bucket");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete value" }).WaitForAsync();
+        await page.WaitForTimeoutAsync(1000);
+        await Save("dashboard-parameter");
+        await page.GotoAsync("/");
 
         await Visible(page.GetByText("Overview")).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Graph", Exact = true }).ClickAsync();

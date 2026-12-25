@@ -71,7 +71,7 @@ your own copy. AI planning and ordering are switched off. Needs Google Chrome as
 dotnet test --project tests/MealPlanner.UnitTests
 ```
 
-Checks calculations and database queries in about 15 seconds.
+Checks calculations and database queries in about 25 seconds.
 
 **[Testing, step by step](docs/user-guide/testing-walkthrough.md)** walks through both, and through trying things by hand with the Aspire
 CLI and a stand-in for Claude, with code and pictures.
@@ -106,6 +106,8 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Ready to order** — check off what's on hand, then start the audited order run (logs store + brand + why).
 - **Apple HomeView** — an optional private kitchen link with tonight's recipe for Safari's step-by-step cooking view,
   a meal calendar feed, and a grocery list for Reminders. See `docs/homeview.md`.
+- **Backups** — download everything as one file, restore it on this or another computer, and have one a day sent to your own
+  Backblaze B2 storage. See [Backups](docs/user-guide/backups.md).
 - **Multi-tenant** — households, members with their own prefs/away-days, tenant switcher, master-admin section.
 - **Invitations** — a member makes a link for one family member, which works once and expires after 7 days.
 - **Favorites** per member; **profiles** with first/last name, editable email, password change, drag-and-drop avatar.

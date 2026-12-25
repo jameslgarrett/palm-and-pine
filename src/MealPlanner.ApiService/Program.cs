@@ -1,4 +1,5 @@
 using MealPlanner.ApiService;
+using MealPlanner.ApiService.Backups;
 using MealPlanner.ApiService.Endpoints;
 using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService.Scheduling;
@@ -75,6 +76,13 @@ builder.Services.AddSingleton<MealPlanner.ApiService.Planning.GenerationProgress
 builder.Services.AddSingleton<MealPlanner.ApiService.Planning.GenerationQueue>();
 builder.Services.AddHostedService<MealPlanner.ApiService.Planning.GenerationWorker>();
 
+// Backups of the whole database: to download, and every day to Backblaze B2 when somebody has set that up.
+builder.Services.Configure<BackblazeOptions>(builder.Configuration.GetSection("Backblaze"));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<BackblazeStore>();
+builder.Services.AddSingleton<BackupService>();
+builder.Services.AddHostedService<DailyBackup>();
+
 var app = builder.Build();
 
 app.MapDefaultEndpoints();
@@ -123,6 +131,9 @@ app.MapRecipeEditing();
 
 // Each member's own key for Claude Desktop.
 app.MapClaudeKey();
+
+// Backups of everything, for the master admin.
+app.MapBackups();
 
 // Sign-in-free recipe pages, calendar and grocery list behind the household's secret kitchen link (Apple HomeView).
 app.MapKitchen();
