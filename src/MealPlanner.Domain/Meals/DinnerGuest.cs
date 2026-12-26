@@ -6,6 +6,8 @@ namespace MealPlanner.Domain.Meals;
 /// <summary>What a guest likes and can't eat, and whether that comes from their own account.</summary>
 public sealed record GuestPreferences(IReadOnlyList<string> Likes, IReadOnlyList<string> Dislikes, IReadOnlyList<string> DietaryRestrictions, bool FromAccount)
 {
+    public bool SaysSomething => Likes.Count + Dislikes.Count + DietaryRestrictions.Count > 0;
+
     /// <summary>21 or older, so wine, beer and cocktails can be suggested for a table they sit at.</summary>
     public bool IsOfDrinkingAge { get; init; }
 

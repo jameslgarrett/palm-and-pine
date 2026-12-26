@@ -42,6 +42,7 @@
 | A dev tunnel's address doesn't let you in | Sign in there with the Microsoft or GitHub account that owns the tunnel. Your Palm & Pine sign-in comes after that |
 | A voice or camera shortcut stopped adding items | It has to [sign in first](../apple-shortcut.md#first-in-both-shortcuts-sign-in), with your current password |
 | The phone can't open `http://<computer-name>.local:18115` | Use the same Wi-Fi as the computer, and allow Node through its firewall |
+| Claude says it can't send the photo you gave it | In a chat, Claude often can't pass a photo on to a tool. Add it in the [recipe's form](recipes.md#use-your-own-photo), or ask a [Claude with a command line](claude-desktop.md#a-photo-for-a-recipe) |
 | Claude Desktop can't reach Palm & Pine | Check that the app is running. If it is, your key was replaced or turned off: [connect it again](claude-desktop.md#connect-it) |
 | **Master Admin** has a red line under **Backblaze B2** | The last backup didn't arrive, and the line says why. After changing a [`b2-` value](backups.md#every-day-to-backblaze-b2), restart `apiservice` |
 | "This backup was made by a newer version" | [Update](backups.md#restore-one) this copy of the app, then restore it |

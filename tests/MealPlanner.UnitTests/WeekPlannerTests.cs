@@ -151,6 +151,6 @@ public sealed class WeekPlannerTests(EmptyDatabase database) : IClassFixture<Emp
     private static WeekPlanner Planner(AppDbContext db, IMealWriter writer)
     {
         var (settings, web) = (new ConfigurationManager(), new PublicWebReader(new ConfigurationManager(), NullLogger<PublicWebReader>.Instance));
-        return new(db, writer, new RecipeImageEnricher(web), new HouseholdCalendars(db, web, settings, NullLogger<HouseholdCalendars>.Instance), NullLogger<WeekPlanner>.Instance);
+        return new(db, writer, new RecipeImageEnricher(web), new HouseholdCalendars(db, web, settings, NullLogger<HouseholdCalendars>.Instance), settings, NullLogger<WeekPlanner>.Instance);
     }
 }

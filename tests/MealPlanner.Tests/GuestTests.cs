@@ -152,6 +152,49 @@ public sealed class GuestTests(MealPlannerApp app)
         Assert.Equal((true, JsonValueKind.Null), (empty.GetProperty("connected").GetBoolean(), empty.GetProperty("ownProfile").ValueKind));
     }
 
+    /// <summary>Somebody who never filled in their card at home must not lose the allergy that is typed in here.</summary>
+    [Fact]
+    public async Task An_account_that_says_nothing_hides_nothing()
+    {
+        var (hosts, guests) = (await app.SeedAsync(Scenario.PlannedWeek), await app.SeedAsync(Scenario.PlannedWeek));
+        using var host = await app.SignInAsync(hosts.Email, hosts.Password);
+        using var kim = await app.SignInAsync(guests.Email, guests.Password);
+        var guest = await AddAsync(host, "Kim", restrictions: ["No nuts"]);
+        await SayAtHomeAsync(kim);
+
+        var connected = await ReadAsync(await ConnectAsync(kim, await LinkAsync(host, guest)));
+
+        Assert.Equal((true, JsonValueKind.Null), (connected.GetProperty("connected").GetBoolean(), connected.GetProperty("ownProfile").ValueKind));
+        Assert.Equal(["No nuts"], Words(connected, "dietaryRestrictions"));
+        await SayAtHomeAsync(kim, likes: ["Curry"]);   // from now on it does say something
+        Assert.Equal(["Curry"], Words((await GuestAsync(host, guest)).GetProperty("ownProfile"), "likes"));
+    }
+
+    /// <summary>What an account says about its owner is theirs, so they can take it back when the link has long ended.</summary>
+    [Fact]
+    public async Task A_guest_can_stop_sharing_their_profile_without_the_link()
+    {
+        var (hosts, guests) = (await app.SeedAsync(Scenario.PlannedWeek), await app.SeedAsync(Scenario.PlannedWeek));
+        using var host = await app.SignInAsync(hosts.Email, hosts.Password);
+        using var kim = await app.SignInAsync(guests.Email, guests.Password);
+        var guest = await AddAsync(host, "Kim");
+        await SayAtHomeAsync(kim, likes: ["Curry"]);
+        Assert.Empty((await kim.GetFromJsonAsync<JsonElement>("/api/me/guest-of", Ct)).EnumerateArray());
+        (await ConnectAsync(kim, await LinkAsync(host, guest))).EnsureSuccessStatusCode();
+        (await host.DeleteAsync($"/api/guests/{guest}/link", Ct)).EnsureSuccessStatusCode();
+
+        var at = Assert.Single((await kim.GetFromJsonAsync<JsonElement>("/api/me/guest-of", Ct)).EnumerateArray());
+        Assert.Equal((guest, hosts.Household), (at.GetProperty("id").GetGuid(), at.GetProperty("household").GetString()));
+        Assert.Empty((await host.GetFromJsonAsync<JsonElement>("/api/me/guest-of", Ct)).EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await host.DeleteAsync($"/api/me/guest-of/{guest}", Ct)).StatusCode);   // only Kim can
+        Assert.True((await GuestAsync(host, guest)).GetProperty("connected").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await kim.DeleteAsync($"/api/me/guest-of/{guest}", Ct)).StatusCode);
+        var after = await GuestAsync(host, guest);
+        Assert.Equal((false, JsonValueKind.Null), (after.GetProperty("connected").GetBoolean(), after.GetProperty("ownProfile").ValueKind));
+        Assert.Empty((await kim.GetFromJsonAsync<JsonElement>("/api/me/guest-of", Ct)).EnumerateArray());
+    }
+
     [Fact]
     public async Task Dinner_is_planned_cooked_and_bought_for_the_guests_too()
     {

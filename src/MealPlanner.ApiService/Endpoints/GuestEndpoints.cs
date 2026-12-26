@@ -145,6 +145,23 @@ public static class GuestEndpoints
             return Results.Ok(await InvitationAsync(db, guest, ctx, cfg, ct));
         }).RequireAuthorization();
 
+        // Where somebody's own profile is used. A link ends after a while, and being able to stop this must not end with it.
+        var guestOf = app.MapGroup("/api/me/guest-of").RequireAuthorization();
+
+        guestOf.MapGet("", async (AppDbContext db, HttpContext ctx, CancellationToken ct) =>
+        {
+            var account = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+            return await db.Guests.IgnoreQueryFilters().Where(g => g.IdentityUserId == account)
+                .Join(db.Households, g => g.TenantId, h => h.Id, (g, h) => new { g.Id, household = h.Name }).OrderBy(g => g.household).ToListAsync(ct);
+        });
+
+        guestOf.MapDelete("/{id:guid}", async (AppDbContext db, HttpContext ctx, Guid id, CancellationToken ct) =>
+        {
+            var account = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+            return await db.Guests.IgnoreQueryFilters().Where(g => g.Id == id && g.IdentityUserId == account)
+                .ExecuteUpdateAsync(g => g.SetProperty(x => x.IdentityUserId, (string?)null), ct) > 0 ? Results.NoContent() : Results.NotFound();
+        });
+
         return app;
     }
 

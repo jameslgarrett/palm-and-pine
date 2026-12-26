@@ -26,6 +26,9 @@ public abstract record PlanRequest(DateOnly WeekStart, HouseholdProfile? Profile
 
     /// <summary>Who comes for dinner this week, once for each evening they come.</summary>
     public IReadOnlyList<DinnerGuest> Guests { get; init; } = [];
+
+    /// <summary>Food that is in the house already. No other week's plan uses it.</summary>
+    public IReadOnlyList<UseUpItem> UseUp { get; init; } = [];
 }
 
 /// <param name="Recent">Names of the meals to avoid repeating.</param>

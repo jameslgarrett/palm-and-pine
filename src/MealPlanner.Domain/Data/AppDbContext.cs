@@ -48,7 +48,12 @@ public sealed class AppDbContext : DbContext
     public DbSet<RecipePhoto> RecipePhotos => Set<RecipePhoto>();
     public DbSet<CookedDay> CookedDays => Set<CookedDay>();
     public DbSet<HouseholdCalendar> HouseholdCalendars => Set<HouseholdCalendar>();
+    public DbSet<UseUpItem> UseUpItems => Set<UseUpItem>();
     public DbSet<PlanRevision> PlanRevisions => Set<PlanRevision>();
+
+    /// <summary>The plan that counts for each week. Planning a week again keeps its earlier plans, which nobody sees any more.</summary>
+    public IQueryable<MealPlan> CurrentPlans => MealPlans.AsNoTracking().Where(p => p.Status != PlanStatus.Archived
+        && !MealPlans.Any(newer => newer.TenantId == p.TenantId && newer.WeekStart == p.WeekStart && newer.Status != PlanStatus.Archived && newer.CreatedAt > p.CreatedAt));
 
     /// <summary>
     /// What people typed in "Add a Last-Minute Item" for a week. It goes with the week and not with one plan, so it stays
@@ -111,15 +116,16 @@ public sealed class AppDbContext : DbContext
 
     /// <summary>
     /// What counts for each of these guests: what they keep about themselves as a family member anywhere, once they connected
-    /// their account, and otherwise what was typed in for them here. An account that is in no household has nothing to bring.
+    /// their account, and otherwise what was typed in for them here. That also counts when the account says nothing: an empty card
+    /// at home must not hide the allergy that somebody typed in here.
     /// </summary>
     public async Task<Dictionary<Guid, GuestPreferences>> GuestPreferencesAsync(IReadOnlyCollection<Guest> guests, CancellationToken ct = default)
     {
         var accounts = guests.Select(g => g.IdentityUserId).OfType<string>().Distinct().ToList();
         var asMember = accounts.Count == 0 ? null
             : (await Members.IgnoreQueryFilters().AsNoTracking().Where(m => accounts.Contains(m.IdentityUserId!)).ToListAsync(ct)).ToLookup(m => m.IdentityUserId!);
-        return guests.ToDictionary(g => g.Id, g => g.IdentityUserId is { } account && asMember![account].ToList() is { Count: > 0 } theirs
-            ? GuestPreferences.OfAccount(theirs) : GuestPreferences.TypedIn(g));
+        return guests.ToDictionary(g => g.Id, g => g.IdentityUserId is { } account && GuestPreferences.OfAccount([.. asMember![account]]) is { SaysSomething: true } own
+            ? own : GuestPreferences.TypedIn(g));
     }
 
     /// <summary>What is cooked for one meal, which can be an earlier meal that it is the leftovers of.</summary>
@@ -140,14 +146,39 @@ public sealed class AppDbContext : DbContext
     /// </summary>
     public async Task<ILookup<Guid, DateOnly>> CookedDaysAsync(DateOnly today, Guid? recipeId = null, CancellationToken ct = default)
     {
+        var plans = CurrentPlans;
         var said = CookedDays.AsNoTracking().Where(c => recipeId == null || c.RecipeId == recipeId);
         var planned = MealPlanEntries.AsNoTracking().Where(e => (recipeId == null || e.RecipeId == recipeId)
-            && !e.IsLeftover && e.Date < today && e.MealPlan!.Status != PlanStatus.Archived
-            && !MealPlans.Any(p => p.WeekStart == e.MealPlan.WeekStart && p.Status != PlanStatus.Archived && p.CreatedAt > e.MealPlan.CreatedAt)
+            && !e.IsLeftover && e.Date < today && plans.Any(p => p.Id == e.MealPlanId)
             && !said.Any(c => c.RecipeId == e.RecipeId && c.Date == e.Date && !c.WasCooked));
         var days = await planned.Select(e => new { e.RecipeId, e.Date })
             .Union(said.Where(c => c.WasCooked).Select(c => new { c.RecipeId, c.Date })).ToListAsync(ct);
         return days.OrderByDescending(d => d.Date).ToLookup(d => d.RecipeId, d => d.Date);
+    }
+
+    /// <summary>
+    /// The food to use up, with the meal that needs each. It includes what is gone (see <see cref="FoodAtHome.IsGone"/>).
+    /// </summary>
+    /// <param name="planning">A week that is being planned: what its meals from today on use is free again.</param>
+    public async Task<List<FoodAtHome>> FoodAtHomeAsync(Guid tenantId, DateOnly today, DateOnly? planning = null, CancellationToken ct = default)
+    {
+        var items = await UseUpItems.IgnoreQueryFilters().AsNoTracking().Where(i => i.TenantId == tenantId).OrderBy(i => i.CreatedAt).ToListAsync(ct);
+        if (items.Count == 0) return [];
+
+        var (since, plans) = (items.Min(i => i.Since), CurrentPlans);
+        var meals = await MealPlanEntries.IgnoreQueryFilters().AsNoTracking().Include(e => e.Recipe!.Ingredients)
+            .Where(e => e.TenantId == tenantId && !e.IsLeftover && e.Date >= since && plans.Any(p => p.Id == e.MealPlanId)
+                && (planning == null || e.Date < today || e.MealPlan!.WeekStart != planning)
+                && !CookedDays.Any(c => c.TenantId == tenantId && c.RecipeId == e.RecipeId && c.Date == e.Date && !c.WasCooked))
+            .ToListAsync(ct);
+        return FoodAtHome.Of(items, meals);
+    }
+
+    /// <summary>How much of a thing on this plan's grocery list is at home, or null when it has to be bought.</summary>
+    public async Task<Func<string, string?>> AtHomeAsync(Guid planId, DateOnly today, CancellationToken ct = default)
+    {
+        var here = (await FoodAtHomeAsync(CurrentTenantId, today, ct: ct)).FindAll(f => f.Meal?.MealPlanId == planId && !f.IsGone(today));
+        return name => here.Find(f => GroceryName.IsSameThing(f.Item.Name, name))?.HowMuch;
     }
 
     /// <summary>Referenced by the per-entity tenant query filter; re-evaluated per query.</summary>
@@ -287,6 +318,12 @@ public sealed class AppDbContext : DbContext
         {
             e.Property(c => c.Name).HasMaxLength(100);
             e.Property(c => c.Address).HasMaxLength(2000);
+        });
+
+        modelBuilder.Entity<UseUpItem>(e =>
+        {
+            e.Property(i => i.Name).HasMaxLength(100);
+            e.Property(i => i.Amount).HasMaxLength(50);
         });
 
         modelBuilder.Entity<CookedDay>(e =>

@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MealPlanner.Domain.Data.Migrations;
 
 [DbContext(typeof(AppDbContext))]
-[Migration("20261226154055_Drinks")]
-partial class _20261226154055_Drinks
+[Migration("20261226191621_Drinks")]
+partial class _20261226191621_Drinks
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1244,6 +1244,38 @@ partial class _20261226154055_Drinks
                 b.HasKey("Id");
 
                 b.ToTable("Staples");
+            });
+
+        modelBuilder.Entity("MealPlanner.Domain.Entities.UseUpItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Amount")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<DateOnly>("Since")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("UseUpItems");
             });
 
         modelBuilder.Entity("MealPlanner.Domain.Entities.ClaudeKey", b =>

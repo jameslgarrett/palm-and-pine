@@ -95,14 +95,16 @@ public static partial class KitchenEndpoints
         });
 
         // What's left to buy, one item per line, for an Apple Shortcut that adds each line to Reminders.
-        kitchen.MapGet("/groceries.txt", async (string token, AppDbContext db, TenantContext tenant, CancellationToken ct) =>
+        kitchen.MapGet("/groceries.txt", async (string token, AppDbContext db, TenantContext tenant, IConfiguration cfg, CancellationToken ct) =>
         {
             if (await ResolveAsync(token, db, tenant, ct) is null) return Results.NotFound();
             var planId = await db.MealPlans.AsNoTracking().Where(p => p.Status != PlanStatus.Archived)
                 .OrderByDescending(p => p.WeekStart).ThenByDescending(p => p.CreatedAt).Select(p => (Guid?)p.Id).FirstOrDefaultAsync(ct);
             var list = planId is { } pid ? await ApiEndpoints.GetOrBuildShoppingListAsync(db, pid, rebuild: false) : null;
-            var lines = (list?.lines ?? []).Where(l => !l.AlreadyHave).OrderBy(l => l.Category).ThenBy(l => l.Name)
-                .Select(l => string.IsNullOrWhiteSpace(l.Amount) ? l.Name : $"{l.Name} ({l.Amount})");
+            var atHome = await db.AtHomeAsync(planId ?? Guid.Empty, KitchenClock.Today(cfg[KitchenClock.Setting]), ct);
+            var lines = (list?.lines ?? []).Where(l => !l.AlreadyHave).OrderBy(l => l.Category).ThenBy(l => l.Name).Select(l =>
+                string.Join(", ", new[] { l.Amount, atHome(l.Name) is { } some ? $"{some} at home" : null }.Where(about => !string.IsNullOrWhiteSpace(about))) is { Length: > 0 } about
+                    ? $"{l.Name} ({about})" : l.Name);
             return Results.Text(string.Join("\n", lines), "text/plain; charset=utf-8");
         });
 

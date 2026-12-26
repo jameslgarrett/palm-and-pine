@@ -49,7 +49,7 @@ button says **Use Your Own Photo**. Take a photo, or choose one that you have. O
 **Save Recipe**.
 
 Your photo shows wherever the recipe does, also on the [kitchen display](kitchen-display.md). **Remove Photo** brings back the
-picture from the web page, if there was one.
+picture from the web page, if there was one. [Claude](claude-desktop.md#a-photo-for-a-recipe) can add a photo from a file too.
 
 - **Where and when you took it isn't kept.** Phones often save that inside a photo. The app makes a smaller copy before it sends
   the photo, and leaves it out.

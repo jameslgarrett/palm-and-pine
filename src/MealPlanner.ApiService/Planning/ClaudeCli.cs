@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace MealPlanner.ApiService.Planning;
 
@@ -28,6 +29,11 @@ internal static class ClaudeCli
         if (stream) { psi.ArgumentList.Add("--verbose"); psi.ArgumentList.Add("--include-partial-messages"); }
         psi.ArgumentList.Add("--json-schema");
         psi.ArgumentList.Add(schema);
+        // It reads web pages and what guests typed, so it has only the tools it needs. Allowing some takes away no others: without
+        // this, it could also use whatever the owner of this computer allows Claude for their own work, and their connectors.
+        psi.ArgumentList.Add("--tools");
+        psi.ArgumentList.Add(Regex.Replace(allowedTools ?? "", @"\([^)]*\)", ""));   // names only, without what each is allowed for
+        psi.ArgumentList.Add("--strict-mcp-config");
         if (!string.IsNullOrWhiteSpace(allowedTools)) { psi.ArgumentList.Add("--allowedTools"); psi.ArgumentList.Add(allowedTools); }
         if (!string.IsNullOrWhiteSpace(opt.Model)) { psi.ArgumentList.Add("--model"); psi.ArgumentList.Add(opt.Model); }
         return psi;

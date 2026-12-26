@@ -14,7 +14,7 @@ cook-mode, review, and ordering.
 
 - **Backend:** Aspire (C# only), ASP.NET Core Minimal APIs, EF Core + PostgreSQL, Redis.
 - **Frontend:** React + Vite + TypeScript + Tailwind (PWA). No Blazor.
-- **AI:** the planner runs the `claude` command on your computer, with the sign-in you gave it, and **streams progress**.
+- **AI:** the planner runs the `claude` command on your computer, with the sign-in you gave it and only its web tools, and **streams progress**.
   The app never sees or stores that sign-in, and the use counts toward your own Claude plan. Recipes are grounded in real
   pages via the CLI's WebSearch/WebFetch.
 - **MCP server:** exposes tools/prompts (recipe capture, planning, ordering) to Claude Desktop.
@@ -83,10 +83,14 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 
 - **Plan a week** — AI-generated from household + per-member preferences, or **hand-pick** meals
   (`/pick`) filtered by protein, cook time, title, and who favorited them.
+- **Repeat a week** — plan an empty week like an earlier one, without AI. The amounts follow who is home this time.
+- **Use up what's left** — list what is in the fridge or freezer. The next plan starts with it, and the grocery list says how
+  much is at home.
 - **Real recipes + images** — every meal is taken from a real recipe page; its source URL and
   `og:image` are saved. Recipes Claude finds but doesn't use are saved too (crawl time isn't wasted).
 - **Your own recipes** — save one from its link (the page's schema.org data fills in a form to check first), type one in, edit
-  or delete it, and give it a photo of your own. The server only opens public web addresses, also after redirects.
+  or delete it, and give it a photo of your own, in its form or through Claude. The server only opens public web addresses,
+  also after redirects.
 - **Leftovers** are plan *entries* that reuse a dinner's recipe (tagged "leftovers"), never separate recipes.
 - **The right amount** — each dinner is cooked and bought for the people who are home that day and for its leftovers. The
   grocery list and the cooking screen use the same number.
@@ -135,7 +139,8 @@ multi-household user switch between them. Everything under `/api` needs a sign-i
 without a household gets a 403 from everything but `/api/me`, `/api/my-tenants`, `/api/invitations` and `/api/notifications`. An account becomes a
 member only by accepting an invitation (`InvitationEndpoints.cs`). Two things work without that sign-in, each with a secret of
 its own: the [kitchen link](docs/homeview.md), which can only read, and the MCP server, which needs the
-[key a member made](docs/claude-desktop.md#your-key) for Claude Desktop. Nothing goes by a household's name alone.
+[key a member made](docs/claude-desktop.md#your-key) for Claude Desktop. With that key Claude can get a link that takes one
+photo for one recipe and is good for 15 minutes. Nothing goes by a household's name alone.
 The access token lasts an hour and the web app renews it with the refresh token, which lasts 14 days (the framework's
 defaults). `signIn.ts` does that for every request and every tab.
 

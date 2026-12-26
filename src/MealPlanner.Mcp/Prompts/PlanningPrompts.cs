@@ -16,12 +16,13 @@ public static class PlanningPrompts
         2. get_meeting_nights for the target week — those nights need easy crockpot or <=20-minute dinners.
         3. get_dinner_guests for the target week — those dinners are for more people, and must suit the guests too.
         4. get_recent_meals — avoid repeating anything from the last few weeks.
-        5. Plan DINNERS, and also LUNCHES (usually leftovers) and BREAKFASTS if the profile includes them. Without a
+        5. get_food_to_use_up — start with what has no meal yet, on the earliest days it fits.
+        6. Plan DINNERS, and also LUNCHES (usually leftovers) and BREAKFASTS if the profile includes them. Without a
            profile, plan dinners and lunches only.
-        6. For each recipe: call search_recipes first; if nothing fits, find one online and call upsert_recipe
+        7. For each recipe: call search_recipes first; if nothing fits, find one online and call upsert_recipe
            to save it (ingredients with categories + steps + servings + source URL) so it's instant next time.
-        7. Call save_plan with the week's entries (mark easy nights, and leftovers with the recipe of their dinner).
-        8. Tell the user the plan is saved as a Draft and will go to household review.
+        8. Call save_plan with the week's entries (mark easy nights, and leftovers with the recipe of their dinner).
+        9. Tell the user the plan is saved as a Draft and will go to household review.
 
         Keep it realistic: the diet in the profile, simple weeknight cooking, crockpot/microwave on meeting nights.
         """;
@@ -34,7 +35,7 @@ public static class PlanningPrompts
         1. get_needed_items and get_pending_camera_items; resolve camera items into named grocery items.
         2. build_shopping_list for the plan id — returns lines grouped by store (Walmart vs Sam's) and by category/zone.
         3. Present the PANTRY CHECK grouped by zone (Refrigerated, Spices, Bread, Snacks, Toiletries, etc.) so the user
-           can confirm what they already have one area at a time. Drop items they already have.
+           can confirm what they already have one area at a time. Say how much is "atHome". Drop items they already have.
         4. REMINDER (do not skip): if householdNotes in that answer says anything about ordering, such as a rewards site to
            click through first or how early to order, tell the user now.
         5. Use the Playwright MCP tools to build the Walmart cart from the remaining items (store-brand unless name-brand

@@ -1,7 +1,8 @@
 # Claude Desktop
 
 The app includes an MCP server, `mcp`, which lets Claude Desktop read and change your meal planning while you talk to it.
-It answers only someone who shows a key that a member of the household made.
+It answers only someone who shows a key that a member of the household made, with [one exception](#who-can-use-it) for
+sending a photo.
 
 ## Connect it
 
@@ -28,18 +29,46 @@ Do this on the computer that runs both the app and Claude Desktop. It needs Node
 
 Plans, recipes and lists made this way appear in the app right away, and the other way round.
 
+## A photo for a recipe
+
+A recipe can have [a photo of your own](recipes.md#use-your-own-photo), which shows instead of the picture from its web page.
+You add it in the recipe's form, or you ask Claude: "Use `lemon-chicken.jpg` in my Pictures folder as the photo of the lemon
+chicken." A recipe has one photo of its own, so a new one takes the place of the one it has. Claude can remove it again.
+
+How the photo gets to the app depends on what Claude can do where you use it.
+[Claude Desktop setup](../claude-desktop.md#weekly-use) says how to connect Claude Code with your key.
+
+| The photo is | Claude uses | Works in |
+| --- | --- | --- |
+| A file on your computer | `get_recipe_photo_upload_link`, then it sends the file to that link | Claude with a command line, such as Claude Code |
+| A small picture that a program already holds | `set_recipe_photo` with the picture itself | Scripts and other tools that call the MCP server |
+
+- **A photo that you only drop into a chat may not get there.** Claude sees it, but in a chat it often has no way to pass the
+  file itself on to a tool. If Claude says so, add the photo in the recipe's form.
+- **Only JPEG files of up to 5 MB.** Claude is told why the app refused another file, such as an iPhone's HEIC photo, and can
+  turn it into a JPEG first.
+- **The app keeps the photo as large as Claude sends it.** The form makes a photo smaller first, and here nothing does. Ask
+  Claude to do it for a large photo: 1600 pixels on its longest side is plenty.
+- **Where and when you took it isn't kept** here either. The app takes what the camera saved with the photo out of the file,
+  except which way up it is.
+- **A link takes one photo.** It is good for 15 minutes, and stops working once the recipe's photo has changed. Claude asks
+  for a new one when it needs to.
+- **For a picture on a web page,** give Claude the recipe's link. The page's picture comes with the recipe.
+
 ## The tools behind it
 
 | For | Tools |
 | --- | --- |
-| Knowing your household | `get_profile`, `get_staples`, `get_recent_meals`, `get_meeting_nights`, `get_dinner_guests` |
+| Knowing your household | `get_profile`, `get_staples`, `get_recent_meals`, `get_meeting_nights`, `get_dinner_guests`, `get_food_to_use_up` |
 | Recipes | `search_recipes`, `get_recipe`, `upsert_recipe` |
+| A recipe's own photo | `set_recipe_photo`, `get_recipe_photo_upload_link`, `remove_recipe_photo` |
 | Plans | `save_plan`, `review_meal_plan` |
 | Groceries and orders | `get_needed_items`, `get_pending_camera_items`, `build_shopping_list`, `review_grocery_list`, `record_order` |
 
 `get_meeting_nights` answers with the [busy evenings](household.md#busy-evenings) of a week. Without a connected calendar, Claude asks
 you about them. `get_dinner_guests` answers with the [guests](household.md#guests) who come for dinner that week, and what each of
 them likes, dislikes and can't eat.
+`get_food_to_use_up` is your list of [food to use up](planning.md#use-up-whats-left), with the meal that uses each.
 
 ## Who can use it
 
@@ -48,3 +77,7 @@ groceries. Don't share it: everyone in the household can make their own.
 
 **Replace Key** makes a new one, and **Turn Off Key** removes it. Both stop the old key at once. So does removing you from
 the household. Changing your password does not.
+
+One thing works without a key: the link that Claude gets, with your key, for sending a photo file. Whoever has that link can
+give that one recipe a photo, and nothing else. It shows nothing of your household: it answers with the recipe's name, and
+only once a photo has arrived.

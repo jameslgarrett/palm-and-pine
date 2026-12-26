@@ -4,6 +4,7 @@
 # With "Use http://…" in the last-minute instructions, the dinner comes from that page, as from one that Claude found.
 # "Leftovers on Tuesday" makes the dinner one for two people, with amounts, and the next day's lunch its leftovers.
 # When the prompt names dinner guests for the first day, the dinner is "Stand-In Feast for N", N being everyone at the table.
+# With food to use up, the dinner is another one, made of the first thing on that list.
 # "Pretend to fail" makes it answer the way `claude` does when nobody has signed in to it.
 case "$2" in *"Pretend to fail"*) echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'; exit 1 ;; esac
 # A request for drinks gets the same six, whatever the dish, the bar and the table are. It says the bar has every ingredient,
@@ -35,6 +36,9 @@ name='Stand-In Stew'
 table=$(printf '%s\n' "$2" | sed -n "s/^- $day ([A-Za-z]*) dinner: .* so \([0-9]*\) people at the table.*/\1/p" | head -n 1)
 [ -z "$table" ] || { name="Stand-In Feast for $table"; dinner="\"name\":\"$name\""; }
 [ -z "$page" ] || dinner="\"name\":\"Stand-In Dinner From a Page\",\"sourceUrl\":\"$page\""
+food=$(printf '%s\n' "$2" | sed -n 's/^Food in the house to use up first: \([^;(.]*\).*/\1/p' | sed 's/ *$//' | head -n 1)
+[ -z "$food" ] || name="Stand-In $food Stew"
+[ -z "$food" ] || dinner="\"name\":\"Stand-In $food Stew\",\"ingredients\":[{\"name\":\"$food\",\"amount\":\"1\",\"category\":\"Produce\"},{\"name\":\"Stock\",\"amount\":\"1 qt\",\"category\":\"PantryDry\"}],\"steps\":[\"Simmer everything.\"]"
 leftovers=
 case "$2" in *"Leftovers on Tuesday"*)
   tuesday=$(printf '%s\n' "$2" | sed -n 's/^- \([0-9-]*\) (Tuesday).*/\1/p' | head -n 1)
