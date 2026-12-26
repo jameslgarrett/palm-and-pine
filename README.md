@@ -102,7 +102,8 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Review** meals (per-day, who's away) and the **grocery list** (store → zone) as separate screens. The list follows every
   change of the plan by itself, and keeps what was checked off.
 - **Shop together** — tag what you'll get, tick off what you got, and see on every phone at once what the others do
-  (server-sent events, passed on by Redis). Ticks made without reception are sent later.
+  (server-sent events, passed on by Redis). Ticks made without reception are sent later. What nobody wants this week can be
+  **removed**, and put back.
 - **Smart shopping list** — duplicate ingredients across the week are **consolidated into one
   line with summed quantities** (unit-aware: tsp/tbsp/cup convert and add up; lb/oz too).
   Items are **re-categorized into real store zones** (Produce, Meat, Dairy, Spices, Pantry…),

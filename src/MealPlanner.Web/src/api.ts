@@ -203,13 +203,14 @@ export type ApplianceItem = { id: string; name: string }
 export type Shopper = { name: string; you: boolean }
 export type ShoppingItem = {
   id: string; name: string; amount?: string | null; storeBrand: boolean; alreadyHave: boolean; fromShortcut: boolean
-  claimedBy?: Shopper | null; gotBy?: Shopper | null
+  claimedBy?: Shopper | null; gotBy?: Shopper | null; removedBy?: Shopper | null
 }
 export type ShoppingCategory = { category: string; items: ShoppingItem[] }
 export type ShoppingStore = { store: string; categories: ShoppingCategory[] }
 export type ShoppingItemFull = ShoppingItem & { id: string; category: string; store: string; alreadyHave: boolean }
 // `readAt` tells which of two answers is the later one. `together`: more than one person can sign in to this household.
-export type ShoppingList = { listId: string; readAt: number; together: boolean; grouped: ShoppingStore[] }
+// `removed`: what somebody took off the list, and can put back.
+export type ShoppingList = { listId: string; readAt: number; together: boolean; grouped: ShoppingStore[]; removed: ShoppingStore[] }
 export type OrderDecision = { itemName: string; store: string; choseStoreBrand: boolean; price?: number | null; reason: string }
 export type OrderRun = { runId: string; status: string; startedAt: string; finishedAt?: string | null; summary?: string | null; decisions: OrderDecision[] }
 
@@ -290,6 +291,8 @@ export const api = {
     http<ShoppingList>(`/plans/${planId}/shopping-list/got`, { method: 'PUT', body: JSON.stringify({ lineId, got }), signal: AbortSignal.timeout(10_000) }),
   setClaims: (planId: string, lineIds: string[], claimed: boolean, takeOver: boolean) =>
     http<ShoppingList>(`/plans/${planId}/shopping-list/claims`, { method: 'PUT', body: JSON.stringify({ lineIds, claimed, takeOver }), signal: AbortSignal.timeout(10_000) }),
+  setRemoved: (planId: string, lineId: string, removed: boolean) =>
+    http<ShoppingList>(`/plans/${planId}/shopping-list/removed`, { method: 'PUT', body: JSON.stringify({ lineId, removed }), signal: AbortSignal.timeout(10_000) }),
   watchShoppingList: (planId: string, signal: AbortSignal) => events(`/plans/${planId}/shopping-list/live`, signal),
   startOrder: (planId: string) => http<{ runId: string }>(`/plans/${planId}/order`, { method: 'POST' }),
   orderRun: (planId: string) => http<OrderRun | undefined>(`/plans/${planId}/order`),

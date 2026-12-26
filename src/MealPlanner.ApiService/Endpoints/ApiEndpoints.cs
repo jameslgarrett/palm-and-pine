@@ -64,14 +64,17 @@ public static class ApiEndpoints
 
     // The weekly grocery list for a plan, as the plan is now. Everything that shows the list asks here, so it follows every
     // change of the plan, its recipes, the staples and the shortcut items, and nobody has to remember to update it.
-    // Rebuild starts it over: that also forgets what was checked off as being at home.
+    // Rebuild starts it over: that also forgets what was checked off as being at home. The lines don't include what somebody removed.
     internal static async Task<(Guid listId, List<ShoppingListLine> lines)?> GetOrBuildShoppingListAsync(
         AppDbContext db, Guid planId, bool rebuild)
     {
         // One at a time: a page that asks twice at once would otherwise build two lists, with the shortcut items on
         // the one nobody sees.
         await BuildingList.WaitAsync();
-        try { return await GetOrBuildShoppingListCoreAsync(db, planId, rebuild); }
+        try
+        {
+            return await GetOrBuildShoppingListCoreAsync(db, planId, rebuild) is var (id, lines) ? (id, lines.FindAll(l => l.RemovedAt is null)) : null;
+        }
         finally { BuildingList.Release(); }
     }
 
@@ -134,9 +137,10 @@ public static class ApiEndpoints
             foreach (var (item, line) in needed)
                 if (item.ShoppingListLine is { } on && on.ShoppingListId == existing.Id) known.TryAdd(line, on);
             // What somebody checked off stays, although nothing needs it any more: it is in the cart, or was a mistake to undo.
+            // What somebody removed stays too, or it would be back as soon as another change of the plan needs it again.
             var (onList, gone) = ShoppingListConsolidator.Follow(existing.Lines, lines, known,
                 askedAgain: needed.Where(n => n.Item.ShoppingListLine?.ShoppingListId != existing.Id).Select(n => n.Line).ToHashSet(),
-                stays: l => l.AlreadyHave && (l.GotByMemberId is not null || l.OnlyNeededItems || !IsPantry(l)));
+                stays: l => l.RemovedAt is not null || l.AlreadyHave && (l.GotByMemberId is not null || l.OnlyNeededItems || !IsPantry(l)));
             foreach (var line in onList.Values.Except(existing.Lines).ToList())
             {
                 line.ShoppingListId = existing.Id;

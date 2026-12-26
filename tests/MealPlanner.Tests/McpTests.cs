@@ -94,6 +94,31 @@ public sealed class McpTests(MealPlannerApp app)
         Assert.Equal(1, (await CallAsync(claude, "get_recipe", new() { ["id"] = recipe })).GetProperty("servings").GetInt32());
     }
 
+    [Fact]
+    public async Task Claude_does_not_buy_what_was_removed_from_the_list()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 5, 22));
+        await using var claude = await ConnectAsync("demo");
+        await trip.EditDishAsync(new("Tomatoes", "4", "Produce"), new("Fresh tomatoes, diced", "2", "Produce"), new("Milk", "1 gal", "Refrigerated"));
+        await ApiTests.AddLastMinuteItemAsync(trip.Demo, trip.Plan, "Candles");
+        foreach (var name in new[] { "Tomatoes", "Candles" }) await trip.RemoveAsync(trip.Robin, name);
+
+        foreach (var tool in new[] { "build_shopping_list", "review_grocery_list" })
+        {
+            var list = await CallAsync(claude, tool, new() { ["planId"] = trip.Plan });
+            Assert.Contains("Milk", list.GetProperty("grouped").GetRawText());
+            Assert.DoesNotContain("omato", list.GetProperty("grouped").GetRawText());
+            Assert.DoesNotContain("Candles", list.GetProperty("grouped").GetRawText());
+            Assert.Equal(["Candles", "Tomatoes"], list.GetProperty("removed").EnumerateArray().Select(name => name.GetString()).Order());
+        }
+        Assert.DoesNotContain("Candles", (await CallAsync(claude, "review_meal_plan", new() { ["weekStart"] = "2034-05-22" })).GetRawText());
+
+        // Claude made a new list, and the app goes on with that one.
+        Assert.Equal(["Milk"], (await trip.ItemsAsync(trip.Demo)).Keys);
+        Assert.Equal("6", (await trip.PutBackAsync(trip.Demo, "Tomatoes"))["Tomatoes"].GetProperty("amount").GetString());
+        Assert.Contains("Candles", (await trip.PutBackAsync(trip.Demo, "Candles")).Keys);
+    }
+
     private static readonly JsonSerializerOptions Readable = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     [Fact]

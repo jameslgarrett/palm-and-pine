@@ -13,11 +13,12 @@ namespace MealPlanner.ApiService.Shopping;
 
 /// <param name="ReadAt">When the server read it, in milliseconds. The page gets the list in several ways, and keeps the latest.</param>
 /// <param name="Together">More than one person can sign in to this household, so it makes sense to say who gets what.</param>
-public sealed record ShoppingListView(Guid ListId, long ReadAt, bool Together, List<ShoppingStoreView> Grouped);
+/// <param name="Removed">What somebody took off the list, and can put back.</param>
+public sealed record ShoppingListView(Guid ListId, long ReadAt, bool Together, List<ShoppingStoreView> Grouped, List<ShoppingStoreView> Removed);
 public sealed record ShoppingStoreView(string Store, List<ShoppingCategoryView> Categories);
 public sealed record ShoppingCategoryView(string Category, List<ShoppingItemView> Items);
 public sealed record ShoppingItemView(Guid Id, string Name, string? Amount, bool StoreBrand, bool AlreadyHave, bool FromShortcut,
-    ShopperView? ClaimedBy, ShopperView? GotBy);
+    ShopperView? ClaimedBy, ShopperView? GotBy, ShopperView? RemovedBy);
 public sealed record ShopperView(string Name, bool You);
 
 /// <summary>A week's grocery list, for several people who are shopping for it at the same time.</summary>
@@ -40,9 +41,12 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
         var (shoppers, together) = await ShoppersAsync(userId);
         ShopperView? Shopper(Guid? memberId) => memberId is { } id ? shoppers.GetValueOrDefault(id) : null;
 
-        return new(list.Id, readAt, together,
+        var removed = list.Lines.ToLookup(l => l.RemovedAt is not null);
+        return new(list.Id, readAt, together, Grouped(removed[false]), Grouped(removed[true]));
+
+        List<ShoppingStoreView> Grouped(IEnumerable<ShoppingListLine> lines) =>
         [
-            .. list.Lines.GroupBy(l => l.Store).OrderBy(store => store.Key.ToString()).Select(store => new ShoppingStoreView(store.Key.ToString(),
+            .. lines.GroupBy(l => l.Store).OrderBy(store => store.Key.ToString()).Select(store => new ShoppingStoreView(store.Key.ToString(),
             [
                 .. store.GroupBy(l => l.Category).OrderBy(category => category.Key.ToString()).Select(category => new ShoppingCategoryView(category.Key.ToString(),
                 [
@@ -50,10 +54,10 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
                     // move away under somebody's finger.
                     .. category.OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ThenBy(l => l.Id).Select(l => new ShoppingItemView(
                         l.Id, l.Name, l.Amount, l.IsStoreBrand, l.AlreadyHave, fromShortcut.Contains(l.Id),
-                        Shopper(l.ClaimedByMemberId), Shopper(l.GotByMemberId))),
+                        Shopper(l.ClaimedByMemberId), Shopper(l.GotByMemberId), Shopper(l.RemovedByMemberId))),
                 ])),
             ])),
-        ]);
+        ];
     }
 
     /// <summary>Everyone in the household, by the first name in their own profile, or else by their name under Family Members.</summary>
@@ -96,14 +100,51 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
         db.ShoppingListLines.Where(l => ids.Contains(l.Id) && l.ClaimedByMemberId == memberId)
             .ExecuteUpdateAsync(set => set.SetProperty(l => l.ClaimedByMemberId, (Guid?)null).SetProperty(l => l.UpdatedAt, now)));
 
+    /// <summary>
+    /// Takes an item off the list although the plan needs it, or puts it back. It stays off when the plan changes or when the
+    /// list is refreshed, until the plan needs more of it or somebody asks for it again.
+    /// </summary>
+    public async Task<bool> SetRemovedAsync(Guid planId, Guid lineId, bool removed, Guid memberId)
+    {
+        var name = await db.ShoppingListLines.Where(l => l.Id == lineId).Select(l => l.Name).FirstOrDefaultAsync();
+        var found = await ChangeAsync(planId, [lineId], async (_, now) =>
+        {
+            await db.ShoppingListLines.Where(l => l.Id == lineId && l.RemovedAt.HasValue != removed).ExecuteUpdateAsync(set => set
+                .SetProperty(l => l.RemovedAt, removed ? now : null)
+                .SetProperty(l => l.RemovedByMemberId, removed ? memberId : null)
+                .SetProperty(l => l.UpdatedAt, now));
+            // What somebody typed or sent with a shortcut is not wanted any more, so it must not turn up when the week is
+            // planned again, or on another week's list.
+            var (from, to) = removed ? (SuggestionStatus.Pending, SuggestionStatus.Rejected) : (SuggestionStatus.Rejected, SuggestionStatus.Pending);
+            await db.PlanSuggestions.Where(s => s.Type == SuggestionType.AddItem && s.Status == from && s.Text!.Trim().ToLower() == name!.ToLower()
+                    && db.MealPlans.Any(p => p.Id == planId && p.WeekStart == s.MealPlan!.WeekStart))
+                .ExecuteUpdateAsync(set => set.SetProperty(s => s.Status, to).SetProperty(s => s.UpdatedAt, now));
+            var (was, becomes) = removed ? (NeededItemStatus.Pending, NeededItemStatus.Dismissed) : (NeededItemStatus.Dismissed, NeededItemStatus.Pending);
+            await db.NeededItems.Where(n => n.ShoppingListLineId == lineId && n.Status == was)
+                .ExecuteUpdateAsync(set => set.SetProperty(n => n.Status, becomes).SetProperty(n => n.UpdatedAt, now));
+        }, removedToo: true);
+        if (!found || removed) return found;
+
+        // The plan may not need it any more. Whoever puts it back wants it anyway, just as if they had typed it.
+        if ((await ApiEndpoints.GetOrBuildShoppingListAsync(db, planId, rebuild: false))?.lines.Exists(l => l.Id == lineId) == false)
+        {
+            db.PlanSuggestions.Add(new() { MealPlanId = planId, Type = SuggestionType.AddItem, Text = name });
+            await db.SaveChangesAsync();
+            await ApiEndpoints.GetOrBuildShoppingListAsync(db, planId, rebuild: false);
+            updates.Changed(planId);
+        }
+        return true;
+    }
+
     /// <summary>Changes those of the lines that are on this plan's list, and tells everyone. Answers no when none of them is.</summary>
-    private async Task<bool> ChangeAsync(Guid planId, Guid[] lineIds, Func<List<Guid>, DateTimeOffset, Task> change)
+    private async Task<bool> ChangeAsync(Guid planId, Guid[] lineIds, Func<List<Guid>, DateTimeOffset, Task> change, bool removedToo = false)
     {
         // Not while the list is made again: that copies who gets what from the old list, and would miss this.
         await ApiEndpoints.BuildingList.WaitAsync();
         try
         {
-            var ids = await db.ShoppingListLines.Where(l => lineIds.Contains(l.Id) && l.ShoppingList!.MealPlanId == planId).Select(l => l.Id).ToListAsync();
+            var ids = await db.ShoppingListLines.Where(l => lineIds.Contains(l.Id) && l.ShoppingList!.MealPlanId == planId && (removedToo || l.RemovedAt == null))
+                .Select(l => l.Id).ToListAsync();
             if (ids.Count == 0) return false;
             await change(ids, DateTimeOffset.UtcNow);
         }
@@ -131,7 +172,7 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
                 db.ChangeTracker.Clear();   // open for as long as the page is, and would otherwise go by what it read before
                 await ApiEndpoints.GetOrBuildShoppingListAsync(db, planId, rebuild: false);
                 var list = await ReadAsync(planId, userId);
-                var now = JsonSerializer.Serialize(list?.Grouped);
+                var now = JsonSerializer.Serialize(new { list?.Grouped, list?.Removed });
                 yield return list is null || now == sent ? new(null, "ping") : new(list, "list");
                 sent = now;
                 await NextChangeAsync(changes, ct);

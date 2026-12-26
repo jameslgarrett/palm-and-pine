@@ -21,7 +21,8 @@ Do this on the computer that runs both the app and Claude Desktop. It needs Node
 - "Plan next week, and keep Wednesday quick." Start it with the prompt **plan-weekly-meals**.
 - "Save this recipe", with a link. You can also [add it in the app](recipes.md#add-a-recipe).
 - "Build the grocery list and go through it with me." Start it with the prompt **build-order**. Claude can then fill a store
-  cart in its own browser, and you place the order. Is there something you must not forget first, such as opening a rewards
+  cart in its own browser, and you place the order. What you [removed from the list](groceries.md#take-something-off-the-list)
+  isn't bought. Is there something you must not forget first, such as opening a rewards
   site? Write it in **Notes for the Planner** under [Household](household.md#preferences), and Claude reminds you. Tell Claude when you have, and it records what you bought. That also takes
   items you sent with a [voice or camera shortcut](groceries.md#by-voice-or-camera) off your lists.
 

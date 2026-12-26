@@ -348,8 +348,8 @@ public sealed class ApiTests(MealPlannerApp app)
     internal static async Task<Dictionary<string, JsonElement>> GroceriesAsync(HttpClient client, Guid planId, bool rebuild = false) =>
         ItemsByName(await client.GetFromJsonAsync<JsonElement>($"/api/plans/{planId}/shopping-list?rebuild={rebuild}", Ct));
 
-    internal static Dictionary<string, JsonElement> ItemsByName(JsonElement list) =>
-        list.GetProperty("grouped").EnumerateArray()
+    internal static Dictionary<string, JsonElement> ItemsByName(JsonElement list, string which = "grouped") =>
+        list.GetProperty(which).EnumerateArray()
             .SelectMany(s => s.GetProperty("categories").EnumerateArray())
             .SelectMany(c => c.GetProperty("items").EnumerateArray())
             .ToDictionary(i => i.GetProperty("name").GetString()!);

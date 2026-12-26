@@ -89,13 +89,13 @@ public static class PlanningTools
                 .OrderBy(e => e.Date).ThenBy(e => e.Slot.DayOrder())
                 .Select(e => new { date = e.Date.ToString("yyyy-MM-dd"), slot = e.Slot.ToString(), recipe = e.Recipe!.Name, e.IsEasyNight })
                 .ToList(),
-            suggestions = plan.Suggestions
+            suggestions = plan.Suggestions.Where(s => s.Status != SuggestionStatus.Rejected)
                 .Select(s => new { type = s.Type.ToString(), s.Text, s.TargetEntryId, s.ProposedRecipeId })
                 .ToList(),
         };
     }
 
-    [McpServerTool(Name = "review_grocery_list"), Description("Review the weekly GROCERY LIST for a plan: the built shopping list grouped by store then zone/category. Use this for the 'review the list' step — separate from the meal plan. It is as it was when somebody last opened it in the app, so call build_shopping_list first if none exists or if the plan has changed since.")]
+    [McpServerTool(Name = "review_grocery_list"), Description("Review the weekly GROCERY LIST for a plan: the built shopping list grouped by store then zone/category. \"removed\" is what somebody took off the list. Use this for the 'review the list' step — separate from the meal plan. It is as it was when somebody last opened it in the app, so call build_shopping_list first if none exists or if the plan has changed since.")]
     public static async Task<object> ReviewGroceryList(AppDbContext db, [Description("Meal plan id (GUID)")] Guid planId)
     {
         var list = await db.ShoppingLists.AsNoTracking()
@@ -105,7 +105,7 @@ public static class PlanningTools
             .FirstOrDefaultAsync();
         if (list is null) return new { exists = false, note = "No shopping list yet — call build_shopping_list for this planId first." };
 
-        var grouped = list.Lines
+        var grouped = list.Lines.Where(l => l.RemovedAt is null)
             .GroupBy(l => l.Store)
             .OrderBy(sg => sg.Key.ToString())
             .Select(sg => new
@@ -120,7 +120,7 @@ public static class PlanningTools
                     }).ToList(),
             }).ToList();
 
-        return new { exists = true, listId = list.Id, planId, grouped };
+        return new { exists = true, listId = list.Id, planId, grouped, removed = list.Lines.Where(l => l.RemovedAt is not null).Select(l => l.Name) };
     }
 
     [McpServerTool(Name = "get_meeting_nights"), Description("Evenings of a week that are busy between 5 and 8 PM (need easy crockpot/≤20-min dinners), read from the household's calendars.")]
