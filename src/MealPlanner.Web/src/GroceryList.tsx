@@ -2,16 +2,17 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import type { Plan, Shopper, ShoppingItem, ShoppingList } from './api'
 import { Icon } from './Icon'
-import { useGroceries } from './liveGroceries'
+import { itemsIn, useGroceries } from './liveGroceries'
 import { Group, Note, Sheet } from './ui'
 import { zoneLabel } from './zones'
 
 // A week's grocery list, to shop from with several people at once: say what you'll get, tick off what you got, and see what
-// the others do while they do it. Rows stay where they are when something changes, so nobody taps the wrong one.
+// the others do while they do it. Rows stay where they are when somebody gets something, so nobody taps the wrong one.
 export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: ShoppingList; onGone: () => void }) {
   const { list, connected, unsent, news, gone, groceries } = useGroceries(plan.id, first)
   const [item, setItem] = useState('')
   const [others, setOthers] = useState<ShoppingItem>()   // what somebody else is getting, to take over
+  const [editing, setEditing] = useState(false)          // each item has Remove instead of who gets it
 
   useEffect(() => { if (gone) onGone() }, [gone, onGone])
 
@@ -26,12 +27,17 @@ export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: Shopp
     catch { groceries.say('Could not add it. Try again.'); return }
     setItem(''); groceries.say('Added to the list')
   }
+  function remove(item: ShoppingItem) {
+    groceries.remove(item, true)
+    groceries.say(`Removed ${item.name}. You can put it back at the end of the list.`)
+  }
   async function copyList() {
     try { await navigator.clipboard.writeText(asText(plan, list)); groceries.say('Copied to clipboard') }
     catch { groceries.say('Copy failed — select & copy manually') }
   }
 
-  const items = list?.grouped.flatMap((s) => s.categories.flatMap((c) => c.items)) ?? []
+  const items = itemsIn(list?.grouped)
+  const removed = itemsIn(list?.removed)
   const toBuy = items.filter((i) => !i.alreadyHave)
   const inCart = items.filter((i) => i.gotBy).length
   const atHome = items.length - toBuy.length - inCart
@@ -45,9 +51,13 @@ export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: Shopp
       </div>
 
       {items.length > 0 && (
-        <div className="px-1 text-subhead text-secondary">
-          <p>{toBuy.length} to buy · {inCart} in the cart · {atHome} already have</p>
-          {list?.together && toBuy.length > 0 && <p className="print:hidden">{whoGetsWhat(toBuy)}</p>}
+        <div className="flex items-start gap-3 px-1 text-subhead text-secondary">
+          <div className="min-w-0 flex-1">
+            <p>{toBuy.length} to buy · {inCart} in the cart · {atHome} already have</p>
+            {list?.together && toBuy.length > 0 && <p className="print:hidden">{whoGetsWhat(toBuy)}</p>}
+          </div>
+          <button type="button" onClick={() => setEditing(!editing)} aria-label={editing ? 'Done editing the list' : 'Edit grocery list'}
+            className="-my-3 min-h-11 shrink-0 px-2 font-semibold text-tint print:hidden">{editing ? 'Done' : 'Edit'}</button>
         </div>
       )}
 
@@ -56,7 +66,7 @@ export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: Shopp
           <h2 className="px-1 text-title font-bold">{store.store}</h2>
           {store.categories.map((cat) => (
             <Group key={cat.category} title={zoneLabel(cat.category)}
-              action={list.together && <ZoneClaim zone={zoneLabel(cat.category)} items={cat.items} onClaim={(those, claimed) => groceries.claim(those, claimed)} />}>
+              action={list.together && !editing && <ZoneClaim zone={zoneLabel(cat.category)} items={cat.items} onClaim={(those, claimed) => groceries.claim(those, claimed)} />}>
               <ul className="divide-y divide-line">
                 {[...cat.items].sort((a, b) => Number(isAtHome(a)) - Number(isAtHome(b))).map((it) => (
                   <li key={it.id} className="flex items-center">
@@ -68,8 +78,8 @@ export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: Shopp
                       </span>
                     </label>
                     <span className="flex shrink-0 justify-end pr-3 pl-2">
-                      {it.alreadyHave
-                        ? <span className="flex items-center gap-1 text-footnote text-green"><Icon name="check" className="size-4" />{it.gotBy ? `${nameOf(it.gotBy)} got it` : 'Have'}</span>
+                      {editing ? <RowButton label={`Remove ${it.name}`} onClick={() => remove(it)} className="text-red">Remove</RowButton>
+                        : it.alreadyHave ? <span className="flex items-center gap-1 text-footnote text-green"><Icon name="check" className="size-4" />{it.gotBy ? `${nameOf(it.gotBy)} got it` : 'Have'}</span>
                         : (list.together || it.claimedBy) && <Claim item={it} onClaim={(claimed) => groceries.claim([it], claimed)} onOthers={() => setOthers(it)} />}
                     </span>
                   </li>
@@ -79,6 +89,24 @@ export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: Shopp
           ))}
         </section>
       ))}
+
+      {removed.length > 0 && (
+        <div className="print:hidden">
+          <Group title="Removed" footer="Nobody has to buy these this week.">
+            <ul className="divide-y divide-line">
+              {removed.map((it) => (
+                <li key={it.id} className="flex min-h-13 items-center gap-3 py-1 pr-2 pl-4 text-secondary">
+                  <span className="min-w-0 flex-1">
+                    {it.name}
+                    {list?.together && it.removedBy && <span className="block text-footnote">{nameOf(it.removedBy)} removed it</span>}
+                  </span>
+                  <RowButton label={`Put back ${it.name}`} onClick={() => groceries.remove(it, false)} className="text-tint">Put Back</RowButton>
+                </li>
+              ))}
+            </ul>
+          </Group>
+        </div>
+      )}
 
       <form onSubmit={addItem} className="card space-y-3 p-4 print:hidden">
         <h2 className="font-semibold">Add a Last-Minute Item</h2>
@@ -120,6 +148,10 @@ const isAtHome = (item: ShoppingItem) => item.alreadyHave && !item.gotBy
 function Details({ item }: { item: ShoppingItem }) {
   const details = [item.amount, !item.storeBrand && 'Name brand', item.fromShortcut && 'From a shortcut'].filter(Boolean)
   return details.length > 0 && <span className="block text-footnote text-secondary">{details.join(' · ')}</span>
+}
+
+function RowButton({ label, onClick, className, children }: { label: string; onClick: () => void; className: string; children: string }) {
+  return <button type="button" onClick={onClick} aria-label={label} className={`min-h-11 shrink-0 px-2 text-subhead print:hidden ${className}`}>{children}</button>
 }
 
 /** Who is getting an item. Tapping it says that you will, that you won't after all, or asks to take it over. */

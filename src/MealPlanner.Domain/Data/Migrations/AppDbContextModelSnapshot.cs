@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226134931_HouseholdCalendars";
+    public override string LastMigrationId => "20261226144315_RemovedGroceries";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -970,6 +970,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("OnlyNeededItems")
                     .HasColumnType("boolean");
 
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("RemovedByMemberId")
+                    .HasColumnType("uuid");
+
                 b.Property<Guid>("ShoppingListId")
                     .HasColumnType("uuid");
 
@@ -987,6 +993,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ClaimedByMemberId");
 
                 b.HasIndex("GotByMemberId");
+
+                b.HasIndex("RemovedByMemberId");
 
                 b.HasIndex("ShoppingListId");
 
@@ -1211,6 +1219,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("MealPlanner.Domain.Entities.HouseholdMember", null)
                     .WithMany()
                     .HasForeignKey("GotByMemberId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("MealPlanner.Domain.Entities.HouseholdMember", null)
+                    .WithMany()
+                    .HasForeignKey("RemovedByMemberId")
                     .OnDelete(DeleteBehavior.SetNull);
 
                 b.HasOne("MealPlanner.Domain.Entities.ShoppingList", "ShoppingList")

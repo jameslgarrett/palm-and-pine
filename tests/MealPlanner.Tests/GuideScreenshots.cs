@@ -104,6 +104,18 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.WaitForTimeoutAsync(500); // the list still grows a little, and the message would cover the text below it
         await page.EvaluateAsync("scrollTo(0, document.body.scrollHeight)");
         await SaveAsync(page, "last-minute-item");
+        var message = page.GetByRole(AriaRole.Status);
+        await Assertions.Expect(message).ToHaveTextAsync("", new() { Timeout = 10_000 });
+        await page.EvaluateAsync("scrollTo(0, 0)");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Edit grocery list" }).ClickAsync();
+        await SaveAsync(page, "remove-item");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove Cucumber" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
+        await Assertions.Expect(message).ToHaveTextAsync("", new() { Timeout = 10_000 });
+        await page.EvaluateAsync("scrollTo(0, document.body.scrollHeight)");
+        await SaveAsync(page, "removed-items");
+        await page.RunAndWaitForResponseAsync(   // the pictures after this need it
+            () => page.GetByRole(AriaRole.Button, new() { Name = "Put back Cucumber" }).ClickAsync(), answer => answer.Url.EndsWith("/removed"));
 
         await OpenAsync(page, "/order", "Order");
         await page.GetByRole(AriaRole.Checkbox).First.WaitForAsync();

@@ -236,6 +236,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("PUT", $"/api/plans/{d.Plan}/shopping-list/have", new { lineId = d.Line, alreadyHave = true }),
         ("PUT", $"/api/plans/{d.Plan}/shopping-list/got", new { lineId = d.Line, got = true }),
         ("PUT", $"/api/plans/{d.Plan}/shopping-list/claims", new { lineIds = new[] { d.Line }, claimed = true, takeOver = true }),
+        ("PUT", $"/api/plans/{d.Plan}/shopping-list/removed", new { lineId = d.Line, removed = true }),
         ("PUT", $"/api/plans/{d.Plan}/entries/{d.Entry}/recipe", new { recipeId = d.Recipe }),
         ("POST", $"/api/plans/{d.Plan}/suggestions", new { type = "AddItem", text = "Changed" }),
         ("POST", $"/api/plans/{d.Plan}/submit-review", null),

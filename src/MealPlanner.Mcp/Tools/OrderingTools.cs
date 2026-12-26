@@ -39,7 +39,7 @@ public static class OrderingTools
         return new { saved = true, planId = plan.Id, status = plan.Status.ToString() };
     }
 
-    [McpServerTool(Name = "build_shopping_list"), Description("Generate a shopping list for a plan: aggregates recipe ingredients (as much as the people who are home eat, leftovers included; \"1.5 × 2 lb\" means 3 lb) + active staples + needed-items nobody has bought yet (each is on one week's list at a time) + last-minute items added for that week, splits Walmart vs Sam's, applies store-brand default, grouped by store then category/zone. Includes the household's own notes, which can say something about ordering.")]
+    [McpServerTool(Name = "build_shopping_list"), Description("Generate a shopping list for a plan: aggregates recipe ingredients (as much as the people who are home eat, leftovers included; \"1.5 × 2 lb\" means 3 lb) + active staples + needed-items nobody has bought yet (each is on one week's list at a time) + last-minute items added for that week, splits Walmart vs Sam's, applies store-brand default, grouped by store then category/zone. \"removed\" is what somebody took off the list: don't order it. Includes the household's own notes, which can say something about ordering.")]
     public static async Task<object> BuildShoppingList(AppDbContext db, [Description("Meal plan id (GUID)")] Guid planId)
     {
         var plan = await db.MealPlans.AsNoTracking()
@@ -59,6 +59,16 @@ public static class OrderingTools
         foreach (var s in await db.Staples.AsNoTracking().Where(s => s.IsActive).ToListAsync())
             lines.Add(new ShoppingListLine { Name = s.Name, Amount = s.DefaultAmount, Category = s.Category, Store = s.PreferredStore, IsStoreBrand = storeBrand });
 
+        // What somebody removed stays off, however the recipes call it. The new list remembers it, so that it can be put back there.
+        var before = await db.ShoppingLists.AsNoTracking().Include(l => l.Lines).Where(l => l.MealPlanId == planId)
+            .OrderByDescending(l => l.GeneratedAt).FirstOrDefaultAsync();
+        var removed = (before?.Lines ?? []).Where(l => l.RemovedAt is not null).Select(l => new ShoppingListLine
+        {
+            Name = l.Name, Amount = l.Amount, Category = l.Category, Store = l.Store, IsStoreBrand = l.IsStoreBrand, AlreadyHave = l.AlreadyHave,
+            RemovedAt = l.RemovedAt, RemovedByMemberId = l.RemovedByMemberId,
+        }).ToList();
+        lines.RemoveAll(l => removed.Exists(r => GroceryName.IsSameThing(r.Name, l.Name)));
+
         foreach (var text in await db.LastMinuteItems(plan.WeekStart).ToListAsync())
             lines.Add(new ShoppingListLine { Name = text.Trim(), Store = Store.Walmart, IsStoreBrand = storeBrand });
 
@@ -68,7 +78,7 @@ public static class OrderingTools
         })).ToList();
         lines.AddRange(needed.Select(n => n.Line));
 
-        var list = new ShoppingList { MealPlanId = planId, GeneratedAt = DateTimeOffset.UtcNow, Lines = lines };
+        var list = new ShoppingList { MealPlanId = planId, GeneratedAt = DateTimeOffset.UtcNow, Lines = [.. lines, .. removed] };
         db.ShoppingLists.Add(list);
         foreach (var (item, line) in needed) db.PutOnList(item, line);
         await db.SaveChangesAsync();
@@ -92,6 +102,7 @@ public static class OrderingTools
             listId = list.Id,
             householdNotes = profile?.Notes,
             grouped,
+            removed = removed.Select(l => l.Name),
         };
     }
 

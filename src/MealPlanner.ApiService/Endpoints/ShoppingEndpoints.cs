@@ -11,6 +11,7 @@ public static class ShoppingEndpoints
 {
     public sealed record HaveDto(Guid LineId, bool AlreadyHave);
     public sealed record GotDto(Guid LineId, bool Got);
+    public sealed record RemovedDto(Guid LineId, bool Removed);
     public sealed record ClaimDto(Guid[]? LineIds, bool Claimed, bool TakeOver = false);
 
     public static IEndpointRouteBuilder MapShopping(this IEndpointRouteBuilder app)
@@ -51,6 +52,11 @@ public static class ShoppingEndpoints
             return await (dto.Claimed ? list.ClaimAsync(id, lineIds, me, dto.TakeOver) : list.ReleaseAsync(id, lineIds, me))
                 ? Results.Ok(await list.ReadAsync(id, UserId(ctx))) : Results.NotFound();
         });
+
+        // Groceries: nobody has to buy it this week, or somebody has to after all.
+        group.MapPut("/removed", async (AppDbContext db, SharedShoppingList list, HttpContext ctx, Guid id, RemovedDto dto) =>
+            await list.SetRemovedAsync(id, dto.LineId, dto.Removed, (await ApiEndpoints.CurrentMemberAsync(ctx, db))!.Id)
+                ? Results.Ok(await list.ReadAsync(id, UserId(ctx))) : Results.NotFound());
 
         return app;
     }

@@ -23,7 +23,8 @@ when no meal needs it any more. It only has to be bought again when the plan now
 list stays as it was.
 
 **Refresh** starts the list over, for example after you changed your [pantry staples](household.md). What is in the cart and
-still needed stays checked off. What you checked off in [Order](#check-off-and-order) has to be checked off again.
+still needed stays checked off, and what you [removed](#take-something-off-the-list) stays off. What you checked off in
+[Order](#check-off-and-order) has to be checked off again.
 
 ### How much is bought
 
@@ -64,6 +65,7 @@ sign-in](household.md#let-someone-sign-in). Without a second one, Groceries show
 
 - **You changed your mind:** tap **You** to give an item back, or **Let Go** for the department.
 - **You are standing in front of something another person is getting:** tap their name, then **I'll Get It Instead**.
+- **Somebody removes an item** while you shop: a message says who removed what.
 - **You both tap at the same moment:** the first one counts, and the other person is told. If you both got the same item, the
   message says that you may have it twice.
 
@@ -86,7 +88,8 @@ Type it under **Add a Last-Minute Item** and tap **Add**. It goes on the list ri
 checked off. If it is already on the list as something you have, it goes back to being something to buy.
 
 The item belongs to that week. It stays when you refresh the list or plan the week again, and it is not on any other week's
-list. **Delete Week & Start Over** deletes it too. If you typed something by mistake, check it off here.
+list. **Delete Week & Start Over** deletes it too. If you typed something by mistake,
+[remove it](#take-something-off-the-list).
 
 ### By voice or camera
 
@@ -95,6 +98,7 @@ list. **Delete Week & Start Over** deletes it too. If you typed something by mis
 Items sent with the [voice and camera shortcuts](../apple-shortcut.md) join a list by themselves. They say
 **From a shortcut**. Each one is on one week's list at a time, and stays until you have it:
 
+- **Nobody wants it any more:** [remove it](#take-something-off-the-list). It doesn't move to another list either.
 - **You bought it:** check it off, here or in [Order](#check-off-and-order). It does not come back, even after a refresh.
   Uncheck it if that was a mistake.
 - **You ordered it with [Claude Desktop](claude-desktop.md):** it is checked off when Claude records the order.
@@ -103,6 +107,25 @@ Items sent with the [voice and camera shortcuts](../apple-shortcut.md) join a li
 
 Checking it off in Apple Reminders or on paper does not count, because the app can't see that. If you delete the week, the
 item is kept for another list. The app does not recognize what is in a photo: it is on the list as **(photo)**.
+
+## Take something off the list
+
+<img src="images/remove-item.jpg" width="260" alt="The grocery list after tapping Edit, with a red Remove next to each item"> <img src="images/removed-items.jpg" width="260" alt="Cucumber under Removed at the end of the list, with a Put Back button">
+
+Nobody wants cilantro this week, or you typed an item by mistake?
+
+1. Tap **Edit** above the list.
+2. Tap **Remove** next to the item, then **Done**.
+
+It leaves the list for everyone, also on the phone of someone who is already in the store. It isn't printed or ordered either.
+The recipe stays as it is.
+
+Changed your mind? **Put Back** is under **Removed**, at the end of the list. An item also comes back by itself when:
+
+- somebody adds it as a last-minute item or with a shortcut,
+- the plan changes and now needs **more** of it than when you removed it.
+
+It is only off this week's list. Next week's list has it again if a recipe needs it.
 
 ## Check off and order
 

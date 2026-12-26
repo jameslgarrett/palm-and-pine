@@ -47,7 +47,8 @@ public sealed class AppDbContext : DbContext
 
     /// <summary>
     /// What people typed in "Add a Last-Minute Item" for a week. It goes with the week and not with one plan, so it stays
-    /// when the week is planned again and never turns up on another week's list after it was bought.
+    /// when the week is planned again and never turns up on another week's list after it was bought. Removing it from the list
+    /// rejects it.
     /// </summary>
     public IQueryable<string> LastMinuteItems(DateOnly weekStart) =>
         PlanSuggestions.AsNoTracking()
@@ -183,6 +184,7 @@ public sealed class AppDbContext : DbContext
         {
             e.HasOne<HouseholdMember>().WithMany().HasForeignKey(l => l.ClaimedByMemberId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne<HouseholdMember>().WithMany().HasForeignKey(l => l.GotByMemberId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<HouseholdMember>().WithMany().HasForeignKey(l => l.RemovedByMemberId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<NeededItem>()                  // deleting a list must not lose what nobody bought
