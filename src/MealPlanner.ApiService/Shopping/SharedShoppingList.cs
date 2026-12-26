@@ -5,6 +5,7 @@ using MealPlanner.ApiService.Endpoints;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using StackExchange.Redis;
@@ -17,12 +18,13 @@ namespace MealPlanner.ApiService.Shopping;
 public sealed record ShoppingListView(Guid ListId, long ReadAt, bool Together, List<ShoppingStoreView> Grouped, List<ShoppingStoreView> Removed);
 public sealed record ShoppingStoreView(string Store, List<ShoppingCategoryView> Categories);
 public sealed record ShoppingCategoryView(string Category, List<ShoppingItemView> Items);
+/// <param name="AtHome">How much of it the household has to use up. Only a person can tell whether that is enough.</param>
 public sealed record ShoppingItemView(Guid Id, string Name, string? Amount, bool StoreBrand, bool AlreadyHave, bool FromShortcut,
-    ShopperView? ClaimedBy, ShopperView? GotBy, ShopperView? RemovedBy);
+    ShopperView? ClaimedBy, ShopperView? GotBy, ShopperView? RemovedBy, string? AtHome);
 public sealed record ShopperView(string Name, bool You);
 
 /// <summary>A week's grocery list, for several people who are shopping for it at the same time.</summary>
-public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> users, ShoppingListUpdates updates)
+public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> users, ShoppingListUpdates updates, IConfiguration cfg)
 {
     /// <summary>A phone that hears nothing for longer than this knows that it lost the connection (see liveGroceries.ts).</summary>
     private static readonly TimeSpan PingEvery = TimeSpan.FromSeconds(15);
@@ -39,6 +41,7 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
         var fromShortcut = await db.NeededItems.Where(n => n.ShoppingListLineId != null && lineIds.Contains(n.ShoppingListLineId.Value))
             .Select(n => n.ShoppingListLineId!.Value).ToHashSetAsync();
         var (shoppers, together) = await ShoppersAsync(userId);
+        var atHome = await db.AtHomeAsync(planId, KitchenClock.Today(cfg[KitchenClock.Setting]));
         ShopperView? Shopper(Guid? memberId) => memberId is { } id ? shoppers.GetValueOrDefault(id) : null;
 
         var removed = list.Lines.ToLookup(l => l.RemovedAt is not null);
@@ -54,7 +57,7 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
                     // move away under somebody's finger.
                     .. category.OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ThenBy(l => l.Id).Select(l => new ShoppingItemView(
                         l.Id, l.Name, l.Amount, l.IsStoreBrand, l.AlreadyHave, fromShortcut.Contains(l.Id),
-                        Shopper(l.ClaimedByMemberId), Shopper(l.GotByMemberId), Shopper(l.RemovedByMemberId))),
+                        Shopper(l.ClaimedByMemberId), Shopper(l.GotByMemberId), Shopper(l.RemovedByMemberId), atHome(l.Name))),
                 ])),
             ])),
         ];

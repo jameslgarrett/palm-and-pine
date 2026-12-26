@@ -375,7 +375,7 @@ public sealed class McpTests(MealPlannerApp app)
         Assert.DoesNotContain("Choir", answer.ToString());
     }
 
-    private static async Task<JsonElement> CallAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
+    internal static async Task<JsonElement> CallAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         var result = await client.CallToolAsync(tool, arguments, cancellationToken: Ct);
         var text = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
@@ -389,7 +389,7 @@ public sealed class McpTests(MealPlannerApp app)
         return await ConnectAsync(member, []);
     }
 
-    private async Task<McpClient> ConnectAsync(HttpClient member, Dictionary<string, string> headers) =>
+    internal async Task<McpClient> ConnectAsync(HttpClient member, Dictionary<string, string> headers) =>
         await ConnectWithAsync(await MakeKeyAsync(member), headers);
 
     private async Task<McpClient> ConnectWithAsync(string key, Dictionary<string, string>? headers = null) =>

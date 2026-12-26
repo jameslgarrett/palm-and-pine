@@ -740,13 +740,13 @@ public static class ApiEndpoints
         });
 
         // Printable grocery list (PDF) — same consolidated lines as the on-screen list.
-        api.MapGet("/plans/{id:guid}/shopping-list/pdf", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, Guid id) =>
+        api.MapGet("/plans/{id:guid}/shopping-list/pdf", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, IConfiguration cfg, Guid id) =>
         {
             var plan = await db.MealPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
             if (plan is null) return Results.NotFound();
             if (await GetOrBuildShoppingListAsync(db, id, rebuild: false) is not { } sl)
                 return Results.NotFound();
-            return Results.File(MealPdf.GroceryList(plan.WeekStart, sl.lines), "application/pdf",
+            return Results.File(MealPdf.GroceryList(plan.WeekStart, sl.lines, await db.AtHomeAsync(id, KitchenClock.Today(cfg[KitchenClock.Setting]))), "application/pdf",
                 $"grocery-list-{plan.WeekStart:yyyy-MM-dd}.pdf");
         });
 

@@ -59,14 +59,14 @@ How the photo gets to the app depends on what Claude can do where you use it.
 
 | For | Tools |
 | --- | --- |
-| Knowing your household | `get_profile`, `get_staples`, `get_recent_meals`, `get_meeting_nights` |
+| Knowing your household | `get_profile`, `get_staples`, `get_recent_meals`, `get_meeting_nights`, `get_food_to_use_up` |
 | Recipes | `search_recipes`, `get_recipe`, `upsert_recipe` |
 | A recipe's own photo | `set_recipe_photo`, `get_recipe_photo_upload_link`, `remove_recipe_photo` |
 | Plans | `save_plan`, `review_meal_plan` |
 | Groceries and orders | `get_needed_items`, `get_pending_camera_items`, `build_shopping_list`, `review_grocery_list`, `record_order` |
 
 `get_meeting_nights` answers with the [busy evenings](household.md#busy-evenings) of a week. Without a connected calendar, Claude asks
-you about them.
+you about them. `get_food_to_use_up` is your list of [food to use up](planning.md#use-up-whats-left), with the meal that uses each.
 
 ## Who can use it
 

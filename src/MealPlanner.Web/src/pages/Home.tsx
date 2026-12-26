@@ -11,6 +11,7 @@ import { PrintActions } from '../PrintActions'
 import { RepeatWeek } from '../RepeatWeek'
 import { bySlot } from '../slots'
 import { Note, Page } from '../ui'
+import { UseUp } from '../UseUp'
 import { WeekBar } from '../WeekBar'
 
 export default function Home() {
@@ -99,7 +100,7 @@ export default function Home() {
             <p className="text-subhead text-secondary">Let Claude plan the week, or choose the meals yourself.</p>
           </div>
           <textarea aria-label="Last-minute instructions" value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={2}
-            placeholder="Anything to know? Guests Saturday, use up the freezer chicken…" className="field text-left" />
+            placeholder="Anything to know? Guests Saturday, something for the grill…" className="field text-left" />
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
             <button type="button" onClick={generate} disabled={working} className="btn bg-tint-fill text-white">
               {working ? <><Spinner />{workLabel}</> : <><Icon name="sparkle" />Plan This Week for Me</>}
@@ -170,6 +171,8 @@ export default function Home() {
           </div>
         </>
       )}
+
+      <UseUp plans={loaded} />
 
       {repeating && (
         <RepeatWeek week={week} weeks={earlier} onTaken={() => setChanges((n) => n + 1)} onClose={() => setRepeating(false)}

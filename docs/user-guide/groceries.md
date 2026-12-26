@@ -13,6 +13,7 @@
 - **It is sorted the way a store is laid out:** meat, produce, dairy, pantry and so on.
 - **It is split by store.** Meat, frozen food and dry goods of 3 lb or more go to Sam's Club, everything else to Walmart.
 - **Pantry staples are marked Have,** from the list in your [household settings](household.md).
+- **It says what you have some of,** from your list of [food to use up](planning.md#use-up-whats-left).
 
 **Copy** puts the list on the clipboard as text. The buttons at the top print it (`/print/grocery`) or download a PDF. To
 send it to Apple Reminders, see [kitchen display](kitchen-display.md).
