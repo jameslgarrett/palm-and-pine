@@ -120,7 +120,7 @@ public static class ApiEndpoints
         // Only buy for days that are actually being cooked (dining-out days are already entry-free), and as much as the people who
         // are home will eat. Always in the same order, because names and amounts are put together in it.
         foreach (var batch in await db.BatchesAsync(plan))
-            foreach (var ing in batch.Recipe.Ingredients.OrderBy(i => i.Order).ThenBy(i => i.Id))
+            foreach (var ing in batch.Recipe.Ingredients.Where(i => !GroceryName.IsTapWater(i.Name)).OrderBy(i => i.Order).ThenBy(i => i.Id))
                 raw.Add(new(ing.Name, ing.Amount, ing.Category, Store.Walmart, batch.Times));
         foreach (var s in await db.Staples.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync())
             raw.Add(new(s.Name, s.DefaultAmount, s.Category, s.PreferredStore));

@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace MealPlanner.Domain.Entities;
@@ -61,14 +59,7 @@ public static class BarShelves
 
     public static BarShelf Guess(string name)
     {
-        var plain = Plain(name);
+        var plain = GroceryName.Plain(name);
         return Map.FirstOrDefault(m => m.Terms.IsMatch(plain)).Shelf;   // nothing matched: Other
-    }
-
-    /// <summary>Without accents and apostrophes, so rosé is rose, Kahlúa is kahlua and Pimm's is pimms.</summary>
-    private static string Plain(string name)
-    {
-        var letters = name.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark);
-        return string.Concat(letters).Replace("'", "").Replace("’", "").Replace('-', ' ');
     }
 }

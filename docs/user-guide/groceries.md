@@ -10,7 +10,9 @@
   that can't be added up are listed as written, with how often you need them: 2 × 2-3 sprigs.
 - **It buys what you will eat:** for the people who are home each day, and enough for leftovers. See
   [how much is bought](#how-much-is-bought).
-- **It is sorted the way a store is laid out:** meat, produce, dairy, pantry and so on.
+- **It is sorted the way a store is laid out:** meat, produce, dairy, pantry and so on. An item's name decides, so chicken is with
+  the meat and chicken broth in the pantry. When the name leaves it open, as with "basil", the recipe's own category counts.
+- **Water for cooking isn't on it.** To buy bottles, add water as a [last-minute item](#add-something-else).
 - **It is split by store.** Meat, frozen food and dry goods of 3 lb or more go to Sam's Club, everything else to Walmart.
 - **Pantry staples are marked Have,** from the list in your [household settings](household.md).
 - **It says what you have some of,** from your list of [food to use up](planning.md#use-up-whats-left).
@@ -44,7 +46,8 @@ What is sold whole, such as cans, is rounded up too. When you open the meal from
 
 - **The recipe doesn't say how many it serves:** the app takes it to be for your whole household, and never buys less than the
   recipe says. Set **Servings** in the [recipe's form](recipes.md) to change that.
-- **You expect guests:** the list doesn't know about them. Add more as a [last-minute item](#add-something-else).
+- **You expect guests:** the list counts the ones you added for that evening under [Guests](household.md#guests). For anyone else, add
+  more as a [last-minute item](#add-something-else).
 - **Someone is away:** add the day in [Family Members](household.md), and the list follows.
 
 ## In the store
