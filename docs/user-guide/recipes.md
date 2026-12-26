@@ -91,7 +91,7 @@ same amounts. Leftovers say which dinner they are from.
 
 ### Timers
 
-<img src="images/timers.jpg" width="260" alt="A cooking step with a button to start its timer, and two timers counting down below it">
+<img src="images/timers.jpg" width="260" alt="Cook on low 6 hours, with a button to start a 6 hour timer. Below it, a 12 minute timer for a step of another recipe counts down">
 
 A step that names a time, such as "roast 25-30 minutes", has a button to start a timer for it. A step with minutes of its own, from
 the recipe's form, has one for those. For "25-30 minutes" the timer takes 25, when it is time to look.

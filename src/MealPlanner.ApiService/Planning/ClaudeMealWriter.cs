@@ -60,7 +60,7 @@ public sealed class ClaudeMealWriter(IOptions<ClaudeCliOptions> options) : IMeal
     """;
 
     private const string Rules = """
-        IMPORTANT — use REAL recipes: for each meal, use web search to find a real, published recipe from a reputable cooking site, and return that recipe's actual page URL as sourceUrl. Do NOT invent or guess URLs, and do not use a URL you did not actually find. Take the ingredients and steps from that real recipe (adapt amounts to the household size).
+        IMPORTANT — use REAL recipes: for each meal, use web search to find a real, published recipe from a reputable cooking site, and return that recipe's actual page URL as sourceUrl. Do NOT invent or guess URLs, and do not use a URL you did not actually find. Use the recipe's own page, not its print version, which has no photo. Take the ingredients and steps from that real recipe (adapt amounts to the household size).
         Each non-leftover meal: name, ISO date, slot, sourceUrl (the real recipe page), ingredients (each with a category), and clear steps. In EVERY step, restate the exact quantity of each ingredient it uses (e.g. 'Add 2 lb chicken and 3 sliced bell peppers') so the cook never has to look back at the ingredient list.
         Set servings to the number of people those amounts are for in one meal. Never add food for leftovers to them: the app multiplies the recipe by itself.
         For leftover meals (e.g. a lunch that reuses a dinner): set leftoverOf to the EXACT name of that dinner, keep the SAME name (do NOT append '(Leftovers)'), and omit sourceUrl/ingredients/steps.
