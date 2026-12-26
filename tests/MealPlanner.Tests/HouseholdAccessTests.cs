@@ -10,12 +10,13 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
 
     /// <summary>
     /// What an account without a household may still use: its own name, photo and list of households, an invitation it was
-    /// given, and a dinner guest's link.
+    /// given, a dinner guest's link, and the households it is a guest of.
     /// </summary>
     private static readonly string[] OwnAccount =
         ["/api/me", "/api/me/photo", "/api/my-tenants", "/api/invitations/open", "/api/invitations/accept",
          "/api/notifications/key", "/api/notifications/devices", "/api/notifications/devices/{id}", "/api/notifications/devices/{id}/test",
-         "/api/guest-link/open", "/api/guest-link/preferences", "/api/guest-link/connect", "/api/guest-link/disconnect"];
+         "/api/guest-link/open", "/api/guest-link/preferences", "/api/guest-link/connect", "/api/guest-link/disconnect",
+         "/api/me/guest-of", "/api/me/guest-of/{id}"];
 
     /// <summary>
     /// The one thing under /api that is for people without an account: a dinner guest reads their invitation and says what they

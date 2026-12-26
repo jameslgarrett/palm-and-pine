@@ -114,15 +114,16 @@ public sealed class AppDbContext : DbContext
 
     /// <summary>
     /// What counts for each of these guests: what they keep about themselves as a family member anywhere, once they connected
-    /// their account, and otherwise what was typed in for them here. An account that is in no household has nothing to bring.
+    /// their account, and otherwise what was typed in for them here. That also counts when the account says nothing: an empty card
+    /// at home must not hide the allergy that somebody typed in here.
     /// </summary>
     public async Task<Dictionary<Guid, GuestPreferences>> GuestPreferencesAsync(IReadOnlyCollection<Guest> guests, CancellationToken ct = default)
     {
         var accounts = guests.Select(g => g.IdentityUserId).OfType<string>().Distinct().ToList();
         var asMember = accounts.Count == 0 ? null
             : (await Members.IgnoreQueryFilters().AsNoTracking().Where(m => accounts.Contains(m.IdentityUserId!)).ToListAsync(ct)).ToLookup(m => m.IdentityUserId!);
-        return guests.ToDictionary(g => g.Id, g => g.IdentityUserId is { } account && asMember![account].ToList() is { Count: > 0 } theirs
-            ? GuestPreferences.OfAccount(theirs) : GuestPreferences.TypedIn(g));
+        return guests.ToDictionary(g => g.Id, g => g.IdentityUserId is { } account && GuestPreferences.OfAccount([.. asMember![account]]) is { SaysSomething: true } own
+            ? own : GuestPreferences.TypedIn(g));
     }
 
     /// <summary>What is cooked for one meal, which can be an earlier meal that it is the leftovers of.</summary>

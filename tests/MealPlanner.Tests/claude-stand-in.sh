@@ -16,6 +16,7 @@ table=$(printf '%s\n' "$2" | sed -n "s/^- $day ([A-Za-z]*) dinner: .* so \([0-9]
 [ -z "$table" ] || { name="Stand-In Feast for $table"; dinner="\"name\":\"$name\""; }
 [ -z "$page" ] || dinner="\"name\":\"Stand-In Dinner From a Page\",\"sourceUrl\":\"$page\""
 food=$(printf '%s\n' "$2" | sed -n 's/^Food in the house to use up first: \([^;(.]*\).*/\1/p' | sed 's/ *$//' | head -n 1)
+[ -z "$food" ] || name="Stand-In $food Stew"
 [ -z "$food" ] || dinner="\"name\":\"Stand-In $food Stew\",\"ingredients\":[{\"name\":\"$food\",\"amount\":\"1\",\"category\":\"Produce\"},{\"name\":\"Stock\",\"amount\":\"1 qt\",\"category\":\"PantryDry\"}],\"steps\":[\"Simmer everything.\"]"
 leftovers=
 case "$2" in *"Leftovers on Tuesday"*)

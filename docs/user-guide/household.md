@@ -127,10 +127,12 @@ Someone who plans their own meals with Palm & Pine has already said what they ea
 behind their link they tap **I Have a Palm & Pine Account**, sign in, and tap **Use My Own Profile**. From then on:
 
 - Dinner follows the likes, dislikes and dietary restrictions they keep at home, as they are on the day you plan. What you
-  typed in for them is kept, but doesn't count.
+  typed in for them is kept, but doesn't count. As long as their account says nothing about what they eat, what you typed in still
+  counts.
 - Their card says **Brings their own profile** and shows these preferences. It doesn't say which account it is, and they see
   nothing more of your household than before.
-- Only they can connect their account, and only they can undo it, with **Stop Using My Profile**. Someone who lives in your
+- Only they can connect their account, and only they can undo it: with **Stop Using My Profile** behind their link, or at any time
+  under **Dinner Guest At** in [their profile](#your-profile), also when the link no longer works. Someone who lives in your
   household can't be its guest.
 
 **Remove** deletes a guest with their evenings, and stops their link.
@@ -141,6 +143,9 @@ behind their link they tap **I Have a Palm & Pine Account**, sign in, and tap **
 
 **Your Profile** (`/me`), in the account menu, has your name, photo and the email you sign in with.
 After changing the email you have to sign in again within an hour, with the new one.
+
+If other households use your profile because you [come there for dinner](#a-guest-who-has-palm--pine-too), **Dinner Guest At** lists
+them. Tap **Stop** next to one, and it no longer sees what you like, dislike and can't eat.
 
 To change your password, fill in your current one and the new one twice, and tap **Change Password**. You stay signed in on this
 device. Your other devices are signed out within an hour, and a [shortcut](../apple-shortcut.md) that signs in with the old

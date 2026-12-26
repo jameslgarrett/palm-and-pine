@@ -74,7 +74,7 @@ export default function GuestInvitation() {
             <PreferencesSummary of={ownProfile} />
             <p className="text-footnote text-secondary">
               {connectedToYou
-                ? 'This is what you keep about yourself in your own household. Change it there, and dinner here follows.'
+                ? 'This is what you keep about yourself in your own household. Change it there, and dinner here follows. You can stop this at any time, here or in your profile.'
                 : 'A Palm & Pine account is connected to this invitation, and dinner follows what it says.'}
             </p>
           </div>

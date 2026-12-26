@@ -6,6 +6,8 @@ namespace MealPlanner.Domain.Meals;
 /// <summary>What a guest likes and can't eat, and whether that comes from their own account.</summary>
 public sealed record GuestPreferences(IReadOnlyList<string> Likes, IReadOnlyList<string> Dislikes, IReadOnlyList<string> DietaryRestrictions, bool FromAccount)
 {
+    public bool SaysSomething => Likes.Count + Dislikes.Count + DietaryRestrictions.Count > 0;
+
     /// <summary>What the guest or the household typed in for them.</summary>
     public static GuestPreferences TypedIn(Guest guest) => new(guest.Likes, guest.Dislikes, guest.DietaryRestrictions, FromAccount: false);
 

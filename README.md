@@ -14,7 +14,7 @@ cook-mode, review, and ordering.
 
 - **Backend:** Aspire (C# only), ASP.NET Core Minimal APIs, EF Core + PostgreSQL, Redis.
 - **Frontend:** React + Vite + TypeScript + Tailwind (PWA). No Blazor.
-- **AI:** the planner runs the `claude` command on your computer, with the sign-in you gave it, and **streams progress**.
+- **AI:** the planner runs the `claude` command on your computer, with the sign-in you gave it and only its web tools, and **streams progress**.
   The app never sees or stores that sign-in, and the use counts toward your own Claude plan. Recipes are grounded in real
   pages via the CLI's WebSearch/WebFetch.
 - **MCP server:** exposes tools/prompts (recipe capture, planning, ordering) to Claude Desktop.

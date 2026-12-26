@@ -223,6 +223,7 @@ export type Guest = Preferences & {
 }
 export type GuestInput = Preferences & { name: string }
 export type GuestsAtDinner = { date: string; names: string[] }
+export type GuestOf = { id: string; household: string }
 // What a guest sees with their link. `connectedToYou`: the account that is signed in here is the one they connected.
 export type GuestInvitation = Preferences & {
   household: string; name: string; dinners: string[]; ownProfile: Preferences | null; connected: boolean; connectedToYou: boolean
@@ -366,6 +367,9 @@ export const api = {
   openGuestLink: (token: string) => forAnyone<GuestInvitation>('/guest-link/open', 'POST', { token }),
   saveGuestPreferences: (token: string, p: Preferences) => forAnyone<GuestInvitation>('/guest-link/preferences', 'PUT', { token, ...p }),
   connectGuestAccount: (token: string) => http<GuestInvitation>('/guest-link/connect', { method: 'POST', body: JSON.stringify({ token }) }),
+  // The households that use the signed-in person's own profile, as their guest's. This needs no link.
+  guestOf: () => http<GuestOf[]>('/me/guest-of'),
+  stopBeingGuestOf: (id: string) => http(`/me/guest-of/${id}`, { method: 'DELETE' }),
   disconnectGuestAccount: (token: string) => http<GuestInvitation>('/guest-link/disconnect', { method: 'POST', body: JSON.stringify({ token }) }),
   addAway: (id: string, date: string) => http(`/members/${id}/away`, { method: 'POST', body: JSON.stringify({ date }) }),
   removeAway: (id: string, date: string) => http(`/members/${id}/away/${date}`, { method: 'DELETE' }),

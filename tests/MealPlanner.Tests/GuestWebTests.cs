@@ -135,6 +135,20 @@ public sealed class GuestWebTests(MealPlannerApp app)
 
         await phone.GetByRole(AriaRole.Button, new() { Name = "Stop Using My Profile" }).ClickAsync();
         await Assertions.Expect(phone.GetByLabel("Dislikes")).ToHaveValueAsync("Typed in by the hosts");
+
+        // Once more, and then the hosts cancel the link. Kim can still stop it, in their own profile.
+        await phone.GetByRole(AriaRole.Button, new() { Name = "Use My Own Profile" }).ClickAsync();
+        await Assertions.Expect(phone.GetByRole(AriaRole.Heading, new() { Name = "From Your Own Profile" })).ToBeVisibleAsync();
+        (await alex.DeleteAsync($"/api/guests/{guest}/link", Ct)).EnsureSuccessStatusCode();
+        await phone.GotoAsync("/me");
+        var stop = phone.GetByRole(AriaRole.Button, new() { Name = $"Stop using my profile at {hosts.Household}" });
+        await Assertions.Expect(stop).ToBeVisibleAsync();
+        await CenterAsync(stop);
+        await Browser.SaveStepAsync(phone, "guests-14-dinner-guest-at-dark");
+        await stop.ClickAsync();
+        await Assertions.Expect(phone.GetByRole(AriaRole.Heading, new() { Name = "Dinner Guest At" })).ToHaveCountAsync(0);
+        await host.GotoAsync("/guests");
+        await Assertions.Expect(card.GetByLabel("Dislikes")).ToHaveValueAsync("Typed in by the hosts");
         (await alex.DeleteAsync($"/api/guests/{guest}", Ct)).EnsureSuccessStatusCode();
     }
 
