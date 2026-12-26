@@ -60,6 +60,7 @@ export default function PrintGrocery() {
                         <span>
                           {it.name}{it.amount ? <span className="text-stone-500"> · {it.amount}</span> : null}
                           {!it.storeBrand && <span className="text-[10px] text-stone-400"> (name-brand)</span>}
+                          {it.atHome && <span className="text-stone-500"> ({it.atHome} at home)</span>}
                         </span>
                       </li>
                     ))}

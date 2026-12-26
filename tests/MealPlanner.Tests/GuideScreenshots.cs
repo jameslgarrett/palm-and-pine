@@ -72,6 +72,31 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.EvaluateAsync("scrollTo(0, 0)");
         await SaveAsync(page, "pick-meals");
 
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Create Plan") }).ClickAsync();
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Next Week" }).WaitForAsync();
+        foreach (var (food, amount) in new[] { ("Cucumber", "half"), ("Spinach", "1 bag") })
+        {
+            await page.GetByLabel("Food to use up").FillAsync(food);
+            await page.GetByLabel("How much there is").FillAsync(amount);
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = $"Remove {food}" }).WaitForAsync();
+        }
+        await page.EvaluateAsync("scrollTo(0, document.body.scrollHeight)");
+        await SaveAsync(page, "use-up");
+        await page.GotoAsync($"/groceries?week={nextWeek:yyyy-MM-dd}");
+        await page.GetByText("You have half at home").EvaluateAsync("note => note.scrollIntoView({ block: 'center' })");
+        await SaveAsync(page, "groceries-at-home");
+
+        // Gone again, so the pictures after this show the sample plan only.
+        await page.GotoAsync($"/?week={nextWeek:yyyy-MM-dd}");
+        foreach (var food in new[] { "Cucumber", "Spinach" })
+        {
+            await page.GetByRole(AriaRole.Button, new() { Name = $"Remove {food}" }).ClickAsync();
+            await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = $"Remove {food}" })).ToHaveCountAsync(0);
+        }
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete Week & Start Over" }).ClickAsync();
+        await page.GetByRole(AriaRole.Heading, new() { Name = "No Plan Yet" }).WaitForAsync();
+
         await OpenAsync(page, "/recipes", "Recipes");
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Favorite Sheet-Pan Salmon") }).ClickAsync();
         await SaveAsync(page, "recipes");

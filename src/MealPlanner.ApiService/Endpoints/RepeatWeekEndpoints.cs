@@ -19,10 +19,7 @@ public static class RepeatWeekEndpoints
         // The weeks that can be repeated, the latest first, with the dinners somebody knows them by.
         plans.MapGet("/earlier", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, DateOnly? before, CancellationToken ct) =>
         {
-            // A week that was planned again keeps its earlier plans. Only the last one is what people know.
-            var weeks = await db.MealPlans.AsNoTracking()
-                .Where(p => (before == null || p.WeekStart < before) && p.Status != PlanStatus.Archived && p.Entries.Any()
-                    && !db.MealPlans.Any(newer => newer.WeekStart == p.WeekStart && newer.Status != PlanStatus.Archived && newer.CreatedAt > p.CreatedAt))
+            var weeks = await db.CurrentPlans.Where(p => (before == null || p.WeekStart < before) && p.Entries.Any())
                 .OrderByDescending(p => p.WeekStart).Take(MostWeeks)
                 .Select(p => new { p.Id, p.WeekStart, Meals = p.Entries.OrderBy(e => e.Date).Select(e => new { e.Slot, e.Recipe!.Name }).ToList() })
                 .ToListAsync(ct);

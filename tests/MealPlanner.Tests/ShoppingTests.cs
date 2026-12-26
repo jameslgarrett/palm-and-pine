@@ -435,7 +435,7 @@ public sealed class ShoppingTests(MealPlannerApp app)
         item.GetProperty(what) is { ValueKind: JsonValueKind.Object } shopper && shopper.GetProperty("you").GetBoolean();
 
     /// <summary>What the Groceries page listens to while it is open.</summary>
-    private sealed class LivePhone(HttpResponseMessage response, StreamReader events) : IAsyncDisposable
+    internal sealed class LivePhone(HttpResponseMessage response, StreamReader events) : IAsyncDisposable
     {
         public int Pings { get; private set; }
         public int Lists { get; private set; }

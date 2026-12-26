@@ -89,6 +89,122 @@ public sealed class PlanningTests(MealPlannerApp app)
         Assert.Equal(planned, (await WeekAsync(alex, next)).GetProperty("id").GetGuid());
     }
 
+    [Fact]
+    public async Task Food_to_use_up_goes_into_one_plan_and_is_free_again_without_it()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var next = seeded.WeekStart.AddDays(7);
+        Assert.Equal(["Cabbage (half): free", "Rice: free"], await AddFoodAsync(alex, ("Cabbage", "half"), ("Rice", null)));
+
+        var plan = (await ApiTests.PlanWithClaudeAsync(alex, next)).GetProperty("id").GetGuid();
+        Assert.Equal([$"Cabbage (half): Stand-In Cabbage Stew on {next:yyyy-MM-dd}", "Rice: free"], await FoodAsync(alex));
+
+        // The week after gets what is still free. The first week still has the cabbage when it is planned again or changed.
+        await ApiTests.PlanWithClaudeAsync(alex, next.AddDays(7));
+        Assert.Contains("Rice", await IngredientsAsync(next.AddDays(7)));
+        plan = (await ApiTests.PlanWithClaudeAsync(alex, next)).GetProperty("id").GetGuid();
+        Assert.Contains("Cabbage", await IngredientsAsync(next));
+        await ApiTests.ChangeWithClaudeAsync(alex, next, plan, "Something else on Monday");
+        Assert.Contains("Cabbage", await IngredientsAsync(next));
+
+        (await alex.DeleteAsync($"/api/plans/{plan}", Ct)).EnsureSuccessStatusCode();
+        Assert.Contains("Cabbage (half): free", await FoodAsync(alex));
+
+        async Task<string?[]> IngredientsAsync(DateOnly monday)
+        {
+            var meal = (await WeekAsync(alex, monday)).GetProperty("entries")[0].GetProperty("recipeId").GetGuid();
+            return [.. (await alex.GetFromJsonAsync<JsonElement>($"/api/recipes/{meal}", Ct)).GetProperty("ingredients").EnumerateArray().Select(i => i.GetProperty("name").GetString())];
+        }
+    }
+
+    [Fact]
+    public async Task Everywhere_the_groceries_are_shown_they_say_what_is_at_home()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var next = seeded.WeekStart.AddDays(7);
+        var soup = await RecipeEditingTests.AddAsync(alex, new("Soup") { Ingredients = [new("Fresh cabbage, shredded", "1", "Produce"), new("Carrots", "1 lb", "Produce")], Steps = [new("Cook it.")] });
+        var (plan, later) = (await ApiTests.CreatePlanAsync(alex, next, (0, soup)), await ApiTests.CreatePlanAsync(alex, next.AddDays(7), (0, soup)));
+        await using var phone = await ShoppingTests.LivePhone.OpenAsync(alex, plan);
+        Assert.Equal((null, null), AtHome(await phone.NextListAsync()));
+
+        // The other phone hears of it at once.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        await AddFoodAsync(alex, ("Cabbage", "half"));
+        Assert.Equal(("half", null), AtHome(await phone.NextListAsync()));
+        Assert.InRange(clock.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10));   // it also looks every 15 seconds by itself
+        Assert.Equal((null, null), AtHome(await ApiTests.GroceriesAsync(alex, later)));   // eaten by then
+        var folder = Directory.CreateDirectory(Path.Combine(Browser.RepositoryRoot, "tmp", "screenshots", "tests"));
+        await File.WriteAllBytesAsync(Path.Combine(folder.FullName, "pdf-groceries-at-home.pdf"), await alex.GetByteArrayAsync($"/api/plans/{plan}/shopping-list/pdf", Ct), Ct);   // to look at
+
+        var token = await KitchenLinkTests.TurnOnAsync(alex);
+        (await alex.DeleteAsync($"/api/plans/{later}", Ct)).EnsureSuccessStatusCode();     // the kitchen shows the latest week
+        using var kitchen = app.CreateApiClient();
+        Assert.Contains("Fresh cabbage (1, half at home)", await kitchen.GetStringAsync($"/kitchen/{token}/groceries.txt", Ct));
+        await using var claude = await new McpTests(app).ConnectAsync(alex, []);
+        var list = await McpTests.CallAsync(claude, "build_shopping_list", new() { ["planId"] = plan });
+        Assert.Contains("\"atHome\":\"half\"", list.GetRawText());
+        Assert.Contains("\"name\":\"Cabbage\",\"amount\":\"half\",\"meal\":{", (await McpTests.CallAsync(claude, "get_food_to_use_up", [])).GetRawText());
+
+        var cabbage = (await alex.GetFromJsonAsync<JsonElement>("/api/use-up", Ct))[0].GetProperty("id").GetGuid();
+        (await alex.DeleteAsync($"/api/use-up/{cabbage}", Ct)).EnsureSuccessStatusCode();
+        Assert.Equal((null, null), AtHome(await ApiTests.GroceriesAsync(alex, plan)));
+
+        static (string?, string?) AtHome(Dictionary<string, JsonElement> list) =>
+            (list.Single(i => i.Key.Contains("cabbage")).Value.GetProperty("atHome").GetString(), list["Carrots"].GetProperty("atHome").GetString());
+    }
+
+    [Fact]
+    public async Task Food_leaves_the_list_after_its_meal_unless_that_wasnt_cooked()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var today = DateOnly.FromDateTime(DateTime.Now);   // the kitchen's clock
+        var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        var soup = await RecipeEditingTests.AddAsync(alex, new("Soup") { Ingredients = [new("Cabbage", "1", "Produce")], Steps = [new("Cook it.")] });
+        await ApiTests.CreatePlanAsync(alex, monday.AddDays(-7), (6, soup));
+
+        Assert.Equal(["Cabbage: free"], await AddFoodAsync(alex, ("Cabbage", null)));      // that soup was before it was there
+        await app.ExecuteSqlAsync("""UPDATE "UseUpItems" SET "Since" = "Since" - 14 WHERE "TenantId" = (SELECT "TenantId" FROM "Recipes" WHERE "Id" = $1)""", soup);
+        Assert.Empty(await FoodAsync(alex));
+
+        (await alex.PutAsJsonAsync($"/api/recipes/{soup}/cooked/{monday.AddDays(-1):yyyy-MM-dd}", new { cooked = false }, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(["Cabbage: free"], await FoodAsync(alex));
+
+        // Tonight's meal uses it. What is left after that is added again, and stays.
+        await ApiTests.CreatePlanAsync(alex, monday, (today.DayNumber - monday.DayNumber, soup));
+        Assert.Equal([$"Cabbage: Soup on {today:yyyy-MM-dd}"], await FoodAsync(alex));
+        Assert.Equal(["fresh cabbages (a bit): free"], await AddFoodAsync(alex, ("fresh cabbages", "a bit")));
+    }
+
+    [Theory]
+    [InlineData("  ", null, "Say what it is")]
+    [InlineData("A name that is much longer than anybody would ever type for what is left over in their fridge or in their freezer", null, "Say what it is")]
+    [InlineData("Cabbage", "about as much as was in the bag when we bought it on Friday", "Say how much there is")]
+    public async Task Food_without_a_sensible_name_or_amount_is_refused(string name, string? amount, string reason)
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+
+        var answer = await alex.PostAsJsonAsync("/api/use-up", new { name, amount }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, answer.StatusCode);
+        Assert.StartsWith(reason, (await answer.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("detail").GetString());
+        Assert.Empty(await FoodAsync(alex));
+    }
+
+    private static async Task<string[]> AddFoodAsync(HttpClient client, params (string Name, string? Amount)[] food)
+    {
+        foreach (var (name, amount) in food) (await client.PostAsJsonAsync("/api/use-up", new { name, amount }, Ct)).EnsureSuccessStatusCode();
+        return await FoodAsync(client);
+    }
+
+    /// <summary>Like "Cabbage (half): Soup on 2026-12-28", or "free" without a meal.</summary>
+    private static async Task<string[]> FoodAsync(HttpClient client) => [.. (await client.GetFromJsonAsync<JsonElement>("/api/use-up", Ct)).EnumerateArray().Select(f =>
+        f.GetProperty("name").GetString() + (f.GetProperty("amount").GetString() is { } amount ? $" ({amount})" : "") + ": "
+        + (f.GetProperty("meal") is { ValueKind: JsonValueKind.Object } meal ? $"{meal.GetProperty("recipe").GetString()} on {meal.GetProperty("date").GetString()}" : "free"))];
+
     private static Task<Guid> RecipeAsync(HttpClient client, string name) => RecipeEditingTests.AddAsync(client, new(name) { Steps = [new("Cook it.")] });
 
     private static Task<JsonElement> WeekAsync(HttpClient client, DateOnly monday) => client.GetFromJsonAsync<JsonElement>($"/api/plans/week/{monday:yyyy-MM-dd}", Ct);

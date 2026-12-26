@@ -123,7 +123,7 @@ public static class MealPdf
         _ => category.ToString(),
     };
 
-    public static byte[] GroceryList(DateOnly weekStart, IEnumerable<ShoppingListLine> lines)
+    public static byte[] GroceryList(DateOnly weekStart, IEnumerable<ShoppingListLine> lines, Func<string, string?> atHome)
     {
         var sections = new List<Section>();
         var have = new List<string>();
@@ -142,7 +142,8 @@ public static class MealPdf
                 {
                     var amount = string.IsNullOrWhiteSpace(it.Amount) ? "" : $" · {it.Amount}";
                     var brand = it.IsStoreBrand ? "" : "   (name-brand)";
-                    secLines.Add(new Line($"{it.Name}{amount}{brand}", Indent: 1));
+                    var here = atHome(it.Name) is { } some ? $"   ({some} at home)" : "";
+                    secLines.Add(new Line($"{it.Name}{amount}{brand}{here}", Indent: 1));
                 }
             }
             if (secLines.Count > 0) sections.Add(new Section(store.Key.ToString(), secLines));
