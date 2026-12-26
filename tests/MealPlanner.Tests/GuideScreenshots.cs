@@ -146,7 +146,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.EvaluateAsync("scrollTo(0, 0)");
         await page.GetByRole(AriaRole.Button, new() { Name = "Edit grocery list" }).ClickAsync();
         await SaveAsync(page, "remove-item");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Move Kalamata olives" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Move Kalamata olives", Exact = true }).ClickAsync();
         await page.GetByLabel("Part of the store").SelectOptionAsync("MeatDeli");
         await SaveAsync(page, "move-item");
         await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
