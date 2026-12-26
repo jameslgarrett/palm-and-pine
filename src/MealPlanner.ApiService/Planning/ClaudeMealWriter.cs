@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 
 namespace MealPlanner.ApiService.Planning;
@@ -102,6 +103,11 @@ public sealed class ClaudeMealWriter(IOptions<ClaudeCliOptions> options) : IMeal
         if (stream) { psi.ArgumentList.Add("--verbose"); psi.ArgumentList.Add("--include-partial-messages"); }
         psi.ArgumentList.Add("--json-schema");
         psi.ArgumentList.Add(PlanSchema);
+        // It reads web pages and what guests typed, so it has only the tools it needs. Allowing some takes away no others: without
+        // this, it could also use whatever the owner of this computer allows Claude for their own work, and their connectors.
+        psi.ArgumentList.Add("--tools");
+        psi.ArgumentList.Add(Regex.Replace(opt.AllowedTools, @"\([^)]*\)", ""));   // names only, without what each is allowed for
+        psi.ArgumentList.Add("--strict-mcp-config");
         if (!string.IsNullOrWhiteSpace(opt.AllowedTools)) { psi.ArgumentList.Add("--allowedTools"); psi.ArgumentList.Add(opt.AllowedTools); }
         if (!string.IsNullOrWhiteSpace(opt.Model)) { psi.ArgumentList.Add("--model"); psi.ArgumentList.Add(opt.Model); }
         return psi;

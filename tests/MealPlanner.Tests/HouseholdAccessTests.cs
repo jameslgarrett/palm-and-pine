@@ -8,10 +8,21 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 
-    /// <summary>What an account without a household may still use: its own name, photo and list of households, and an invitation it was given.</summary>
+    /// <summary>
+    /// What an account without a household may still use: its own name, photo and list of households, an invitation it was
+    /// given, a dinner guest's link, and the households it is a guest of.
+    /// </summary>
     private static readonly string[] OwnAccount =
         ["/api/me", "/api/me/photo", "/api/my-tenants", "/api/invitations/open", "/api/invitations/accept",
-         "/api/notifications/key", "/api/notifications/devices", "/api/notifications/devices/{id}", "/api/notifications/devices/{id}/test"];
+         "/api/notifications/key", "/api/notifications/devices", "/api/notifications/devices/{id}", "/api/notifications/devices/{id}/test",
+         "/api/guest-link/open", "/api/guest-link/preferences", "/api/guest-link/connect", "/api/guest-link/disconnect",
+         "/api/me/guest-of", "/api/me/guest-of/{id}"];
+
+    /// <summary>
+    /// The one thing under /api that is for people without an account: a dinner guest reads their invitation and says what they
+    /// eat. Their link is the key, so without a real one there is nothing there. GuestTests has what a real one opens.
+    /// </summary>
+    private static readonly string[] ForWhoeverHasAGuestsLink = ["/api/guest-link/open", "/api/guest-link/preferences"];
 
     /// <summary>A picture on a page can't send a sign-in, so a photo opens for whoever has its address, which can't be guessed.</summary>
     private const string OpenToWhoeverHasIt = "/api/photos/{token}";
@@ -86,7 +97,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         foreach (var (method, path) in await AddressesAsync(visitor, ownAccountToo: true))
         {
             var answer = await SendAsync(visitor, method, path, method == "GET" ? null : new { });
-            if (answer.StatusCode != HttpStatusCode.Unauthorized) open.Add($"{(int)answer.StatusCode} {method} {path}");
+            var expected = ForWhoeverHasAGuestsLink.Contains(path) ? HttpStatusCode.NotFound : HttpStatusCode.Unauthorized;
+            if (answer.StatusCode != expected) open.Add($"{(int)answer.StatusCode} {method} {path}");
         }
 
         Assert.Empty(open);
@@ -166,7 +178,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
             DefaultRequestHeaders = { Authorization = signedIn.DefaultRequestHeaders.Authorization },
         };
 
-    private sealed record HouseholdData(Guid Recipe, Guid Plan, Guid Entry, Guid Line, Guid Member, Guid Food)
+    private sealed record HouseholdData(Guid Recipe, Guid Plan, Guid Entry, Guid Line, Guid Member, Guid Guest, Guid Food)
     {
         public const string Week = "2033-01-03";
     }
@@ -184,15 +196,17 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         added.EnsureSuccessStatusCode();
         var member = (await added.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
         (await client.PostAsJsonAsync($"/api/members/{member}/away", new { date = HouseholdData.Week }, Ct)).EnsureSuccessStatusCode();
+        var guest = await GuestTests.AddAsync(client, "Private Guest");
+        await GuestTests.ComeAsync(client, guest, DateOnly.Parse(HouseholdData.Week));
         var food = await client.PostAsJsonAsync("/api/use-up", new { name = "Private Cabbage", amount = "half" }, Ct);
         food.EnsureSuccessStatusCode();
         var cabbage = (await food.Content.ReadFromJsonAsync<JsonElement>(Ct)).EnumerateArray().Single(f => f.GetProperty("name").GetString() == "Private Cabbage");
-        return new(recipe, plan, entry, line, member, cabbage.GetProperty("id").GetGuid());
+        return new(recipe, plan, entry, line, member, guest, cabbage.GetProperty("id").GetGuid());
     }
 
     private static async Task RemoveDataAsync(HttpClient client, HouseholdData data)
     {
-        foreach (var path in new[] { $"plans/{data.Plan}", $"recipes/{data.Recipe}", $"members/{data.Member}", $"use-up/{data.Food}" })
+        foreach (var path in new[] { $"plans/{data.Plan}", $"recipes/{data.Recipe}", $"members/{data.Member}", $"guests/{data.Guest}", $"use-up/{data.Food}" })
             (await client.DeleteAsync($"/api/{path}", Ct)).EnsureSuccessStatusCode();
     }
 
@@ -204,7 +218,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         {
             "recipes", $"recipes/{data.Recipe}", $"plans/{data.Plan}", $"plans/week/{HouseholdData.Week}", $"plans/{data.Plan}/shopping-list",
             $"plans/{data.Plan}/revisions", $"plans/{data.Plan}/order", "plans/generation-status", "history", "members", "profile",
-            "needed-items", "staples", "inbox", "kitchen-link", "use-up",
+            "needed-items", "staples", "inbox", "kitchen-link", "guests", $"guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", "use-up",
         })
         {
             var answer = await client.GetAsync($"/api/{path}", Ct);
@@ -233,6 +247,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("GET", $"/api/recipes/{d.Recipe}/meals", null),
         ("GET", $"/api/recipes/{d.Recipe}/cooked", null),
         ("GET", "/api/calendars", null),
+        ("GET", "/api/guests", null),
+        ("GET", $"/api/guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", null),
         ("GET", $"/api/plans/{d.Plan}", null),
         ("GET", $"/api/plans/{d.Plan}/pdf", null),
         ("GET", $"/api/plans/{d.Plan}/menu-pdf", null),
@@ -257,6 +273,11 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("PUT", $"/api/members/{d.Member}", Member("Changed")),
         ("POST", $"/api/members/{d.Member}/away", new { date = "2033-01-04" }),
         ("DELETE", $"/api/members/{d.Member}/away/{HouseholdData.Week}", null),
+        ("PUT", $"/api/guests/{d.Guest}", Member("Changed")),
+        ("POST", $"/api/guests/{d.Guest}/dinners", new { date = "2033-01-04" }),
+        ("DELETE", $"/api/guests/{d.Guest}/dinners/{HouseholdData.Week}", null),
+        ("POST", $"/api/guests/{d.Guest}/link", null),
+        ("POST", "/api/guests", Member("Added")),
         ("POST", "/api/recipes", RecipeEditingTests.Recipe("Added")),
         ("POST", "/api/members", Member("Added")),
         ("POST", $"/api/members/{d.Member}/invitation", null),
@@ -269,6 +290,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("DELETE", "/api/kitchen-link", null),
         ("DELETE", $"/api/use-up/{d.Food}", null),
         ("DELETE", $"/api/members/{d.Member}/invitation", null),
+        ("DELETE", $"/api/guests/{d.Guest}/link", null),
+        ("DELETE", $"/api/guests/{d.Guest}", null),
         ("DELETE", $"/api/members/{d.Member}", null),
         ("DELETE", $"/api/plans/{d.Plan}", null),
         ("DELETE", $"/api/recipes/{d.Recipe}?removeMeals=true", null),

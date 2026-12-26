@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { api, type ApplianceItem, type Profile } from '../api'
 import FamilyMembers from './FamilyMembers'
 import CalendarSettings from '../CalendarSettings'
 import HomeViewSettings from '../HomeViewSettings'
 import ClaudeDesktopSettings from '../ClaudeDesktopSettings'
+import { Icon } from '../Icon'
 import { Chip, Group, Page, Placeholder } from '../ui'
 
 export default function Settings() {
@@ -106,6 +108,14 @@ export default function Settings() {
       <HomeViewSettings />
       <ClaudeDesktopSettings />
       <FamilyMembers />
+
+      <Group title="Company" footer="People you have over for dinner. Their dinners are planned for everyone at the table, and to what they eat.">
+        <Link to="/guests" className="flex min-h-13 items-center gap-3 px-4 py-2">
+          <Icon name="people" className="size-6 text-tint" />
+          <span className="flex-1">Guests</span>
+          <Icon name="right" className="size-4 text-secondary" />
+        </Link>
+      </Group>
     </Page>
   )
 }

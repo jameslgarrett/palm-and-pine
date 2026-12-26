@@ -36,10 +36,11 @@ public sealed class WeekPlanner(
             .Select(r => r.Name).Take(100).ToListAsync(ct);
 
         var busy = await BusyEveningsAsync(tenantId, weekStart, report, ct);
+        var guests = await GuestsAsync(tenantId, weekStart, report, ct);
         var useUp = await UseUpAsync(tenantId, weekStart, report, ct);
 
         await Report(report, $"Asking {writer.Name} to compose the week…");
-        var written = await WriteAsync(new NewWeek(weekStart, profile, members, recent, existingNames, instructions) { BusyEvenings = busy, UseUp = useUp }, report, ct);
+        var written = await WriteAsync(new NewWeek(weekStart, profile, members, recent, existingNames, instructions) { BusyEvenings = busy, Guests = guests, UseUp = useUp }, report, ct);
         await Report(report, "Saving meals & recipes…");
 
         var plan = new MealPlan { TenantId = tenantId, WeekStart = weekStart, Status = PlanStatus.Draft };
@@ -61,6 +62,13 @@ public sealed class WeekPlanner(
         var evenings = await calendars.EveningsAsync(tenantId, weekStart, days: 7, ct);
         if (evenings.Unreadable.Count > 0) await Report(report, "Couldn’t read every calendar, so some busy evenings may be missing…");
         return evenings.Busy;
+    }
+
+    private async Task<IReadOnlyList<DinnerGuest>> GuestsAsync(Guid tenantId, DateOnly weekStart, Func<string, Task>? report, CancellationToken ct)
+    {
+        var guests = await db.DinnerGuestsAsync(weekStart, weekStart.AddDays(6), tenantId, ct);
+        if (guests.Count > 0) await Report(report, "Setting the table for your guests…");
+        return guests;
     }
 
     private async Task<IReadOnlyList<UseUpItem>> UseUpAsync(Guid tenantId, DateOnly weekStart, Func<string, Task>? report, CancellationToken ct)
@@ -125,10 +133,11 @@ public sealed class WeekPlanner(
         var (profile, members) = await LoadContextAsync(tenantId, ct);
 
         var busy = await BusyEveningsAsync(tenantId, plan.WeekStart, report, ct);
+        var guests = await GuestsAsync(tenantId, plan.WeekStart, report, ct);
         var useUp = await UseUpAsync(tenantId, plan.WeekStart, report, ct);
 
         await Report(report, $"Applying your changes with {writer.Name}…");
-        var written = await WriteAsync(new WeekChange(plan.WeekStart, profile, members, current, feedback) { BusyEvenings = busy, UseUp = useUp }, report, ct);
+        var written = await WriteAsync(new WeekChange(plan.WeekStart, profile, members, current, feedback) { BusyEvenings = busy, Guests = guests, UseUp = useUp }, report, ct);
         await Report(report, "Saving the updated week…");
 
         var existingEntries = await db.MealPlanEntries.IgnoreQueryFilters()

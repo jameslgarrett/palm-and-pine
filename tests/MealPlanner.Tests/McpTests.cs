@@ -18,7 +18,7 @@ public sealed class McpTests(MealPlannerApp app)
         await using var client = await ConnectAsync("demo");
         var names = (await client.ListToolsAsync(cancellationToken: Ct)).Select(t => t.Name).ToList();
 
-        foreach (var expected in new[] { "search_recipes", "upsert_recipe", "save_plan", "build_shopping_list" })
+        foreach (var expected in new[] { "search_recipes", "upsert_recipe", "save_plan", "build_shopping_list", "get_dinner_guests" })
             Assert.Contains(expected, names);
     }
 
@@ -373,6 +373,35 @@ public sealed class McpTests(MealPlannerApp app)
 
         Assert.Equal([$"{seeded.WeekStart.AddDays(3):yyyy-MM-dd}"], answer.GetProperty("meetingNights").EnumerateArray().Select(d => d.GetString()));
         Assert.DoesNotContain("Choir", answer.ToString());
+    }
+
+    /// <summary>Kim connected an account, so what Kim keeps at home counts, and not what the hosts typed in.</summary>
+    [Fact]
+    public async Task Claude_knows_who_comes_for_dinner_and_what_they_eat()
+    {
+        var (hosts, guests) = (await app.SeedAsync(Scenario.PlannedWeek), await app.SeedAsync(Scenario.PlannedWeek));
+        using var alex = await app.SignInAsync(hosts.Email, hosts.Password);
+        using var kimAtHome = await app.SignInAsync(guests.Email, guests.Password);
+        await using var claude = await ConnectAsync(alex, []);
+        var saturday = hosts.WeekStart.AddDays(12);
+        var week = new Dictionary<string, object?> { ["weekStart"] = $"{hosts.WeekStart.AddDays(7):yyyy-MM-dd}" };
+        Assert.Empty((await CallAsync(claude, "get_dinner_guests", week)).EnumerateArray());
+
+        var (sam, kim) = (await GuestTests.AddAsync(alex, "Sam", dislikes: ["Mushrooms"]), await GuestTests.AddAsync(alex, "Kim", likes: ["Typed in by the hosts"]));
+        foreach (var guest in new[] { sam, kim }) await GuestTests.ComeAsync(alex, guest, saturday);
+        await GuestTests.ComeAsync(alex, sam, saturday.AddDays(7));   // the week after
+        await GuestTests.SayAtHomeAsync(kimAtHome, restrictions: ["No shellfish"]);
+        (await GuestTests.ConnectAsync(kimAtHome, await GuestTests.LinkAsync(alex, kim))).EnsureSuccessStatusCode();
+
+        var evening = Assert.Single((await CallAsync(claude, "get_dinner_guests", week)).EnumerateArray());
+
+        Assert.Equal(($"{saturday:yyyy-MM-dd}", 2), (evening.GetProperty("date").GetString(), evening.GetProperty("guests").GetInt32()));
+        var who = evening.GetProperty("who").EnumerateArray().ToList();
+        Assert.Equal(["Kim", "Sam"], who.Select(g => g.GetProperty("name").GetString()));
+        Assert.Equal(["No shellfish"], who[0].GetProperty("dietaryRestrictions").EnumerateArray().Select(w => w.GetString()));
+        Assert.Empty(who[0].GetProperty("likes").EnumerateArray());
+        Assert.Equal(["Mushrooms"], who[1].GetProperty("dislikes").EnumerateArray().Select(w => w.GetString()));
+        Assert.DoesNotContain(guests.Email, evening.ToString());
     }
 
     internal static async Task<JsonElement> CallAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
