@@ -71,7 +71,7 @@ public static class RecipeTools
         [Description("Primary protein for filtering (Chicken/Beef/Pork/Fish/Seafood/Turkey/Vegetarian/…); inferred from the recipe if omitted")] string? primaryProtein = null,
         [Description("Tags, e.g. ['low-carb','crockpot']")] string[]? tags = null,
         [Description("How many people the ingredient amounts are for, in one meal. The grocery list buys more or less of them by it")] int? servings = null,
-        [Description("What the recipe's page says one serving has: calories, and grams of carbs (with the fiber), fiber, protein and fat. Leave out what it doesn't say; never estimate it (optional)")] Nutrition? nutritionPerServing = null)
+        [Description("What the recipe's page says one serving has: calories, and grams of carbs, fiber, protein and fat. Leave out what it doesn't say; never estimate it (optional)")] Nutrition? nutritionPerServing = null)
     {
         var recipe = new Recipe
         {

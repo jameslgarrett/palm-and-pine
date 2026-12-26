@@ -57,7 +57,7 @@ public sealed class NutritionTests
     [Fact]
     public void Only_what_is_known_is_written()
     {
-        Assert.Equal("420 calories · 9 g carbs (3 g fiber) · 35 g protein · 26 g fat", new Nutrition(420, 9, 3, 35, 26).ToString());
+        Assert.Equal("420 calories · 9 g carbs · 3 g fiber · 35 g protein · 26 g fat", new Nutrition(420, 9, 3, 35, 26).ToString());
         Assert.Equal("0 g carbs · 26 g fat", new Nutrition(Carbs: 0, Fat: 26).ToString());
         Assert.Equal("3 g fiber", new Nutrition(Fiber: 3).ToString());
     }

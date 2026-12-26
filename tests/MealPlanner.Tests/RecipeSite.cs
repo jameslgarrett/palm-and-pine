@@ -32,6 +32,7 @@ public sealed class RecipeSite : IAsyncDisposable
         _site.MapGet("/about-us", () => Html("<title>About us</title><p>We love food.</p>"));
         _site.MapGet("/photo.svg", () => Results.Text(Photo, "image/svg+xml"));
         _site.MapGet("/moved", () => Results.Redirect("/lemon-chicken"));
+        _site.MapGet("/empty-for-programs", () => Html(""));   // some sites do this, and say that all is well
         _site.MapGet("/nutrition", (string facts) => Html(WithNutrition(facts)));
         // The private link of somebody's calendar, with something at 6:30 PM on this day of every week.
         _site.MapGet("/calendar/{secret}/basic.ics", (string secret, DateOnly busy) => Results.Text($"""

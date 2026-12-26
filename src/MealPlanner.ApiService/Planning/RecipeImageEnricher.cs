@@ -6,7 +6,7 @@ using MealPlanner.Domain.Web;
 
 namespace MealPlanner.ApiService.Planning;
 
-/// <summary>Fetches a recipe page for its featured image (og:image), its preparation and cooking times and its nutrition (schema.org).</summary>
+/// <summary>Fetches a recipe page for its featured image (og:image, or the one in its recipe data), its preparation and cooking times and its nutrition (schema.org).</summary>
 public sealed partial class RecipeImageEnricher(PublicWebReader web)
 {
     [GeneratedRegex("""<meta[^>]+(?:property|name)\s*=\s*["']og:image(?::secure_url|:url)?["'][^>]+content\s*=\s*["']([^"']+)["']""", RegexOptions.IgnoreCase)]
@@ -31,8 +31,9 @@ public sealed partial class RecipeImageEnricher(PublicWebReader web)
             (r.PrepMinutes, r.CookMinutes) = (prep, cook);
     }
 
-    /// <summary>What a recipe's page says. Without <paramref name="WasRead"/> the page couldn't be opened, so the next time it may say more.</summary>
-    public sealed record PageFacts(bool WasRead, string? Image = null, int Prep = 0, int Cook = 0, Nutrition? Nutrition = null);
+    /// <summary>What a recipe's page says.</summary>
+    /// <param name="HadRecipe">Without it, the next time the page may say more: it couldn't be opened, or its site sent a program an empty one.</param>
+    public sealed record PageFacts(bool HadRecipe, string? Image = null, int Prep = 0, int Cook = 0, Nutrition? Nutrition = null);
 
     /// <summary>Saves what was missing. What a person typed in stays, and so does what they left empty after the page was read.</summary>
     /// <returns>Which of them are new.</returns>
@@ -42,21 +43,23 @@ public sealed partial class RecipeImageEnricher(PublicWebReader web)
         if (r.ImageUrl is null && !string.IsNullOrWhiteSpace(page.Image)) r.ImageUrl = page.Image;
         ApplyTiming(r, page.Prep, page.Cook);
         if (r.PageReadAt is null) r.Nutrition ??= page.Nutrition;
-        if (page.WasRead) r.PageReadAt = now;
+        if (page.HadRecipe) r.PageReadAt = now;
         return (r.ImageUrl != image, (r.PrepMinutes, r.CookMinutes) != times, r.Nutrition != nutrition);
     }
 
     /// <summary>Reads a recipe's page the same way as when someone saves a recipe from its link.</summary>
     public async Task<PageFacts> FetchAsync(string pageUrl, CancellationToken ct)
     {
-        if (PublicWebReader.ParseAddress(pageUrl) is not { } uri) return new(WasRead: false);
+        if (PublicWebReader.ParseAddress(pageUrl) is not { } uri) return new(HadRecipe: false);
         var page = await web.ReadAsync(uri, ct);
-        if (page.Outcome != PublicWebReader.Outcome.Ok) return new(WasRead: false);
+        if (page.Outcome != PublicWebReader.Outcome.Ok) return new(HadRecipe: false);
 
-        var (prep, cook, nutrition) = RecipePage.ReadFacts(page.Html);
+        var image = ExtractImage(page.Address, page.Html);
+        if (RecipePage.ReadFacts(page.Address, page.Html) is not { } found) return new(HadRecipe: false, image);
+        var cook = found.Cook;
         // Nobody checks these times before they are saved. A very long one is usually a night in the marinade.
         if (cook > RecipeInput.MaxPrepMinutes) cook = 0;
-        return new(true, ExtractImage(page.Address, page.Html), prep, cook, nutrition);
+        return new(HadRecipe: true, image ?? found.Image, found.Prep, cook, found.Nutrition);
     }
 
     internal static string? ExtractImage(Uri uri, string html)

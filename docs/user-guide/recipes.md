@@ -56,8 +56,11 @@ shows them above the ingredients. They are also on the printed recipe and in its
   for one serving.
 - **They are the page's numbers.** The app doesn't check them, and they don't change when you change the ingredients. You can
   correct or clear them, or type in your own, in the recipe's form under **Nutrition per Serving**.
-- **Carbs are all carbs, with the fiber,** as on a food label in the United States.
+- **Carbs mean what the page means by them.** Most pages count the fiber in, as a food label in the United States does. Some
+  low-carb sites, such as Diet Doctor, give net carbs, without the fiber. Their data doesn't say so, so the app can't either. If
+  every gram matters to you, open the recipe's page.
 - **They are for one serving,** also when you cook half or double the amounts.
+- **Some sites send programs an empty page.** Then the app finds nothing there, though you see the numbers in your browser.
 - **For recipes you already have,** tap **Fill In Missing Details** on **Recipes**. Recipes in a new plan get theirs by themselves.
   What you typed in stays, and what you cleared stays away.
 

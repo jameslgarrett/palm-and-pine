@@ -54,18 +54,24 @@ public static partial class RecipePage
         return new RecipeInput(name, ProteinOf(name, ingredients.Select(i => i.Name!)), prep, cook, Servings(found.Yield),
             SaysLowCarb().IsMatch($"{name} {found.Keywords}"), ingredients, steps, null, [], address.AbsoluteUri,
             RecipeJsonLd.WebUrl(RecipeImageEnricher.ExtractImage(address, html))
-                ?? (Uri.TryCreate(address, found.Image, out var image) ? RecipeJsonLd.WebUrl(image.AbsoluteUri) : null),
+                ?? ImageOf(found, address),
             found.Nutrition);
     }
 
-    /// <summary>The recipe's preparation and cooking time in minutes, 0 is what the page doesn't say, and what a serving has in it.</summary>
-    public static (int Prep, int Cook, Nutrition? Nutrition) ReadFacts(string html)
+    /// <param name="Prep">In minutes, as <paramref name="Cook"/>. 0 is what the page doesn't say.</param>
+    public sealed record Facts(string? Image, int Prep, int Cook, Nutrition? Nutrition);
+
+    /// <summary>What a saved recipe may still miss, or null when there is no recipe on the page.</summary>
+    public static Facts? ReadFacts(Uri address, string html)
     {
         var page = new HtmlParser().ParseDocument(html);
-        if ((FromJsonLd(page) ?? FromMicrodata(page)) is not { } found) return (0, 0, null);
+        if ((FromJsonLd(page) ?? FromMicrodata(page)) is not { } found) return null;
         var (prep, cook) = Times(found);
-        return (prep, cook, found.Nutrition);
+        return new(ImageOf(found, address), prep, cook, found.Nutrition);
     }
+
+    private static string? ImageOf(Found found, Uri address) =>
+        Uri.TryCreate(address, found.Image, out var image) ? RecipeJsonLd.WebUrl(image.AbsoluteUri) : null;
 
     /// <summary>The name says it best: a beef stew with chicken broth is beef. Then the ingredients.</summary>
     public static string ProteinOf(string name, IEnumerable<string> ingredients) =>

@@ -52,17 +52,20 @@ public sealed class NutritionTests(MealPlannerApp app)
         var uncounted = await SaveAsync(claude, "Uncounted", Page("null"));
         var alreadyKnown = await SaveAsync(claude, "Already Known", Page("""{ "calories": "300 kcal" }"""), new { calories = 280 });
         var blocked = await SaveAsync(claude, "Blocked", app.RecipeSite.Url("no-robots"));
+        var empty = await SaveAsync(claude, "Sent an Empty Page", app.RecipeSite.Url("empty-for-programs"));
         Assert.Null(Of(await RecipeEditingTests.GetAsync(person, counted)));
 
         await RecipeEditingTests.LookUpMissingAsync(person);
 
         var recipe = await RecipeEditingTests.GetAsync(person, counted);
         Assert.Equal("300/12///", Of(recipe));
+        Assert.Equal(app.RecipeSite.Url("photo.svg"), recipe.GetProperty("imageUrl").GetString());   // only in the recipe data, not in og:image
         Assert.Null(Of(await RecipeEditingTests.GetAsync(person, uncounted)));
         Assert.Equal("280////", Of(await RecipeEditingTests.GetAsync(person, alreadyKnown)));
-        // Looked at, so there is nothing more to find, unlike on the page that couldn't be opened.
+        // Looked at, so there is nothing more to find, unlike on a page that couldn't be opened or was empty.
         Assert.NotEqual(JsonValueKind.Null, (await RecipeEditingTests.GetAsync(person, uncounted)).GetProperty("pageReadAt").ValueKind);
-        Assert.Equal(JsonValueKind.Null, (await RecipeEditingTests.GetAsync(person, blocked)).GetProperty("pageReadAt").ValueKind);
+        foreach (var unread in new[] { blocked, empty })
+            Assert.Equal(JsonValueKind.Null, (await RecipeEditingTests.GetAsync(person, unread)).GetProperty("pageReadAt").ValueKind);
 
         // Somebody clears it, because the page is wrong. It doesn't come back, even when the times are looked up again.
         (await person.PutAsJsonAsync($"/api/recipes/{counted}", RecipeEditingTests.Recipe("Counted") with { SourceUrl = recipe.GetProperty("sourceUrl").GetString() }, Ct)).EnsureSuccessStatusCode();
