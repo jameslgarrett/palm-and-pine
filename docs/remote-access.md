@@ -46,7 +46,8 @@ Never the one in the address. The subdomain is only there to be easy to remember
 - **The app and its API** go by the signed-in account: its household, or the one chosen under **Switch Household**. An account
   that is not a member of a household gets nothing.
 - **The MCP server** (`/mcp`, for Claude Desktop) goes by the key a member made in **Household → Claude Desktop**. Without a
-  working key it answers 401 to everything. See [Claude Desktop setup](claude-desktop.md#your-key).
+  working key it answers 401 to everything, except to a link for sending one recipe photo, which only someone with a key
+  can get. See [Claude Desktop setup](claude-desktop.md#your-key).
 - **Kitchen pages** (`/kitchen/…`) go by the secret in their address. See [Apple HomeView](homeview.md#the-kitchen-link).
 
 Only send these over `https`, as every option here does. A key or a sign-in sent over plain `http` can be read on the way.

@@ -33,6 +33,10 @@ page. To use two households, make a key in each and give the second part another
 - It works until you tap **Replace Key** or **Turn Off Key**, or until you are removed from the household. Each stops it at
   once. Changing your password does not.
 - The app keeps only a hash of the key (SHA-256), so a lost key can't be looked up. Replace it.
+- One address works without the key: a link from the tool `get_recipe_photo_upload_link`, for sending one photo file to one
+  recipe (`/mcp/recipe-photo-uploads/…`). Only a request with a key gets such a link. It takes a photo and shows nothing, runs
+  out after 15 minutes, and stops working as soon as the recipe's photo has changed. The app saves nothing for it: the link
+  says itself which recipe it is for, sealed so that only the MCP server can make or read one.
 
 ## When it doesn't connect
 
@@ -47,6 +51,15 @@ Claude Desktop's logs are in `~/Library/Logs/Claude/` on macOS.
 
 - **Plan:** run the `plan-weekly-meals` prompt. Claude reads your profile + meeting nights + recent meals, plans dinners/lunches (and breakfasts if the household plans them), saves recipes, and saves a Draft. It then goes to the household review window (visible in the iPad/phone PWA).
 - **Order:** after the review window, run `build-order`. Claude builds the categorized, store-split list, walks the pantry check by zone, tells you what your **Notes for the Planner** say about ordering, then drives Playwright to fill the cart. **You** place the order.
+
+- **A recipe's own photo:** "Use lemon-chicken.jpg as the photo of the lemon chicken." Claude asks
+  `get_recipe_photo_upload_link` for a link and sends the file there, for example
+  `curl --data-binary @lemon-chicken.jpg "<link>"`. That needs a Claude with a command line, such as Claude Code, which you
+  connect with `claude mcp add --transport http mealplanner http://localhost:5073/mcp --header "Authorization: Bearer <your key>"`.
+  In a chat, Claude often can't pass a photo you dropped there on to a tool. A program that already holds a small picture
+  can pass it to `set_recipe_photo` as base64, and `remove_recipe_photo` brings back the picture from the recipe's web page.
+  The user guide has the [limits](user-guide/claude-desktop.md#a-photo-for-a-recipe). Without Claude, the recipe's form in
+  the app adds and removes a photo too.
 
 Put what you must not forget when ordering in those notes, under **Household**. For example: "Before ordering, click through our
 rewards site. Order one day ahead, so delivery is free."
