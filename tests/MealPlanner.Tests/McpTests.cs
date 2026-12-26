@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using MealPlanner.Domain.Seeding;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -63,6 +64,37 @@ public sealed class McpTests(MealPlannerApp app)
         Assert.Equal(["Breakfast", "Dinner"], plan.GetProperty("meals").EnumerateArray().Select(m => m.GetProperty("slot").GetString()));
         Assert.Contains("Paper towels", list.GetProperty("grouped").GetRawText());
     }
+
+    [Fact]
+    public async Task Claude_plans_leftovers_and_buys_enough_for_them()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var person = await app.SignInAsync(seeded.Email, seeded.Password);
+        await using var claude = await ConnectAsync(person, []);
+        var recipe = (await CallAsync(claude, "upsert_recipe", new()
+        {
+            ["name"] = "Soup for One",
+            ["ingredients"] = new[] { new { name = "Carrots", amount = "3", category = "Produce" } },
+            ["steps"] = new[] { "Simmer the carrots." },
+            ["servings"] = 1,
+        })).GetProperty("id").GetGuid();
+        var saved = await CallAsync(claude, "save_plan", new()
+        {
+            ["weekStart"] = "2031-08-04",
+            ["entries"] = new object[]
+            {
+                new { date = "2031-08-04", slot = "Dinner", recipeId = recipe, isEasyNight = false },
+                new { date = "2031-08-05", slot = "Lunch", recipeId = recipe, isEasyNight = false, isLeftover = true },
+            },
+        });
+        var planId = saved.GetProperty("planId").GetGuid();
+
+        Assert.Contains("2 × 3", JsonNode.Parse(await BuildListAsync(claude, planId))!.ToJsonString(Readable));
+        Assert.Equal("6", (await ApiTests.GroceriesAsync(person, planId))["Carrots"].GetProperty("amount").GetString());
+        Assert.Equal(1, (await CallAsync(claude, "get_recipe", new() { ["id"] = recipe })).GetProperty("servings").GetInt32());
+    }
+
+    private static readonly JsonSerializerOptions Readable = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     [Fact]
     public async Task Claude_gets_the_households_own_notes_with_the_grocery_list()

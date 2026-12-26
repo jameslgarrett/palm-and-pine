@@ -72,13 +72,16 @@ public static partial class KitchenEndpoints
 
             var dinner = days[0].DiningOut ? null : days[0].Entries.FirstOrDefault(e => e.Slot == MealSlot.Dinner);
             var recipe = dinner is null ? null : await RecipeAsync(db, dinner.RecipeId, ct);
-            return Page(KitchenPage.Tonight(token, today, days, recipe, dinner?.IsLeftover ?? false));
+            return Page(KitchenPage.Tonight(token, today, days, recipe, dinner is null ? null : await db.BatchOfAsync(dinner.Id, ct)));
         });
 
-        kitchen.MapGet("/recipe/{id:guid}", async (string token, Guid id, AppDbContext db, TenantContext tenant, CancellationToken ct) =>
-            await ResolveAsync(token, db, tenant, ct) is not null && await RecipeAsync(db, id, ct) is { } r
-                ? Page(KitchenPage.ForRecipe(token, r))
-                : Page(KitchenPage.NotFound(), 404));
+        // With ?meal= it also says how much to cook for that meal. A link to a meal that was swapped since still shows its recipe.
+        kitchen.MapGet("/recipe/{id:guid}", async (string token, Guid id, Guid? meal, AppDbContext db, TenantContext tenant, CancellationToken ct) =>
+        {
+            if (await ResolveAsync(token, db, tenant, ct) is null || await RecipeAsync(db, id, ct) is not { } r) return Page(KitchenPage.NotFound(), 404);
+            var batch = meal is { } m ? await db.BatchOfAsync(m, ct) : null;
+            return Page(KitchenPage.ForRecipe(token, r, batch?.Batch.Recipe.Id == id ? batch : null));
+        });
 
         kitchen.MapGet("/meals.ics", async (string token, AppDbContext db, TenantContext tenant, HttpRequest request, IConfiguration cfg, CancellationToken ct) =>
         {
@@ -86,7 +89,7 @@ public static partial class KitchenEndpoints
             var today = Today(cfg);
             var plans = await PlansAsync(db, today.AddDays(-28), today.AddDays(90), ct);
             var root = PublicRoot(request);
-            return Results.Text(MealCalendar.Build($"Meals ({household.Name})", plans, id => $"{root}/kitchen/{token}/recipe/{id}"),
+            return Results.Text(MealCalendar.Build($"Meals ({household.Name})", plans, meal => $"{root}/kitchen/{token}/recipe/{meal.RecipeId}?meal={meal.Id}"),
                 "text/calendar; charset=utf-8");
         });
 

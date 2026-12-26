@@ -206,7 +206,7 @@ function DayCard({ date, entries, diningOut, busy, onDiningOut }: {
   return (
     <article className="card flex flex-col divide-y divide-line overflow-hidden">
       {dinner ? (
-        <Link to={`/cook/${dinner.recipeId}`} className="relative block min-h-48 flex-1">
+        <Link to={`/cook/${dinner.recipeId}?meal=${dinner.id}`} className="relative block min-h-48 flex-1">
           <FoodImage name={dinner.recipe?.name ?? ''} imageUrl={dinner.recipe?.imageUrl} className="absolute inset-0" emojiClass="text-7xl" />
           <span className="glass-photo absolute top-3 left-3 rounded-full px-3 py-1 text-footnote font-semibold">{today ? 'Today' : label}</span>
           <span className="photo-caption block">
@@ -223,7 +223,7 @@ function DayCard({ date, entries, diningOut, busy, onDiningOut }: {
         </div>
       )}
       {others.map((e) => (
-        <Link key={e.id} to={`/cook/${e.recipeId}`} className="flex min-h-12 items-center gap-3 px-4 py-2">
+        <Link key={e.id} to={`/cook/${e.recipeId}?meal=${e.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2">
           <span className="min-w-0 flex-1">
             <span className="block text-subhead font-medium">{e.recipe?.name}</span>
             <span className="block text-footnote text-secondary">{[e.slot, entryMeta(e)].filter(Boolean).join(' · ')}</span>

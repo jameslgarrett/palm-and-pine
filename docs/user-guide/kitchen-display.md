@@ -20,7 +20,9 @@ address, and **Turn Off Kitchen Link** removes it. Both stop the old address at 
 2. On HomeView, tap the address field, then **Pin**.
 
 The page always shows tonight's dinner and the next seven days. Safari on HomeView can show recipes one step at a time with
-timers, and these pages carry the recipe data it looks for. For any other recipe, use **Cook on HomeView** at the end of the
+timers, and these pages carry the recipe data it looks for. Above the ingredients it
+says how much to cook, for the people who are home and for leftovers. Safari's own cooking view shows the amounts as the recipe
+has them. For any other recipe, use **Cook on HomeView** at the end of the
 recipe.
 
 ![A recipe on the kitchen page](images/kitchen-recipe.jpg)

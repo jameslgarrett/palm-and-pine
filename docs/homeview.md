@@ -59,7 +59,9 @@ This was tested in a desktop browser at HomeView's size, not on the device. Chec
 - Safari finds the recipe data in cook mode, where JavaScript adds it.
 - The iPhone accepts the calendar subscription over `http`, and HomeView then shows it.
 
-The recipe data includes the servings once someone has filled them in, by saving a recipe from a link or in the recipe form.
+The recipe data includes the servings when they are known: for recipes that Claude planned, that were saved from a link, or that
+have them filled in in the recipe form. Its amounts are as written, because the steps repeat them. The page itself says how many
+times the recipe to cook for the planned meal.
 Ingredients are grouped by kitchen area, so they are easy to gather.
 
 ## Sources

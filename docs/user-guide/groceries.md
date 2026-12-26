@@ -8,6 +8,8 @@
 
 - **Duplicates are combined.** Two recipes with 2 tablespoons of olive oil each become one line, 4 tbsp. Amounts
   that can't be added up are listed as written, with how often you need them: 2 × 2-3 sprigs.
+- **It buys what you will eat:** for the people who are home each day, and enough for leftovers. See
+  [how much is bought](#how-much-is-bought).
 - **It is sorted the way a store is laid out:** meat, produce, dairy, pantry and so on.
 - **It is split by store.** Meat, frozen food and dry goods of 3 lb or more go to Sam's Club, everything else to Walmart.
 - **Pantry staples are marked Have,** from the list in your [household settings](household.md).
@@ -15,13 +17,33 @@
 **Copy** puts the list on the clipboard as text. The buttons at the top print it (`/print/grocery`) or download a PDF. To
 send it to Apple Reminders, see [kitchen display](kitchen-display.md).
 
-**The list follows the plan by itself.** Swap a meal, mark a day as dining out, tweak the week or edit a recipe, and the
-list changes too, also on the phone of someone who is already in the store. What you checked off stays checked off, even
+**The list follows the plan by itself.** Swap a meal, mark a day as dining out, tweak the week, edit a recipe or add an
+[away day](household.md), and the list changes too, also on the phone of someone who is already in the store. What you checked off stays checked off, even
 when no meal needs it any more. It only has to be bought again when the plan now needs more of it. Once a week is over, its
 list stays as it was.
 
 **Refresh** starts the list over, for example after you changed your [pantry staples](household.md). What is in the cart and
 still needed stays checked off. What you checked off in [Order](#check-off-and-order) has to be checked off again.
+
+### How much is bought
+
+The list counts who is home for a dinner, adds everyone who eats its leftovers later in the week, and compares that with how many
+people the recipe serves. It buys in halves of a recipe and rounds up, so there is never too little:
+
+| A recipe for 2, and you are | The list buys |
+| --- | --- |
+| 2 for dinner | 1× |
+| 3 for dinner | 1½× |
+| 2 for dinner, and 1 has leftovers for lunch | 1½× |
+| 1 for dinner | ½× |
+
+What is sold whole, such as cans, is rounded up too. When you open the meal from **This Week**, the recipe
+[shows the same amounts](recipes.md#cook-it), so you cook what you bought.
+
+- **The recipe doesn't say how many it serves:** the app takes it to be for your whole household, and never buys less than the
+  recipe says. Set **Servings** in the [recipe's form](recipes.md) to change that.
+- **You expect guests:** the list doesn't know about them. Add more as a [last-minute item](#add-something-else).
+- **Someone is away:** add the day in [Family Members](household.md), and the list follows.
 
 ## In the store
 

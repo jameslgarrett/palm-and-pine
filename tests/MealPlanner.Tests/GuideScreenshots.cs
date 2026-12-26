@@ -25,6 +25,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await CaptureAppAsync(browser);
         await CaptureKitchenAsync(browser);
         await CaptureDashboardAsync(browser);
+        await CapturePlannedAmountsAsync(browser);
         await CaptureWalkthroughAsync(browser);
     }
 
@@ -231,6 +232,30 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { Name = "Delete Recipe", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { NameRegex = new("^Delete Recipe and") }).WaitForAsync();
         await SaveAsync(page, "delete-recipe");
+    }
+
+    /// <summary>A dinner for two, of which one eats the leftovers the next day, in a household of its own.</summary>
+    private async Task CapturePlannedAmountsAsync(IBrowser browser)
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var monday = seeded.WeekStart.AddDays(7);
+        await CookingTests.AwayAsync(alex, await CookingTests.AddMemberAsync(alex, "Robin"), monday.AddDays(1));
+        var stew = await RecipeEditingTests.AddAsync(alex, new("Lentil Stew")
+        {
+            Servings = 2, PrepMinutes = 15, CookMinutes = 30, Steps = [new("Simmer everything until the lentils are soft.")],
+            Ingredients = [new("Lentils", "1 cup", "PantryDry"), new("Vegetable broth", "4 cups", "PantryDry"), new("Carrots", "2", "Produce"), new("Onion", "1", "Produce")],
+        });
+        await ApiTests.CreatePlanAsync(alex, monday, (0, "Dinner", stew), (1, "Lunch", stew));
+        await app.ExecuteSqlAsync("""UPDATE "MealPlanEntries" SET "IsLeftover" = true WHERE "RecipeId" = $1 AND "Date" = $2""", stew, monday.AddDays(1));
+
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await page.GotoAsync($"/?week={monday:yyyy-MM-dd}");
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new("Lentil Stew.*Dinner") }).ClickAsync();
+        await page.GetByText("For Monday dinner").WaitForAsync();
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Ingredients" }));
+        await SaveAsync(page, "planned-amounts");
+        await page.Context.CloseAsync();
     }
 
     /// <summary>The kitchen pages at the size of an Apple HomeView, opened without signing in.</summary>

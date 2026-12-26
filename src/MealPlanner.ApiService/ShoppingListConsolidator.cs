@@ -7,7 +7,8 @@ namespace MealPlanner.ApiService;
 /// <summary>Merges duplicate ingredients across a week into one shopping line each, summing compatible quantities.</summary>
 public static partial class ShoppingListConsolidator
 {
-    public sealed record RawItem(string Name, string? Amount, ItemCategory Category, Store Store);
+    /// <param name="Times">How often the amount is needed, in halves: a recipe for two is cooked 1.5 times for three people.</param>
+    public sealed record RawItem(string Name, string? Amount, ItemCategory Category, Store Store, double Times = 1);
 
     /// <summary>Common items most kitchens keep on hand — auto-marked "have" unless the household overrides.</summary>
     public static readonly string[] DefaultPantry =
@@ -49,12 +50,12 @@ public static partial class ShoppingListConsolidator
             {
                 var first = g.First();
                 var display = DisplayName(first.Name);
-                var amounts = g.Select(x => x.Amount).Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!.Trim()).ToList();
+                var amounts = g.Where(x => !string.IsNullOrWhiteSpace(x.Amount)).Select(x => (x.Amount!.Trim(), x.Times)).ToList();
                 var modelCat = g.Select(x => x.Category).FirstOrDefault(c => c != ItemCategory.Other, first.Category);
                 return new ShoppingListLine
                 {
                     Name = display,
-                    Amount = MergeAmounts(amounts, g.Count()),
+                    Amount = MergeAmounts(amounts, g.Sum(x => WholeTimes(x.Times))),
                     Category = Categorize(display) ?? modelCat,   // fix "everything in Other" → real store zones
                     Store = first.Store,
                     IsStoreBrand = storeBrand,
@@ -267,11 +268,14 @@ public static partial class ShoppingListConsolidator
         return n.Length == 0 ? name.Trim() : char.ToUpperInvariant(n[0]) + n[1..];
     }
 
-    private static string? MergeAmounts(List<string> amounts, int occurrences)
+    /// <summary>What is sold whole can't be bought one and a half times.</summary>
+    private static int WholeTimes(double times) => (int)Math.Ceiling(times);
+
+    private static string? MergeAmounts(List<(string Text, double Times)> amounts, int occurrences)
     {
         if (amounts.Count == 0) return occurrences > 1 ? $"x{occurrences}" : null;
 
-        var parsed = amounts.Select(Parse).ToList();
+        var parsed = amounts.Select(a => Parse(a.Text) is { } p ? (qty: p.qty * a.Times, p.unit) : ((double qty, string unit)?)null).ToList();
         if (parsed.All(p => p is not null))
         {
             var families = parsed.Select(p => Family(p!.Value.unit)).Distinct().ToList();
@@ -280,24 +284,35 @@ public static partial class ShoppingListConsolidator
             // quarts stays in quarts: nobody buys milk by the cup.
             if (families.Count == 1 && families[0] is "vol" or "weight" && units is not ["pint" or "quart" or "gallon" or "l"])
             {
-                var baseTotal = parsed.Sum(p => p!.Value.qty * BaseFactor(p!.Value.unit));
-                return families[0] == "vol" ? FormatVolume(baseTotal) : FormatWeight(baseTotal);
+                return Format(families[0], parsed.Sum(p => p!.Value.qty * BaseFactor(p!.Value.unit)));
             }
             // Same exact unit (counts like cloves/cans, or unitless) → plain sum.
             if (units.Count == 1)
             {
                 var total = parsed.Sum(p => p!.Value.qty);
-                var unit = units[0];
-                return string.IsNullOrEmpty(unit) ? Fmt(total) : $"{Fmt(total)} {Pluralize(unit, total)}";
+                return Count(amounts.Exists(a => a.Times != 1) ? Math.Ceiling(total) : total, units[0]);
             }
         }
 
         // Mixed families / unparseable → list the distinct amounts, and how often each is needed.
-        var distinct = amounts.GroupBy(a => a).Select(g => g.Count() > 1 && char.IsDigit(g.Key[0]) ? $"{g.Count()} × {g.Key}" : g.Key).ToList();
+        var distinct = amounts.GroupBy(a => a.Text).Select(g => Several(g.Key, g.Sum(a => a.Times))).ToList();
         var joined = string.Join(" + ", distinct.Take(4));
         if (distinct.Count > 4) joined += " + …";
         return joined;
     }
+
+    /// <summary>One amount that several meals need, on its own: 1.5 times "2 cups" is "3 cups", and twice "2-3 sprigs" is "2 × 2-3 sprigs".</summary>
+    private static string Several(string amount, double times)
+    {
+        if (times == 1 || !char.IsDigit(amount[0])) return amount;
+        if (times != Math.Floor(times) && Parse(amount) is { } p)
+            return Family(p.unit) is "other" ? Count(Math.Ceiling(p.qty * times), p.unit) : Format(Family(p.unit), p.qty * times * BaseFactor(p.unit));
+        return WholeTimes(times) is > 1 and var n ? $"{n} × {amount}" : amount;
+    }
+
+    private static string Count(double total, string unit) => unit.Length == 0 ? Fmt(total) : $"{Fmt(total)} {Pluralize(unit, total)}";
+
+    private static string Format(string family, double total) => family == "vol" ? FormatVolume(total) : FormatWeight(total);
 
     // Categories where buying in bulk at Sam's makes sense; produce/refrigerated stay at Walmart (freshness + delivery).
     private static readonly HashSet<ItemCategory> BulkRoutable =

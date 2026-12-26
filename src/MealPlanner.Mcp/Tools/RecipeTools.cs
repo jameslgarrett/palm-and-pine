@@ -37,7 +37,7 @@ public static class RecipeTools
 
         return new
         {
-            r.Id, r.Name, r.Description, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb,
+            r.Id, r.Name, r.Description, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, servings = r.DefaultServings, r.IsLowCarb,
             appliances = r.RequiredAppliances.ToString(),
             tags = r.Tags,
             ingredients = r.Ingredients.OrderBy(i => i.Order).Select(i => new { i.Name, i.Amount, category = i.Category.ToString(), i.Optional }),
@@ -56,7 +56,8 @@ public static class RecipeTools
         [Description("Unattended cook/bake time in minutes (0 if none)")] int cookMinutes = 0,
         [Description("Is this low-carb?")] bool isLowCarb = true,
         [Description("Primary protein for filtering (Chicken/Beef/Pork/Fish/Seafood/Turkey/Vegetarian/…); inferred from the recipe if omitted")] string? primaryProtein = null,
-        [Description("Tags, e.g. ['low-carb','crockpot']")] string[]? tags = null)
+        [Description("Tags, e.g. ['low-carb','crockpot']")] string[]? tags = null,
+        [Description("How many people the ingredient amounts are for, in one meal. The grocery list buys more or less of them by it")] int? servings = null)
     {
         var recipe = new Recipe
         {
@@ -66,6 +67,7 @@ public static class RecipeTools
             Origin = sourceUrl is null ? RecipeOrigin.Manual : RecipeOrigin.WebCaptured,
             PrepMinutes = prepMinutes,
             CookMinutes = cookMinutes,
+            DefaultServings = servings is >= 1 and <= 100 ? servings : null,
             IsLowCarb = isLowCarb,
             PrimaryProtein = string.IsNullOrWhiteSpace(primaryProtein)
                 ? ProteinClassifier.Infer(name, ingredients.Select(i => i.Name))

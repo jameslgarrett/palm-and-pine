@@ -58,8 +58,16 @@ keep a day planned, swap in another recipe on [Meals](planning.md) first.
 Open a recipe (`/cook/…`) and:
 
 1. Check **Ingredients**. **½×**, **1×** and **2×** change the amounts and the number of servings on this screen. They do not change the grocery list or
-   amounts written inside the steps.
+   amounts written inside the steps. While you cook, the top of each step reminds you.
 2. Tap **Start Cooking** to see one step at a time in large type. **Next** and **Back** move between steps.
+
+### Cook a planned meal
+
+<img src="images/planned-amounts.jpg" width="260" alt="Ingredients of a planned dinner at 1½×, for Monday dinner with 2 people and Tuesday lunch with 1 person">
+
+Open the meal from **This Week**, not from **Recipes**. Then the amounts are already right for who is home and for the
+leftovers you planned, and a line above them says for which meals. The [grocery list](groceries.md#how-much-is-bought) buys the
+same amounts. Leftovers say which dinner they are from.
 
 If a step has a time, it is shown next to a clock. It is a reminder, not a running timer. For timers and hands-free cooking,
 use the [kitchen display](kitchen-display.md).

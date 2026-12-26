@@ -109,11 +109,11 @@ public static class ApiEndpoints
         bool IsPantry(ShoppingListLine l) => l.Category is ItemCategory.SpicesSeasonings or ItemCategory.PantryDry or ItemCategory.Other
             && ShoppingListConsolidator.IsPantry(l.Name, pantry);
         var raw = new List<ShoppingListConsolidator.RawItem>();
-        // Only buy for days that are actually being cooked (dining-out days are already entry-free). Always in the same order,
-        // because names and amounts are put together in it.
-        foreach (var ing in plan.Entries.Where(e => e.Recipe != null).OrderBy(e => e.Date).ThenBy(e => e.Slot).ThenBy(e => e.Id)
-            .SelectMany(e => e.Recipe!.Ingredients.OrderBy(i => i.Order).ThenBy(i => i.Id)))
-            raw.Add(new(ing.Name, ing.Amount, ing.Category, Store.Walmart));
+        // Only buy for days that are actually being cooked (dining-out days are already entry-free), and as much as the people who
+        // are home will eat. Always in the same order, because names and amounts are put together in it.
+        foreach (var batch in await db.BatchesAsync(plan))
+            foreach (var ing in batch.Recipe.Ingredients.OrderBy(i => i.Order).ThenBy(i => i.Id))
+                raw.Add(new(ing.Name, ing.Amount, ing.Category, Store.Walmart, batch.Times));
         foreach (var s in await db.Staples.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync())
             raw.Add(new(s.Name, s.DefaultAmount, s.Category, s.PreferredStore));
 
@@ -566,6 +566,12 @@ public static class ApiEndpoints
             updates.Changed(id);
             return Results.Ok(new { entry.Id, recipe = recipe.Name });
         });
+
+        // How much of the recipe to cook for this meal: the same as the grocery list buys.
+        api.MapGet("/meals/{id:guid}/batch", async (AppDbContext db, Guid id, CancellationToken ct) =>
+            await db.BatchOfAsync(id, ct) is var (batch, meal)
+                ? Results.Ok(new { batch.Times, about = batch.About(meal), isLeftover = meal != batch.Meals[0].Entry })
+                : Results.NotFound());
 
         // Mark/unmark a specific day as dining-out/away (independent of member profiles).
         api.MapPost("/plans/{id:guid}/dining-out", async (AppDbContext db, ShoppingListUpdates updates, Guid id, DiningOutDto dto) =>

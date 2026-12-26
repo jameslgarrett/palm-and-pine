@@ -293,7 +293,7 @@ day=$(printf '%s\n' "$2" | sed -n 's/.*Week starts \([0-9-]*\).*/\1/p' | head -n
 …
 dinner='"name":"Stand-In Stew"'
 …
-meals="{\"date\":\"$day\",\"slot\":\"Dinner\",$dinner}"
+meals="{\"date\":\"$day\",\"slot\":\"Dinner\",$dinner}$leftovers"
 …
 printf '{"type":"result","structured_output":{"meals":[%s]}}\n' "$meals"
 ```
@@ -305,6 +305,7 @@ What you type as last-minute instructions is part of the prompt. That is how a t
 | Anything else, or nothing | Plans **Stand-In Stew** for the first day |
 | `Pretend to fail` | Fails the way `claude` does when nobody has signed in to it |
 | `Use http://… on Monday.` | Plans a dinner from that page, as if Claude had found it |
+| `Leftovers on Tuesday` | Makes it a stew for two with ingredients, and what is left of it Tuesday's lunch |
 
 It also plans **Stand-In Omelet** when the household wants breakfasts. Failing is one line of the script:
 
@@ -341,7 +342,7 @@ The app refuses addresses on your own network. The tests let it read this one si
 ### What a stand-in can't tell you
 
 - **Whether Claude plans well.** The stand-in always gives the same answer. Only a real plan shows how good a prompt is.
-- **Whether the prompt is right.** It looks for the first day, the word "breakfasts" and your instructions, and ignores the rest.
+- **Whether the prompt is right.** It looks for the first two days, the word "breakfasts" and your instructions, and ignores the rest.
 - **Whether `claude` still answers in this format.** If a new version changes it, the tests still pass.
 
 ## 5. Test the whole app
