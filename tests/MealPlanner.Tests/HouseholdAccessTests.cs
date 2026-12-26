@@ -177,7 +177,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
             DefaultRequestHeaders = { Authorization = signedIn.DefaultRequestHeaders.Authorization },
         };
 
-    private sealed record HouseholdData(Guid Recipe, Guid Plan, Guid Entry, Guid Line, Guid Member, Guid Guest)
+    private sealed record HouseholdData(Guid Recipe, Guid Plan, Guid Entry, Guid Line, Guid Member, Guid Guest, Guid Food)
     {
         public const string Week = "2033-01-03";
     }
@@ -197,12 +197,15 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         (await client.PostAsJsonAsync($"/api/members/{member}/away", new { date = HouseholdData.Week }, Ct)).EnsureSuccessStatusCode();
         var guest = await GuestTests.AddAsync(client, "Private Guest");
         await GuestTests.ComeAsync(client, guest, DateOnly.Parse(HouseholdData.Week));
-        return new(recipe, plan, entry, line, member, guest);
+        var food = await client.PostAsJsonAsync("/api/use-up", new { name = "Private Cabbage", amount = "half" }, Ct);
+        food.EnsureSuccessStatusCode();
+        var cabbage = (await food.Content.ReadFromJsonAsync<JsonElement>(Ct)).EnumerateArray().Single(f => f.GetProperty("name").GetString() == "Private Cabbage");
+        return new(recipe, plan, entry, line, member, guest, cabbage.GetProperty("id").GetGuid());
     }
 
     private static async Task RemoveDataAsync(HttpClient client, HouseholdData data)
     {
-        foreach (var path in new[] { $"plans/{data.Plan}", $"recipes/{data.Recipe}", $"members/{data.Member}", $"guests/{data.Guest}" })
+        foreach (var path in new[] { $"plans/{data.Plan}", $"recipes/{data.Recipe}", $"members/{data.Member}", $"guests/{data.Guest}", $"use-up/{data.Food}" })
             (await client.DeleteAsync($"/api/{path}", Ct)).EnsureSuccessStatusCode();
     }
 
@@ -214,7 +217,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         {
             "recipes", $"recipes/{data.Recipe}", $"plans/{data.Plan}", $"plans/week/{HouseholdData.Week}", $"plans/{data.Plan}/shopping-list",
             $"plans/{data.Plan}/revisions", $"plans/{data.Plan}/order", "plans/generation-status", "history", "members", "profile",
-            "needed-items", "staples", "inbox", "kitchen-link", "guests", $"guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}",
+            "needed-items", "staples", "inbox", "kitchen-link", "guests", $"guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", "use-up",
         })
         {
             var answer = await client.GetAsync($"/api/{path}", Ct);
@@ -233,8 +236,10 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("GET", "/api/profile", null),
         ("GET", "/api/needed-items", null),
         ("GET", "/api/kitchen-link", null),
+        ("GET", "/api/use-up", null),
         ("GET", "/api/plans/current", null),
         ("GET", $"/api/plans/week/{HouseholdData.Week}", null),
+        ("GET", "/api/plans/earlier?before=2034-01-02", null),
         ("GET", $"/api/recipes/{d.Recipe}", null),
         ("GET", $"/api/recipes/{d.Recipe}/pdf", null),
         ("GET", $"/api/recipes/{d.Recipe}/jsonld", null),
@@ -262,6 +267,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("POST", $"/api/plans/{d.Plan}/suggestions", new { type = "AddItem", text = "Changed" }),
         ("POST", $"/api/plans/{d.Plan}/submit-review", null),
         ("POST", $"/api/plans/{d.Plan}/finalize", null),
+        ("POST", $"/api/plans/{d.Plan}/repeat", new { weekStart = "2033-01-17" }),
         ("POST", $"/api/plans/{d.Plan}/dining-out", new { date = HouseholdData.Week, diningOut = true }),
         ("PUT", $"/api/members/{d.Member}", Member("Changed")),
         ("POST", $"/api/members/{d.Member}/away", new { date = "2033-01-04" }),
@@ -278,8 +284,10 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("POST", "/api/plans/manual", new { weekStart = "2033-01-10", entries = new[] { new { date = "2033-01-10", slot = "Dinner", recipeId = d.Recipe, isEasyNight = false } } }),
         ("PUT", "/api/profile", new { lowCarb = false, dislikes = new[] { "Changed" }, appliances = Array.Empty<string>(), pantryStaples = Array.Empty<string>() }),
         ("POST", "/api/kitchen-link", null),
+        ("POST", "/api/use-up", new { name = "Added" }),
 
         ("DELETE", "/api/kitchen-link", null),
+        ("DELETE", $"/api/use-up/{d.Food}", null),
         ("DELETE", $"/api/members/{d.Member}/invitation", null),
         ("DELETE", $"/api/guests/{d.Guest}/link", null),
         ("DELETE", $"/api/guests/{d.Guest}", null),

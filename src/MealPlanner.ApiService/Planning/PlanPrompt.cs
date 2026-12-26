@@ -49,6 +49,7 @@ public static class PlanPrompt
         }
         sb.AppendLine("On evening-meeting nights use easy crockpot or <=20-minute dinners; set isEasyNight=true.");
         DescribeEvenings(sb, week);
+        DescribeFood(sb, week);
 
         var mc = MemberContext(week.Members, week.WeekStart);
         if (mc.Length > 0) sb.AppendLine(mc);
@@ -69,6 +70,7 @@ public static class PlanPrompt
         if (p?.LowCarb == true) sb.AppendLine("Keep it low-carb unless the feedback says otherwise.");
         if (p is not null && p.Dislikes.Count > 0) sb.AppendLine($"Still avoid: {string.Join(", ", p.Dislikes)}.");
         DescribeEvenings(sb, change);
+        DescribeFood(sb, change);
         var mc = MemberContext(change.Members, change.WeekStart);
         if (mc.Length > 0) sb.AppendLine(mc);
         DescribeGuests(sb, change);
@@ -111,6 +113,14 @@ public static class PlanPrompt
     }
 
     private static string Count(int n, string what) => n == 1 ? $"1 {what}" : $"{n} {what}s";
+
+    /// <summary>The app finds a meal that uses the food by its name, so the recipe has to call it the same.</summary>
+    private static void DescribeFood(StringBuilder sb, PlanRequest request)
+    {
+        if (request.UseUp.Count == 0) return;
+        sb.AppendLine($"Food in the house to use up first: {string.Join("; ", request.UseUp.Select(i => i.Amount is null ? i.Name : $"{i.Name} ({i.Amount})"))}.");
+        sb.AppendLine("Plan meals that use it, on the earliest days they fit, and give it exactly that name in their ingredients. Leave out what fits no meal.");
+    }
 
     /// <summary>Per-day household: only the members HOME that day constrain the meal.</summary>
     private static string MemberContext(IReadOnlyList<HouseholdMember> members, DateOnly weekStart)

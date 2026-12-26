@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MealPlanner.Domain.Data.Migrations;
 
 [DbContext(typeof(AppDbContext))]
-[Migration("20261226152416_Guests")]
-partial class _20261226152416_Guests
+[Migration("20261226171719_UseUpItems")]
+partial class _20261226171719_UseUpItems
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -117,85 +117,6 @@ partial class _20261226152416_Guests
                     .IsUnique();
 
                 b.ToTable("CookedDays");
-            });
-
-        modelBuilder.Entity("MealPlanner.Domain.Entities.Guest", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.PrimitiveCollection<List<string>>("DietaryRestrictions")
-                    .IsRequired()
-                    .HasColumnType("text[]");
-
-                b.PrimitiveCollection<List<string>>("Dislikes")
-                    .IsRequired()
-                    .HasColumnType("text[]");
-
-                b.Property<string>("IdentityUserId")
-                    .HasColumnType("text");
-
-                b.PrimitiveCollection<List<string>>("Likes")
-                    .IsRequired()
-                    .HasColumnType("text[]");
-
-                b.Property<DateTimeOffset?>("LinkExpiresAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("LinkTokenHash")
-                    .HasMaxLength(64)
-                    .HasColumnType("character varying(64)");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(80)
-                    .HasColumnType("character varying(80)");
-
-                b.Property<Guid>("TenantId")
-                    .HasColumnType("uuid");
-
-                b.Property<DateTimeOffset>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.HasKey("Id");
-
-                b.HasIndex("LinkTokenHash")
-                    .IsUnique();
-
-                b.ToTable("Guests");
-            });
-
-        modelBuilder.Entity("MealPlanner.Domain.Entities.GuestDinner", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<DateOnly>("Date")
-                    .HasColumnType("date");
-
-                b.Property<Guid>("GuestId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("TenantId")
-                    .HasColumnType("uuid");
-
-                b.Property<DateTimeOffset>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.HasKey("Id");
-
-                b.HasIndex("GuestId", "Date")
-                    .IsUnique();
-
-                b.ToTable("GuestDinners");
             });
 
         modelBuilder.Entity("MealPlanner.Domain.Entities.Household", b =>
@@ -1158,6 +1079,38 @@ partial class _20261226152416_Guests
                 b.ToTable("Staples");
             });
 
+        modelBuilder.Entity("MealPlanner.Domain.Entities.UseUpItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Amount")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<DateOnly>("Since")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("UseUpItems");
+            });
+
         modelBuilder.Entity("MealPlanner.Domain.Entities.ClaudeKey", b =>
             {
                 b.HasOne("MealPlanner.Domain.Entities.HouseholdMember", "Member")
@@ -1178,17 +1131,6 @@ partial class _20261226152416_Guests
                     .IsRequired();
 
                 b.Navigation("Recipe");
-            });
-
-        modelBuilder.Entity("MealPlanner.Domain.Entities.GuestDinner", b =>
-            {
-                b.HasOne("MealPlanner.Domain.Entities.Guest", "Guest")
-                    .WithMany("Dinners")
-                    .HasForeignKey("GuestId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-
-                b.Navigation("Guest");
             });
 
         modelBuilder.Entity("MealPlanner.Domain.Entities.HouseholdInvitation", b =>
@@ -1373,11 +1315,6 @@ partial class _20261226152416_Guests
                     .IsRequired();
 
                 b.Navigation("ShoppingList");
-            });
-
-        modelBuilder.Entity("MealPlanner.Domain.Entities.Guest", b =>
-            {
-                b.Navigation("Dinners");
             });
 
         modelBuilder.Entity("MealPlanner.Domain.Entities.HouseholdMember", b =>

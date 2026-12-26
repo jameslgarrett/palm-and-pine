@@ -4,10 +4,10 @@
 
 ## Start a week
 
-<img src="images/no-plan.jpg" width="260" alt="A week with no plan, offering Plan This Week for Me and Pick Meals Myself"> <img src="images/pick-meals.jpg" width="260" alt="Picking meals: days across the top, recipes below, and the chosen meals in a panel">
+<img src="images/no-plan.jpg" width="260" alt="A week with no plan, offering Plan This Week for Me, Pick Meals Myself and Repeat an Earlier Week"> <img src="images/pick-meals.jpg" width="260" alt="Picking meals: days across the top, recipes below, and the chosen meals in a panel">
 
-**Plan This Week for Me** asks Claude for the whole week. Add anything it should know this time, such as fish on Friday
-or chicken to use up. It works from your [household's preferences](household.md): diet, dislikes, appliances,
+**Plan This Week for Me** asks Claude for the whole week. Add anything it should know this time, such as fish on Friday.
+What is left in the fridge or freezer goes under [**Use Up First**](#use-up-whats-left). It works from your [household's preferences](household.md): diet, dislikes, appliances,
 who is away, who [comes for dinner](household.md#guests), which [evenings are busy](household.md#busy-evenings), the sales ad, and whether to plan lunches and breakfasts. Every meal comes from a real recipe page, which
 also gives the preparation and cooking times. The link is kept with the recipe.
 
@@ -25,6 +25,35 @@ again. If it keeps happening, tell the person who runs Palm & Pine for you: [the
 3. Tap **Create Plan**.
 
 Filter by protein, total time, or a family member's favorites.
+
+### Repeat a week
+
+<img src="images/repeat-week.jpg" width="260" alt="Repeat an Earlier Week: each earlier week with its dates and dinners">
+
+**Repeat an Earlier Week** plans an empty week like one you had before, without AI. Tap the week you want, and its meals go on
+the same days. The [grocery list](groceries.md#how-much-is-bought) buys for the people who are home this time. The days you
+ate out then stay empty, and that week's last-minute items don't come along.
+
+It doesn't look at your calendar. If an evening is busy now, swap that dinner.
+
+### Use up what's left
+
+<img src="images/use-up.jpg" width="260" alt="Use Up First: half a cucumber with the day and meal that uses it, and a bag of spinach that isn't planned yet"> <img src="images/groceries-at-home.jpg" width="260" alt="Groceries: under the cucumber it says You have half at home">
+
+Under **Use Up First**, at the end of **This Week**, write what should be eaten before you buy more, and how much there is if you
+like. The list belongs to the household and stays until the food is used:
+
+- **The next plan starts with it,** on the earliest days it fits. That also goes for a tweak and for a plan made with
+  [Claude Desktop](claude-desktop.md). It isn't given to a second week.
+- **Each item says which meal uses it,** or **Not planned yet**. Meals you pick, swap or repeat count too.
+- **It leaves the list by itself** once the day of that meal is over. If you
+  [didn't cook it after all](recipes.md#what-you-cooked), the food is back. Is something left over? Add it again. Tap the cross when it was eaten
+  some other way.
+- **The grocery list says what you have:** "You have half at home". The item stays on the list, because only you can tell
+  whether that is enough. If it is, [check it off](groceries.md#check-off-and-order).
+
+The app goes by the name. "Chicken thighs" is found in a recipe with "boneless skinless chicken thighs", but "Milk" isn't
+found in "coconut milk". If a meal uses something and the list doesn't notice, remove the item yourself.
 
 ## Adjust it
 

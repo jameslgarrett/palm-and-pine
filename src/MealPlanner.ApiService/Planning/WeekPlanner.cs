@@ -22,6 +22,7 @@ public sealed class WeekPlanner(
     IMealWriter writer,
     RecipeImageEnricher imageEnricher,
     HouseholdCalendars calendars,
+    IConfiguration settings,
     ILogger<WeekPlanner> logger) : IDraftPlanner
 {
     public async Task<Guid> GenerateDraftAsync(Guid tenantId, DateOnly weekStart, string? instructions = null, Func<string, Task>? report = null, CancellationToken ct = default)
@@ -36,9 +37,10 @@ public sealed class WeekPlanner(
 
         var busy = await BusyEveningsAsync(tenantId, weekStart, report, ct);
         var guests = await GuestsAsync(tenantId, weekStart, report, ct);
+        var useUp = await UseUpAsync(tenantId, weekStart, report, ct);
 
         await Report(report, $"Asking {writer.Name} to compose the week…");
-        var written = await WriteAsync(new NewWeek(weekStart, profile, members, recent, existingNames, instructions) { BusyEvenings = busy, Guests = guests }, report, ct);
+        var written = await WriteAsync(new NewWeek(weekStart, profile, members, recent, existingNames, instructions) { BusyEvenings = busy, Guests = guests, UseUp = useUp }, report, ct);
         await Report(report, "Saving meals & recipes…");
 
         var plan = new MealPlan { TenantId = tenantId, WeekStart = weekStart, Status = PlanStatus.Draft };
@@ -67,6 +69,14 @@ public sealed class WeekPlanner(
         var guests = await db.DinnerGuestsAsync(weekStart, weekStart.AddDays(6), tenantId, ct);
         if (guests.Count > 0) await Report(report, "Setting the table for your guests…");
         return guests;
+    }
+
+    private async Task<IReadOnlyList<UseUpItem>> UseUpAsync(Guid tenantId, DateOnly weekStart, Func<string, Task>? report, CancellationToken ct)
+    {
+        var food = await db.FoodAtHomeAsync(tenantId, KitchenClock.Today(settings[KitchenClock.Setting]), planning: weekStart, ct);
+        var free = food.Where(f => f.Meal is null).Select(f => f.Item).ToList();
+        if (free.Count > 0) await Report(report, "Looking at what you want to use up…");
+        return free;
     }
 
     /// <summary>Saves recipes that were found but didn't get a place this week (so the search isn't wasted).</summary>
@@ -124,9 +134,10 @@ public sealed class WeekPlanner(
 
         var busy = await BusyEveningsAsync(tenantId, plan.WeekStart, report, ct);
         var guests = await GuestsAsync(tenantId, plan.WeekStart, report, ct);
+        var useUp = await UseUpAsync(tenantId, plan.WeekStart, report, ct);
 
         await Report(report, $"Applying your changes with {writer.Name}…");
-        var written = await WriteAsync(new WeekChange(plan.WeekStart, profile, members, current, feedback) { BusyEvenings = busy, Guests = guests }, report, ct);
+        var written = await WriteAsync(new WeekChange(plan.WeekStart, profile, members, current, feedback) { BusyEvenings = busy, Guests = guests, UseUp = useUp }, report, ct);
         await Report(report, "Saving the updated week…");
 
         var existingEntries = await db.MealPlanEntries.IgnoreQueryFilters()

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace MealPlanner.Domain.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261226152416_Guests : Migration
+public partial class _20261226190409_Guests : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

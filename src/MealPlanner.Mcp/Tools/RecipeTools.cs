@@ -25,16 +25,16 @@ public static class RecipeTools
 
         var cooked = await db.CookedDaysAsync(KitchenClock.Today(settings[KitchenClock.Setting]));
         return (await q.OrderBy(r => r.Name)
-                .Select(r => new { r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.Tags }).ToListAsync())
+                .Select(r => new { r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.Tags }).ToListAsync())
             .Select(r => new
             {
-                id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, tags = r.Tags,
+                id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, ownPhoto = r.PhotoUrl != null, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, tags = r.Tags,
                 timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
             })
             .OrderByDescending(r => r.lastCooked).Take(50);
     }
 
-    [McpServerTool(Name = "get_recipe"), Description("Get a saved recipe's full ingredients and steps by id.")]
+    [McpServerTool(Name = "get_recipe"), Description("Get a saved recipe's full ingredients and steps by id. ownPhoto says whether the household gave it a photo of its own, which is shown instead of imageUrl.")]
     public static async Task<object?> GetRecipe(AppDbContext db, [Description("Recipe id (GUID)")] Guid id)
     {
         var r = await db.Recipes.AsNoTracking()
@@ -44,7 +44,7 @@ public static class RecipeTools
 
         return new
         {
-            r.Id, r.Name, r.Description, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, servings = r.DefaultServings, r.IsLowCarb,
+            r.Id, r.Name, r.Description, r.SourceUrl, r.ImageUrl, ownPhoto = r.PhotoUrl != null, r.PrepMinutes, r.CookMinutes, servings = r.DefaultServings, r.IsLowCarb,
             appliances = r.RequiredAppliances.ToString(),
             tags = r.Tags,
             ingredients = r.Ingredients.OrderBy(i => i.Order).Select(i => new { i.Name, i.Amount, category = i.Category.ToString(), i.Optional }),
