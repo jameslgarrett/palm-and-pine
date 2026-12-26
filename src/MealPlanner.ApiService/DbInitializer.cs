@@ -30,6 +30,15 @@ public static class DbInitializer
             await SampleDataSeeder.SeedDemoAsync(db, demo.Id);
 
         await BackfillProteinsAsync(db);
+        await CleanProfilePhotosAsync(identity);
+    }
+
+    /// <summary>Profile photos used to be kept as they came from the phone, with the place they were taken.</summary>
+    private static async Task CleanProfilePhotosAsync(AppIdentityDbContext identity)
+    {
+        foreach (var user in await identity.Users.Where(u => u.PhotoBase64 != null).ToListAsync())
+            user.PhotoBase64 = ProfilePhoto.WithoutCameraData(user.PhotoBase64!);
+        await identity.SaveChangesAsync();   // only the ones that are different now
     }
 
     /// <summary>Sets PrimaryProtein on any recipe missing it (so the "primary meat" filter works on existing data).</summary>

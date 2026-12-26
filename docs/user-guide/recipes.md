@@ -10,7 +10,8 @@ days you cooked it (**Date Cooked**). Sort by name, quickest, recently cooked or
 
 Each recipe says how often you [cooked it](#what-you-cooked), and when you last did.
 
-Tap the heart to make a recipe your favorite. Each person has their own, and the names show on the recipe.
+Tap the heart to make a recipe your favorite. Each person has their own, and the names show on the recipe. Claude
+[plans one or two favorites](planning.md#start-a-week) into each new week.
 
 If recipes are missing their cooking times, **Fill In Missing Cook Times** looks them up on the recipes' own web pages.
 A recipe with its whole time saved as preparation gets both times, if its page says how long each takes.
@@ -88,8 +89,20 @@ Open the meal from **This Week**, not from **Recipes**. Then the amounts are alr
 leftovers you planned, and a line above them says for which meals. The [grocery list](groceries.md#how-much-is-bought) buys the
 same amounts. Leftovers say which dinner they are from.
 
-If a step has a time, it is shown next to a clock. It is a reminder, not a running timer. For timers and hands-free cooking,
-use the [kitchen display](kitchen-display.md).
+### Timers
+
+<img src="images/timers.jpg" width="260" alt="Cook on low 6 hours, with a button to start a 6 hour timer. Below it, a 12 minute timer for a step of another recipe counts down">
+
+A step that names a time, such as "roast 25-30 minutes", has a button to start a timer for it. A step with minutes of its own, from
+the recipe's form, has one for those. For "25-30 minutes" the timer takes 25, when it is time to look.
+
+Start as many as you need. They go on while you read other steps, the ingredients or another recipe, and are right again when you
+come back to the page later. When one is over, it rings for a minute, or until you tap its cross.
+
+**A timer rings only while a recipe is open and the screen is on.** A phone that locked itself or shows another app stays silent, and
+so does a muted one. At a [secure address](../remote-access.md) (https) the app keeps the screen on for the last hour of a timer. At
+home, at an address with http, browsers don't allow that, so set the phone to stay on while you cook, or use your oven's timer for
+what must not burn. For timers and hands-free cooking on a screen in the kitchen, there is the [kitchen display](kitchen-display.md).
 
 **View Original Recipe** opens the page the recipe came from.
 

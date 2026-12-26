@@ -18,3 +18,21 @@ export const TIME_OPTIONS = [
   { label: '≤ 30 min', value: 30 },
   { label: '≤ 45 min', value: 45 },
 ]
+
+const NUMBER = String.raw`\d+\s+\d\/\d|\d+\s*[½¼¾]|[½¼¾]|\d\/\d|\d+(?:\.\d+)?`
+const TIME = new RegExp(String.raw`(every\s+)?(?<![\d./])(${NUMBER})(?:\s*(?:-|–|—|to|or|and)\s*(?:${NUMBER}))?[\s-]*`
+  + String.raw`(?:(hours?|hrs?|h)\b(?:,?\s*(?:and\s+)?(\d+)[\s-]*(?:minutes?|mins?)\b)?|(?:minutes?|mins?)\b)`, 'gi')
+const PARTS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75 }
+const valueOf = (number: string) => number.split(/\s+|(?=[½¼¾])/)
+  .reduce((sum, part) => sum + (PARTS[part] ?? (part.includes('/') ? Number(part[0]) / Number(part[2]) : Number(part))), 0)
+
+/**
+ * The minutes a step can be timed for: the ones saved with it, or else each time its text names. For "25 to 30 minutes" that is
+ * 25, when it is time to look. "Every 5 minutes" is no time to wait for.
+ */
+export function timesIn(step: { text: string; timerMinutes?: number | null }): number[] {
+  if (step.timerMinutes) return [step.timerMinutes]
+  const times = [...step.text.matchAll(TIME)].filter(([, every]) => !every)
+    .map(([, , number, hours, more]) => Math.round(valueOf(number) * (hours ? 60 : 1)) + Number(more ?? 0))
+  return [...new Set(times)].filter((m) => m >= 1 && m <= 24 * 60)
+}

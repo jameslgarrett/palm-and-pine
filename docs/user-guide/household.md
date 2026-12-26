@@ -165,7 +165,10 @@ who can sign in sees and changes the same one. It holds up to 150 things.
 
 <img src="images/profile.jpg" width="260" alt="Your profile with photo, name and email"> <img src="images/change-password.jpg" width="260" alt="The Change Password form with fields for the current password and twice the new one">
 
-**Your Profile** (`/me`), in the account menu, has your name, photo and the email you sign in with.
+**Your Profile** (`/me`), in the account menu, has your name, photo and the email you sign in with. Of a photo, only the picture is
+kept: not where and when it was taken, or with which phone. A JPEG photo from before the app did this is cleaned when the app
+starts. Another kind keeps its data until you choose a photo again.
+
 After changing the email you have to sign in again within an hour, with the new one.
 
 If other households use your profile because you [come there for dinner](#a-guest-who-has-palm--pine-too), **Dinner Guest At** lists

@@ -19,7 +19,8 @@ public static class PlanningPrompts
         5. get_food_to_use_up — start with what has no meal yet, on the earliest days it fits.
         6. Plan DINNERS, and also LUNCHES (usually leftovers) and BREAKFASTS if the profile includes them. Without a
            profile, plan dinners and lunches only.
-        7. For each recipe: call search_recipes first; if nothing fits, find one online and call upsert_recipe
+        7. Call search_recipes with favorites = true, and plan one or two of the family's favorites that they didn't just have, on
+           days when somebody whose favorite it is, is home. For each other recipe: call search_recipes first; if nothing fits, find one online and call upsert_recipe
            to save it (ingredients with categories + steps + servings + source URL) so it's instant next time.
         8. Call save_plan with the week's entries (mark easy nights, and leftovers with the recipe of their dinner).
         9. Tell the user the plan is saved as a Draft and will go to household review.

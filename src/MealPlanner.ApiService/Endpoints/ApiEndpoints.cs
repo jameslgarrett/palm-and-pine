@@ -215,7 +215,9 @@ public static class ApiEndpoints
             if (userId is null) return Results.Unauthorized();
             var user = await users.FindByIdAsync(userId);
             if (user is null) return Results.NotFound();
-            user.PhotoBase64 = dto.Photo;
+            var (photo, problem) = dto.Photo is null ? (null, null) : ProfilePhoto.Ready(dto.Photo);
+            if (problem is not null) return Results.Problem(problem, statusCode: StatusCodes.Status400BadRequest);
+            user.PhotoBase64 = photo;
             await users.UpdateAsync(user);
             return Results.Ok();
         });

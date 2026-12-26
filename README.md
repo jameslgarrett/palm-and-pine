@@ -96,6 +96,7 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
   grocery list and the cooking screen use the same number.
 - **Busy evenings** — connect a Google, Outlook or Apple calendar by its private link, and evenings with something on around
   dinner get a quick meal. Only the days are used, never what the events are.
+- **Timers** — a cooking step has a timer for each time its text names. Several run at once, and they ring while a recipe is open.
 - **What you cooked** — planned meals count as cooked once their day is over, and anyone can correct that on the recipe. The
   library sorts and filters by it.
 - **Dining out** — mark any day dining out/away (independent of member profiles); it's dropped from the
@@ -121,7 +122,8 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
   Backblaze B2 storage. See [Backups](docs/user-guide/backups.md).
 - **Multi-tenant** — households, members with their own prefs/away-days, tenant switcher, master-admin section.
 - **Invitations** — a member makes a link for one family member, which works once and expires after 7 days.
-- **Favorites** per member; **profiles** with first/last name, editable email, password change, drag-and-drop avatar.
+- **Favorites** per member. Each new week gets one or two, first the ones the family hasn't had for the longest.
+- **Profiles** with first/last name, editable email, password change, and a photo without the data a phone adds to it.
 
 ## Ordering automation
 

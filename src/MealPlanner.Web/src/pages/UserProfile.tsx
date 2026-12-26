@@ -13,6 +13,7 @@ export default function UserProfile() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [photoProblem, setPhotoProblem] = useState('')
 
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -32,9 +33,9 @@ export default function UserProfile() {
   const initials = ((firstName[0] ?? '') + (lastName[0] ?? '') || (auth.email ?? '?').slice(0, 2)).toUpperCase()
 
   async function onFile(file?: File) {
-    if (!file || !file.type.startsWith('image/')) return
-    setUploading(true)
-    try { await auth.uploadPhoto(file) } finally { setUploading(false) }
+    if (!file || uploading) return
+    setUploading(true); setPhotoProblem('')
+    try { await auth.uploadPhoto(file) } catch { setPhotoProblem('This photo could not be saved. Try again, or try another one.') } finally { setUploading(false) }
   }
 
   async function save() {
@@ -59,7 +60,9 @@ export default function UserProfile() {
         <Avatar photo={auth.photo} initials={initials} className="size-24 text-[2rem]" />
         <span className="inline-flex items-center gap-2 font-medium text-tint">{uploading ? <><Spinner /> Uploading…</> : 'Choose or Drop a Photo'}</span>
       </button>
-      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+      {photoProblem && <p role="alert" className="text-center text-subhead text-red">{photoProblem}</p>}
+      <input ref={fileRef} type="file" accept="image/*" aria-label="Photo file" className="hidden"
+        onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = '' }} />   {/* so the same file can be chosen again */}
 
       <Group>
         <Row label="First Name"><input value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>

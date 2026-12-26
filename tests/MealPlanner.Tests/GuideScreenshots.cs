@@ -112,6 +112,16 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
         await SaveAsync(page, "cooking-step");
 
+        // A timer of one recipe, while another one has a step to time as well. It is stopped again, or later pictures would show it.
+        foreach (var _ in new[] { 3, 4 }) await page.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Start 12 min Timer" }).ClickAsync();
+        await OpenAsync(page, "/recipes", "Recipes");
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new("Crockpot Chicken") }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Start Cooking" }).ClickAsync();
+        while (!await page.GetByRole(AriaRole.Button, new() { Name = "Start 6h Timer" }).IsVisibleAsync()) await page.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await SaveAsync(page, "timers");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Stop the 12 min timer") }).ClickAsync();
+
         await CaptureRecipeFormAsync(page);
 
         await OpenAsync(page, "/review", "Meals");
@@ -336,6 +346,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Ingredients" }));
         await SaveAsync(page, "recipe-form-ingredients");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save Recipe" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).WaitForAsync();   // it comes a moment after the recipe
         await page.GetByRole(AriaRole.List, new() { Name = "Tags" }).EvaluateAsync("tags => tags.scrollIntoView({ block: 'center' })");
         await SaveAsync(page, "recipe-notes");
 
