@@ -29,6 +29,36 @@ public sealed class ApiTests(MealPlannerApp app)
         Assert.Equal(HttpStatusCode.NotFound, (await home.GetAsync($"/api/recipes/{id}", Ct)).StatusCode);
     }
 
+    /// <summary>The web app draws a photo again before it sends it. Whoever sends one another way gets no camera data kept either.</summary>
+    [Fact]
+    public async Task Of_a_profile_photo_only_the_picture_is_kept()
+    {
+        using var client = await app.SignInWithoutHouseholdAsync();
+        Task<HttpResponseMessage> SendAsync(string? photo) => client.PutAsJsonAsync("/api/me/photo", new { photo }, Ct);
+        async Task<string?> KeptAsync() => (await client.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("photo").GetString();
+
+        (await SendAsync(ProfilePhotoOf(7))).EnsureSuccessStatusCode();
+        var kept = await KeptAsync();
+        AssertClean(7, kept);
+
+        foreach (var other in new[] { "data:image/png;base64,iVBORw0KGgo=", "data:image/jpeg;base64,not a photo", "data:image/jpeg;base64,AAAA", "https://example.com/me.jpg", "" })
+            Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(other)).StatusCode);
+        Assert.Equal(kept, await KeptAsync());
+
+        (await SendAsync(null)).EnsureSuccessStatusCode();
+        Assert.Null(await KeptAsync());
+    }
+
+    internal static string ProfilePhotoOf(byte picture) => $"data:image/jpeg;base64,{Convert.ToBase64String(PretendPhoto.Small(picture))}";
+
+    /// <summary>The picture is there, and the camera's name isn't.</summary>
+    internal static void AssertClean(byte picture, string? dataUrl)
+    {
+        var file = Convert.FromBase64String(Assert.IsType<string>(dataUrl)["data:image/jpeg;base64,".Length..]);
+        Assert.Equal([0xFF, 0xDA, 0, 2, picture, 0xFF, 0xD9], file[^7..]);
+        Assert.DoesNotContain(PretendPhoto.Camera, System.Text.Encoding.Latin1.GetString(file));
+    }
+
     [Fact]
     public async Task First_sign_in_opens_the_household_the_menu_shows_as_chosen()
     {

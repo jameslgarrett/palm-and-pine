@@ -145,6 +145,10 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         using var stranger = await app.SignInAsync(await app.RegisterAsync(MealPlannerApp.DemoEmail), MealPlannerApp.NewAccountPassword);
         var households = await app.ExecuteSqlAsync(everyHousehold);
         await app.ExecuteSqlAsync("""UPDATE "Households" SET "Subdomain" = 'ours' WHERE "Subdomain" = 'home'""");
+        // Two photos from before the app cleaned them. What isn't a JPEG stays as it is.
+        const string drawing = "data:image/png;base64,iVBORw0KGgo=";
+        foreach (var (person, photo) in new[] { (starter, ApiTests.ProfilePhotoOf(9)), (stranger, drawing) })
+            await app.ExecuteSqlAsync("""UPDATE "AspNetUsers" SET "PhotoBase64" = $1 WHERE "Email" = $2""", photo, await EmailAsync(person));
         try
         {
             await app.RestartApiAsync();
@@ -153,6 +157,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
             Assert.False((await stranger.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("isAdmin").GetBoolean());
             Assert.Single((await starter.GetFromJsonAsync<JsonElement>("/api/my-tenants", Ct)).EnumerateArray());
             Assert.Equal(households, await app.ExecuteSqlAsync(everyHousehold));
+            ApiTests.AssertClean(9, await PhotoAsync(starter));
+            Assert.Equal(drawing, await PhotoAsync(stranger));
         }
         finally
         {
@@ -162,7 +168,11 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
                 """);
             await ChangeEmailAsync(stranger, $"new-{Guid.NewGuid():N}@example.com");
             await ChangeEmailAsync(starter, MealPlannerApp.DemoEmail);
+            (await starter.PutAsJsonAsync("/api/me/photo", new { photo = (string?)null }, Ct)).EnsureSuccessStatusCode();
         }
+
+        static async Task<string> EmailAsync(HttpClient person) => (await person.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("email").GetString()!;
+        static async Task<string?> PhotoAsync(HttpClient person) => (await person.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("photo").GetString();
     }
 
     // ---- Helpers ----

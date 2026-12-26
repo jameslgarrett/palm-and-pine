@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { smallPhoto } from './photoFile'
 import { api, getActiveTenant, setActiveTenant as storeActive, type Tenant } from './api'
 import { isLoggedIn, rememberPerson, signInEvents, signOut } from './signIn'
 
@@ -22,7 +23,7 @@ type AuthState = {
 const Ctx = createContext<AuthState | null>(null)
 export const useAuth = () => useContext(Ctx)!
 
-function fileToDataUrl(file: File) {
+function fileToDataUrl(file: Blob) {
   return new Promise<string>((resolve, reject) => {
     const r = new FileReader()
     r.onload = () => resolve(r.result as string)
@@ -116,7 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function uploadPhoto(file: File) {
-    const dataUrl = await fileToDataUrl(file)
+    const dataUrl = await fileToDataUrl(await smallPhoto(file, 512)) // it is shown small
     await api.uploadPhoto(dataUrl)
     setPhoto(dataUrl)
   }

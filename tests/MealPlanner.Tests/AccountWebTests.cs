@@ -66,6 +66,39 @@ public sealed class AccountWebTests(MealPlannerApp app)
         await Browser.SaveWholePageAsync(page, "icon-2-sign-in-dark");
     }
 
+    /// <summary>With a photo as a phone makes it: large, on its side, and with data about the camera in it.</summary>
+    [Fact]
+    public async Task A_profile_photo_is_kept_small_upright_and_without_the_cameras_data()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var photo = await PretendPhoto.TakeAsync(browser);
+        var email = await app.RegisterMemberAsync("demo");
+        var page = await Browser.SignInAsync(browser, app, email, MealPlannerApp.NewAccountPassword);
+        var file = page.GetByLabel("Photo file");
+
+        await page.GotoAsync("/me");
+        await file.SetInputFilesAsync(new FilePayload { Name = "notes.jpg", MimeType = "image/jpeg", Buffer = "Not a photo"u8.ToArray() });
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("This photo could not be saved. Try again, or try another one.");
+        await Browser.SaveStepAsync(page, "profile-photo-1-not-a-photo");
+        await file.SetInputFilesAsync(new FilePayload { Name = "me.jpg", MimeType = "image/jpeg", Buffer = photo });
+        var picture = page.GetByRole(AriaRole.Button, new() { Name = "Choose or Drop a Photo" }).Locator("img");
+        await Assertions.Expect(picture).ToHaveJSPropertyAsync("naturalWidth", 341);
+        await Assertions.Expect(picture).ToHaveJSPropertyAsync("naturalHeight", 512);
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveCountAsync(0);
+        await Browser.SaveStepAsync(page, "profile-photo-2-chosen");
+
+        using var client = await app.SignInAsync(email, MealPlannerApp.NewAccountPassword);
+        var kept = (await client.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("photo").GetString()!;
+        Assert.InRange(kept.Length, 5_000, 200_000);
+        var bytes = System.Text.Encoding.Latin1.GetString(Convert.FromBase64String(kept["data:image/jpeg;base64,".Length..]));
+        Assert.DoesNotContain(PretendPhoto.Camera, bytes);
+        Assert.DoesNotContain("Exif", bytes);
+
+        await page.ReloadAsync();
+        await Assertions.Expect(picture).ToHaveAttributeAsync("src", kept);
+    }
+
     [Fact]
     public async Task Changing_the_password_keeps_this_device_signed_in()
     {
