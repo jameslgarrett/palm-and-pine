@@ -80,7 +80,7 @@ public sealed class PlanningWebTests(MealPlannerApp app)
         await Assertions.Expect(page.GetByText(": Stand-In Cabbage Stew")).ToBeVisibleAsync(new() { Timeout = 30_000 });
         await Browser.SaveWholePageAsync(page, "use-up-2-planned");
 
-        await page.GotoAsync($"/groceries?week={next:yyyy-MM-dd}");
+        await page.GotoAsync("/groceries");   // it opens the latest week
         await Assertions.Expect(page.GetByText("You have half a head at home")).ToHaveCountAsync(1);
         await Browser.SaveStepAsync(page, "use-up-3-groceries");
         await page.GotoAsync($"/order?week={next:yyyy-MM-dd}");

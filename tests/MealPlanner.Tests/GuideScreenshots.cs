@@ -83,7 +83,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         }
         await page.EvaluateAsync("scrollTo(0, document.body.scrollHeight)");
         await SaveAsync(page, "use-up");
-        await page.GotoAsync($"/groceries?week={nextWeek:yyyy-MM-dd}");
+        await OpenGroceriesAsync(page);
         await page.GetByText("You have half at home").EvaluateAsync("note => note.scrollIntoView({ block: 'center' })");
         await SaveAsync(page, "groceries-at-home");
 
