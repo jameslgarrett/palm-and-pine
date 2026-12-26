@@ -221,6 +221,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("GET", $"/api/recipes/{d.Recipe}/pdf", null),
         ("GET", $"/api/recipes/{d.Recipe}/jsonld", null),
         ("GET", $"/api/recipes/{d.Recipe}/meals", null),
+        ("GET", $"/api/recipes/{d.Recipe}/cooked", null),
+        ("GET", "/api/calendars", null),
         ("GET", $"/api/plans/{d.Plan}", null),
         ("GET", $"/api/plans/{d.Plan}/pdf", null),
         ("GET", $"/api/plans/{d.Plan}/menu-pdf", null),
@@ -229,6 +231,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("GET", $"/api/plans/{d.Plan}/shopping-list/live", null),
 
         ("PUT", $"/api/recipes/{d.Recipe}", RecipeEditingTests.Recipe("Changed")),
+        ("PUT", $"/api/recipes/{d.Recipe}/cooked/2026-01-05", new { cooked = true }),
         ("PUT", $"/api/plans/{d.Plan}/shopping-list/have", new { lineId = d.Line, alreadyHave = true }),
         ("PUT", $"/api/plans/{d.Plan}/shopping-list/got", new { lineId = d.Line, got = true }),
         ("PUT", $"/api/plans/{d.Plan}/shopping-list/claims", new { lineIds = new[] { d.Line }, claimed = true, takeOver = true }),

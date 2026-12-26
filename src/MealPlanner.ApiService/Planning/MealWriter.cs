@@ -18,7 +18,11 @@ public interface IMealWriter
 }
 
 /// <summary>What there is to know about the household for the week that starts on this Monday.</summary>
-public abstract record PlanRequest(DateOnly WeekStart, HouseholdProfile? Profile, IReadOnlyList<HouseholdMember> Members);
+public abstract record PlanRequest(DateOnly WeekStart, HouseholdProfile? Profile, IReadOnlyList<HouseholdMember> Members)
+{
+    /// <summary>The evenings with something in a calendar around dinner. Only the days: what it is, is nobody's business.</summary>
+    public IReadOnlyList<DateOnly> BusyEvenings { get; init; } = [];
+}
 
 /// <param name="Recent">Names of the meals to avoid repeating.</param>
 /// <param name="Saved">Names of the recipes the household has. A meal with one of these names uses that recipe.</param>

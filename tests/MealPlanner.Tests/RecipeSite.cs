@@ -27,6 +27,20 @@ public sealed class RecipeSite : IAsyncDisposable
         _site.MapGet("/about-us", () => Html("<title>About us</title><p>We love food.</p>"));
         _site.MapGet("/photo.svg", () => Results.Text(Photo, "image/svg+xml"));
         _site.MapGet("/moved", () => Results.Redirect("/lemon-chicken"));
+        // The private link of somebody's calendar, with something at 6:30 PM on this day of every week.
+        _site.MapGet("/calendar/{secret}/basic.ics", (string secret, DateOnly busy) => Results.Text($"""
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            UID:choir
+            SUMMARY:Choir with Kim
+            DTSTART:{busy.AddDays(-7000):yyyyMMdd}T183000Z
+            DTEND:{busy.AddDays(-7000):yyyyMMdd}T200000Z
+            RRULE:FREQ=WEEKLY
+            END:VEVENT
+            END:VCALENDAR
+            """, "text/calendar"));
+        _site.MapGet("/calendar/{secret}/breaks-off", (HttpContext visit) => visit.Abort());
         // Sends the visitor wherever the test says, the way an attacker's page would.
         _site.MapGet("/send-to", (string address) => Results.Redirect(address));
         await _site.StartAsync();

@@ -123,21 +123,19 @@ public static class PlanningTools
         return new { exists = true, listId = list.Id, planId, grouped };
     }
 
-    [McpServerTool(Name = "get_meeting_nights"), Description("Evening-meeting nights for a week (need easy crockpot/≤20-min dinners), read from the household's calendars.")]
-    public static async Task<object> GetMeetingNights(ICalendarService calendar, ITenantContext tenant,
+    [McpServerTool(Name = "get_meeting_nights"), Description("Evenings of a week that are busy between 5 and 8 PM (need easy crockpot/≤20-min dinners), read from the household's calendars.")]
+    public static async Task<object> GetMeetingNights(HouseholdCalendars calendars, AppDbContext db, ITenantContext tenant,
         [Description("ISO date (yyyy-MM-dd) of the week start")] string weekStart)
     {
         var week = DateOnly.Parse(weekStart);
-        var nights = tenant.TenantId is { } tid
-            ? await calendar.GetMeetingNightsAsync(tid, week)
-            : [];
+        var evenings = await calendars.EveningsAsync(tenant.TenantId ?? Guid.Empty, week, days: 7);
         return new
         {
             weekStart,
-            meetingNights = nights.Select(d => d.ToString("yyyy-MM-dd")).ToArray(),
-            note = nights.Count == 0
-                ? "No meeting nights returned (calendar OAuth not configured yet, or none this week) — confirm with the user."
-                : null,
+            meetingNights = evenings.Busy.Select(d => d.ToString("yyyy-MM-dd")).ToArray(),
+            note = evenings.Unreadable.Count > 0 ? "Not every calendar could be read, so there may be more. Confirm with the user."
+                : await db.HouseholdCalendars.AnyAsync() ? null
+                : "No calendar is connected. The user can add one in Household settings. Ask them which evenings are busy.",
         };
     }
 }

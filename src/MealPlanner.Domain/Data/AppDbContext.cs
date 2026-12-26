@@ -42,6 +42,7 @@ public sealed class AppDbContext : DbContext
     public DbSet<OrderDecision> OrderDecisions => Set<OrderDecision>();
     public DbSet<RecipeFavorite> RecipeFavorites => Set<RecipeFavorite>();
     public DbSet<CookedDay> CookedDays => Set<CookedDay>();
+    public DbSet<HouseholdCalendar> HouseholdCalendars => Set<HouseholdCalendar>();
     public DbSet<PlanRevision> PlanRevisions => Set<PlanRevision>();
 
     /// <summary>
@@ -211,6 +212,12 @@ public sealed class AppDbContext : DbContext
             e.HasIndex(f => new { f.RecipeId, f.MemberId }).IsUnique();
             e.HasOne(f => f.Recipe).WithMany().HasForeignKey(f => f.RecipeId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(f => f.Member).WithMany().HasForeignKey(f => f.MemberId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<HouseholdCalendar>(e =>
+        {
+            e.Property(c => c.Name).HasMaxLength(100);
+            e.Property(c => c.Address).HasMaxLength(2000);
         });
 
         modelBuilder.Entity<CookedDay>(e =>

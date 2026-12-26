@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 
 namespace MealPlanner.Tests;
 
-/// <summary>Cooking a planned meal, in a real browser.</summary>
+/// <summary>What to cook, how much and on which evening, in a real browser.</summary>
 public sealed class CookingWebTests(MealPlannerApp app)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -80,5 +80,32 @@ public sealed class CookingWebTests(MealPlannerApp app)
         await Assertions.Expect(page.GetByText($"Cooked 4× · last {lastWeek.AddDays(5):M/d/yyyy}")).ToBeVisibleAsync();
 
         ILocator Day(int day) => page.GetByRole(AriaRole.Button, new() { NameRegex = new($"^Not cooked on {lastWeek.AddDays(day):dddd, MMM d}(, |$)") });
+    }
+
+    [Fact]
+    public async Task A_calendar_shows_which_evenings_are_busy()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        var evening = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await page.GotoAsync("/settings");
+        var (name, link, add) = (page.GetByLabel("Calendar name"), page.GetByLabel("Private calendar link"), page.GetByRole(AriaRole.Button, new() { Name = "Add Calendar" }));
+
+        await name.FillAsync("Choir");
+        await link.FillAsync(app.RecipeSite.Url("about-us"));
+        await add.ClickAsync();
+        await Assertions.Expect(page.GetByText("That link doesn’t lead to a calendar.")).ToBeVisibleAsync();
+
+        await link.FillAsync(CalendarTests.Link(app, evening));
+        await add.ClickAsync();
+        await Assertions.Expect(page.GetByText($"{evening:dddd, MMM d} · {evening.AddDays(7):dddd, MMM d}")).ToBeVisibleAsync();
+        await Assertions.Expect(link).ToHaveValueAsync("");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Busy Evenings" }).ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "calendar-1-added");
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove Choir" }).ClickAsync();
+        await Assertions.Expect(page.GetByText("Next 14 Days")).ToBeHiddenAsync();
     }
 }

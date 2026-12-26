@@ -2,6 +2,7 @@ using MealPlanner.ApiService.Recipes;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Tenancy;
+using MealPlanner.Domain.Web;
 using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.ApiService.Endpoints;

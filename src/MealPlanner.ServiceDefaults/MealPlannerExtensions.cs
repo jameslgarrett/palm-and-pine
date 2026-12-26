@@ -1,5 +1,7 @@
+using MealPlanner.Domain.Calendars;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Tenancy;
+using MealPlanner.Domain.Web;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -20,6 +22,9 @@ public static class MealPlannerExtensions
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(builder.Configuration.GetConnectionString("mealplannerdb")));
         builder.EnrichNpgsqlDbContext<AppDbContext>();
+
+        builder.Services.AddSingleton<PublicWebReader>();
+        builder.Services.AddScoped<HouseholdCalendars>();
 
         return builder;
     }

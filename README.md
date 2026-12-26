@@ -90,6 +90,8 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Leftovers** are plan *entries* that reuse a dinner's recipe (tagged "leftovers"), never separate recipes.
 - **The right amount** — each dinner is cooked and bought for the people who are home that day and for its leftovers. The
   grocery list and the cooking screen use the same number.
+- **Busy evenings** — connect a Google, Outlook or Apple calendar by its private link, and evenings with something on around
+  dinner get a quick meal. Only the days are used, never what the events are.
 - **What you cooked** — planned meals count as cooked once their day is over, and anyone can correct that on the recipe. The
   library sorts and filters by it.
 - **Dining out** — mark any day dining out/away (independent of member profiles); it's dropped from the
@@ -178,7 +180,7 @@ Migrations apply automatically on startup via `DbInitializer`, which also seeds 
 - `docs/claude-desktop.md` — wire Claude Desktop to the MCP server
 - `docs/apple-shortcut.md` — voice + camera inventory intake
 - `docs/homeview.md` — cooking, calendar and groceries on Apple HomeView
-- `docs/calendars.md` — going live with Google + Outlook calendars
+- `docs/calendars.md` — how busy evenings are read from a calendar's private link
 - `docs/remote-access.md` + `deploy/` — a dev tunnel started by Aspire, Cloudflare Tunnel, or UniFi+Caddy
 
 ## Contributing and license

@@ -8,7 +8,7 @@
 
 **Plan This Week for Me** asks Claude for the whole week. Add anything it should know this time, such as guests on
 Saturday or chicken to use up. It works from your [household's preferences](household.md): diet, dislikes, appliances,
-who is away, the sales ad, and whether to plan lunches and breakfasts. Every meal comes from a real recipe page, which
+who is away, which [evenings are busy](household.md#busy-evenings), the sales ad, and whether to plan lunches and breakfasts. Every meal comes from a real recipe page, which
 also gives the preparation and cooking times. The link is kept with the recipe.
 
 This takes a few minutes. A panel shows what Claude is doing. You can close it, leave the page or reload, and the work

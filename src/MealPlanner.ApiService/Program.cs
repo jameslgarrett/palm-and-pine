@@ -57,7 +57,6 @@ builder.Services.AddHostedService<PlanningScheduler>();
 builder.Services.AddClaudeMealWriter(builder.Configuration);
 builder.Services.AddScoped<MealPlanner.ApiService.Planning.IDraftPlanner,
     MealPlanner.ApiService.Planning.WeekPlanner>();
-builder.Services.AddSingleton<MealPlanner.ApiService.Recipes.PublicWebReader>();
 builder.Services.AddSingleton<MealPlanner.ApiService.Planning.RecipeImageEnricher>();
 
 // Ordering: audited buying decisions + Playwright-driven checkout (disabled until a login session is provided).
@@ -128,6 +127,7 @@ app.MapInvitations();
 
 // Adding, editing and deleting recipes.
 app.MapRecipeEditing();
+app.MapCalendars();
 
 // Each member's own key for Claude Desktop.
 app.MapClaudeKey();

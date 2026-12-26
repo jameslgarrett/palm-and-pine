@@ -15,6 +15,8 @@ case "$2" in *"Leftovers on Tuesday"*)
   dinner="$dinner,\"servings\":2,\"ingredients\":[{\"name\":\"Carrots\",\"amount\":\"1 lb\",\"category\":\"Produce\"},{\"name\":\"Bay leaves\",\"amount\":\"2-3\",\"category\":\"SpicesSeasonings\"}],\"steps\":[\"Simmer 1 lb carrots with 2-3 bay leaves.\"]"
   leftovers=",{\"date\":\"$tuesday\",\"slot\":\"Lunch\",\"name\":\"Stand-In Stew\",\"leftoverOf\":\"Stand-In Stew\"}" ;;
 esac
+# The first day is an easy night when the household's calendar says that its evening is busy.
+printf '%s\n' "$2" | grep -q "^Evening-meeting nights this week.*$day" && dinner="$dinner,\"isEasyNight\":true"
 meals="{\"date\":\"$day\",\"slot\":\"Dinner\",$dinner}$leftovers"
 case "$2" in
   *breakfasts*) meals="$meals,{\"date\":\"$day\",\"slot\":\"Breakfast\",\"name\":\"Stand-In Omelet\"}" ;;
