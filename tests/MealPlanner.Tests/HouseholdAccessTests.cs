@@ -243,7 +243,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
             "recipes", $"recipes/{data.Recipe}", $"plans/{data.Plan}", $"plans/week/{HouseholdData.Week}", $"plans/{data.Plan}/shopping-list",
             $"plans/{data.Plan}/revisions", $"plans/{data.Plan}/order", "plans/generation-status", "history", "members", "profile",
             "needed-items", "staples", "inbox", "kitchen-link", "guests", $"guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", "use-up",
-            "bar", $"recipes/{data.Recipe}/pairings",
+            "bar", $"recipes/{data.Recipe}/pairings", "stores",
         })
         {
             var answer = await client.GetAsync($"/api/{path}", Ct);
@@ -275,6 +275,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("GET", "/api/guests", null),
         ("GET", $"/api/guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", null),
         ("GET", "/api/bar", null),
+        ("GET", "/api/stores", null),
         ("GET", $"/api/recipes/{d.Recipe}/pairings", null),
         ("GET", $"/api/plans/{d.Plan}", null),
         ("GET", $"/api/plans/{d.Plan}/pdf", null),
@@ -315,6 +316,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("POST", "/api/needed-items", new { name = "Added", source = "Voice" }),
         ("POST", "/api/plans/manual", new { weekStart = "2033-01-10", entries = new[] { new { date = "2033-01-10", slot = "Dinner", recipeId = d.Recipe, isEasyNight = false } } }),
         ("PUT", "/api/profile", new { lowCarb = false, dislikes = new[] { "Changed" }, appliances = Array.Empty<string>(), pantryStaples = Array.Empty<string>() }),
+        ("PUT", "/api/stores", new { stores = new[] { new { name = "Changed" } } }),
+        ("PUT", $"/api/plans/{d.Plan}/shopping-list/moved", new { lineId = d.Line, category = "Produce", store = "Walmart" }),
         ("POST", "/api/kitchen-link", null),
         ("POST", "/api/use-up", new { name = "Added" }),
 

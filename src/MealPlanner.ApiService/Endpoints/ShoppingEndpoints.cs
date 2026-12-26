@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using MealPlanner.ApiService.Shopping;
 using MealPlanner.Domain.Data;
+using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Seeding;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.ApiService.Endpoints;
 
@@ -12,6 +14,8 @@ public static class ShoppingEndpoints
     public sealed record HaveDto(Guid LineId, bool AlreadyHave);
     public sealed record GotDto(Guid LineId, bool Got);
     public sealed record RemovedDto(Guid LineId, bool Removed);
+    /// <param name="Category">The part of the store it goes to, or null for where the app puts it. The same goes for <paramref name="Store"/>.</param>
+    public sealed record MovedDto(Guid LineId, string? Category, string? Store);
     public sealed record ClaimDto(Guid[]? LineIds, bool Claimed, bool TakeOver = false);
 
     public static IEndpointRouteBuilder MapShopping(this IEndpointRouteBuilder app)
@@ -57,6 +61,22 @@ public static class ShoppingEndpoints
         group.MapPut("/removed", async (AppDbContext db, SharedShoppingList list, HttpContext ctx, Guid id, RemovedDto dto) =>
             await list.SetRemovedAsync(id, dto.LineId, dto.Removed, (await ApiEndpoints.CurrentMemberAsync(ctx, db))!.Id)
                 ? Results.Ok(await list.ReadAsync(id, UserId(ctx))) : Results.NotFound());
+
+        // Groceries: from now on it is in this part of the store, or in this store.
+        group.MapPut("/moved", async (AppDbContext db, SharedShoppingList list, HttpContext ctx, Guid id, MovedDto dto) =>
+        {
+            ItemCategory? category = null;
+            if (dto.Category is not null)
+            {
+                if (!Enum.TryParse<ItemCategory>(dto.Category, ignoreCase: true, out var named) || !Enum.IsDefined(named)) return Results.BadRequest("There is no such part of a store.");
+                category = named;
+            }
+            var store = (await db.StoreMapAsync()).Find(dto.Store);
+            if (store is null && dto.Store is not null) return Results.BadRequest("You don't have such a store.");
+            // Every photo is of something else, although all of them have the same name.
+            if (await db.ShoppingListLines.AnyAsync(l => l.Id == dto.LineId && l.Name == ShoppingListConsolidator.Photo)) return Results.BadRequest("A photo can't be moved.");
+            return await list.MoveAsync(id, dto.LineId, category, store) ? Results.Ok(await list.ReadAsync(id, UserId(ctx))) : Results.NotFound();
+        });
 
         return app;
     }

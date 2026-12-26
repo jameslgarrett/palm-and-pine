@@ -53,10 +53,10 @@ public static class PlanningTools
         }).ToList();
     }
 
-    [McpServerTool(Name = "get_staples"), Description("List active recurring staples with category and preferred store (Walmart/Sams).")]
+    [McpServerTool(Name = "get_staples"), Description("List active recurring staples with category, and the store if they are always bought in the same one.")]
     public static async Task<object> GetStaples(AppDbContext db) =>
         await db.Staples.AsNoTracking().Where(s => s.IsActive)
-            .Select(s => new { s.Name, category = s.Category.ToString(), store = s.PreferredStore.ToString(), s.DefaultAmount })
+            .Select(s => new { s.Name, category = s.Category.ToString(), store = s.PreferredStore, s.DefaultAmount })
             .ToListAsync();
 
     [McpServerTool(Name = "get_recent_meals"), Description("Recently cooked meals (to avoid repeats): recipe name, date, slot for the last N weeks.")]
@@ -135,12 +135,10 @@ public static class PlanningTools
             .FirstOrDefaultAsync();
         if (list is null) return new { exists = false, note = "No shopping list yet — call build_shopping_list for this planId first." };
 
-        var grouped = list.Lines.Where(l => l.RemovedAt is null)
-            .GroupBy(l => l.Store)
-            .OrderBy(sg => sg.Key.ToString())
+        var grouped = (await db.StoreMapAsync()).ByStore(list.Lines.Where(l => l.RemovedAt is null))
             .Select(sg => new
             {
-                store = sg.Key.ToString(),
+                store = sg.Key,
                 categories = sg.GroupBy(l => l.Category)
                     .OrderBy(cg => cg.Key.ToString())
                     .Select(cg => new

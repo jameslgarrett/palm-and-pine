@@ -74,6 +74,9 @@ class Groceries {
     await this.load().catch(() => {})   // it is on the list by now, and the next update brings it too
   }
 
+  /** Moves an item for good, see api.moveItem. Throws when that fails. */
+  async move(item: ShoppingItem, category: string | null, store: string | null) { this.accept(await api.moveItem(this.planId, item.id, category, store)) }
+
   say(news: string, warning = false) {
     if (this.warning && !warning) return
     this.warning = warning

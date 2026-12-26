@@ -18,7 +18,7 @@
 | **Weekly Sales Ad Link** | Claude reads the ad and favors what's on sale |
 | **Notes for the Planner** | Anything else, such as "kid-friendly Fridays". Claude Desktop reads them again when it [builds an order](claude-desktop.md#what-you-can-ask-for) |
 
-Tap **Save Settings** when you're done.
+Tap **Save Settings** when you're done. Where you buy your groceries is on its own page: see [your stores](groceries.md#your-stores).
 
 ## Busy evenings
 

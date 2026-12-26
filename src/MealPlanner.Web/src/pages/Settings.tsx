@@ -109,6 +109,14 @@ export default function Settings() {
       <ClaudeDesktopSettings />
       <FamilyMembers />
 
+      <Group title="Shopping" footer="Where you buy what. Your grocery list has a part for each store.">
+        <Link to="/stores" className="flex min-h-13 items-center gap-3 px-4 py-2">
+          <Icon name="cart" className="size-6 text-tint" />
+          <span className="flex-1">Stores</span>
+          <Icon name="right" className="size-4 text-secondary" />
+        </Link>
+      </Group>
+
       <Group title="Company" footer="People you have over for dinner. Their dinners are planned for everyone at the table, and to what they eat.">
         <Link to="/guests" className="flex min-h-13 items-center gap-3 px-4 py-2">
           <Icon name="people" className="size-6 text-tint" />

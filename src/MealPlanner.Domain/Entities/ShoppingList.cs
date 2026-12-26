@@ -15,7 +15,7 @@ public sealed class ShoppingListLine : TenantEntity
     public ShoppingList? ShoppingList { get; set; }
     public required string Name { get; set; }
     public ItemCategory Category { get; set; } = ItemCategory.Other;   // zone-grouping
-    public Store Store { get; set; } = Store.Walmart;                  // Walmart vs Sam's split
+    public string Store { get; set; } = "";                            // by name, so a list keeps the store it was bought in
     public string? Amount { get; set; }
     public bool IsStoreBrand { get; set; } = true;                    // store-brand default
     public bool AlreadyHave { get; set; }                             // set during pantry-check

@@ -1,0 +1,69 @@
+namespace MealPlanner.Domain.Entities;
+
+/// <summary>Where a household buys what: the stores it chose, and the items that somebody moved to another place.</summary>
+public sealed class StoreMap
+{
+    /// <summary>A store that is only for bulk packs gets an item from this weight on.</summary>
+    public const double BulkPounds = 3;
+
+    private readonly Dictionary<string, ItemPlace> _places;
+
+    /// <param name="stores">In the household's order. Without any, it has the ones that every new household starts with.</param>
+    public StoreMap(IEnumerable<GroceryStore> stores, IEnumerable<ItemPlace> places)
+    {
+        Stores = [.. stores];
+        if (Stores.Count == 0) Stores = ToStartWith();
+        _places = places.ToDictionary(p => p.Item);
+    }
+
+    /// <summary>Never empty.</summary>
+    public IReadOnlyList<GroceryStore> Stores { get; }
+
+    private static GroceryStore[] ToStartWith() =>
+    [
+        new() { Name = "Walmart" },
+        new()
+        {
+            Name = "Sam's Club", SortOrder = 1, OnlyInBulk = true,
+            Categories = [ItemCategory.MeatDeli, ItemCategory.Frozen, ItemCategory.PantryDry, ItemCategory.Other],
+        },
+    ];
+
+    /// <summary>An item is remembered by what it is, so that moving "Fresh tomatoes" also moves "Tomato".</summary>
+    public static string KeyOf(string item) =>
+        (GroceryName.Normalize(item) is { Length: > 0 } name ? name : item.Trim().ToLowerInvariant()) is var key && key.Length > ItemPlace.MaxItemLength
+            ? key[..ItemPlace.MaxItemLength] : key;
+
+    public ItemPlace? PlaceOf(string item) => _places.GetValueOrDefault(KeyOf(item));
+
+    /// <summary>
+    /// Puts a line where it belongs. Its category has to be the one that the app would give it. What somebody moved is where they
+    /// moved it, a recurring buy at the store it prefers, and everything else where the household buys that part of the store.
+    /// </summary>
+    /// <param name="pounds">How much of it there is, when it is something that is weighed. Three pounds can be a hair less, after converting them.</param>
+    public void Place(ShoppingListLine line, double? pounds = null, string? preferred = null)
+    {
+        var moved = PlaceOf(line.Name);
+        if (moved?.Category is { } category) line.Category = category;
+        line.Store = Find(moved?.Store) ?? Find(preferred)
+            ?? Stores.Skip(1).FirstOrDefault(s => s.OnlyInBulk && pounds + 0.001 >= BulkPounds && s.Categories.Contains(line.Category))?.Name
+            ?? Stores.Skip(1).FirstOrDefault(s => !s.OnlyInBulk && s.Categories.Contains(line.Category))?.Name
+            ?? Stores[0].Name;
+    }
+
+    /// <summary>The household's name for a store that somebody wrote in another way, such as "Sams" for "Sam's Club".</summary>
+    public string? Find(string? store)
+    {
+        if (string.IsNullOrWhiteSpace(store)) return null;
+        var name = GroceryName.Plain(store).Trim();
+        return (Stores.FirstOrDefault(s => string.Equals(GroceryName.Plain(s.Name), name, StringComparison.OrdinalIgnoreCase))
+            ?? Stores.FirstOrDefault(s => GroceryName.Plain(s.Name).StartsWith(name + " ", StringComparison.OrdinalIgnoreCase)))?.Name;
+    }
+
+    /// <summary>Sorts lists by store in the household's order. Stores it no longer has come last.</summary>
+    public IOrderedEnumerable<IGrouping<string, ShoppingListLine>> ByStore(IEnumerable<ShoppingListLine> lines)
+    {
+        var order = Stores.Select((s, i) => (s.Name, i)).ToDictionary(s => s.Name, s => s.i);
+        return lines.GroupBy(l => l.Store).OrderBy(s => order.GetValueOrDefault(s.Key, int.MaxValue)).ThenBy(s => s.Key, StringComparer.OrdinalIgnoreCase);
+    }
+}

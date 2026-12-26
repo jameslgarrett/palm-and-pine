@@ -28,19 +28,21 @@ public static class PlanningPrompts
         Keep it realistic: the diet in the profile, simple weeknight cooking, crockpot/microwave on meeting nights.
         """;
 
-    [McpServerPrompt(Name = "build-order"), Description("Turn a finalized plan into Walmart/Sam's carts, honoring the pantry check and what the household's notes say about ordering.")]
+    [McpServerPrompt(Name = "build-order"), Description("Turn a finalized plan into a cart for each of the household's stores, honoring the pantry check and what the household's notes say about ordering.")]
     public static string BuildOrder() =>
         """
         You are building the grocery order for a finalized meal plan. Steps:
 
         1. get_needed_items and get_pending_camera_items; resolve camera items into named grocery items.
-        2. build_shopping_list for the plan id — returns lines grouped by store (Walmart vs Sam's) and by category/zone.
+        2. build_shopping_list for the plan id — returns the household's stores, and lines grouped by store and by
+           category/zone. A store with onlyFromPounds is for bulk packs: add up what several recipes need of an item, and move it
+           there when it is that much.
         3. Present the PANTRY CHECK grouped by zone (Refrigerated, Spices, Bread, Snacks, Toiletries, etc.) so the user
            can confirm what they already have one area at a time. Say how much is "atHome". Drop items they already have.
         4. REMINDER (do not skip): if householdNotes in that answer says anything about ordering, such as a rewards site to
            click through first or how early to order, tell the user now.
-        5. Use the Playwright MCP tools to build the Walmart cart from the remaining items (store-brand unless name-brand
-           is clearly better). Prefer Sam's for items cheaper in bulk that are frequently ordered or shelf-stable.
+        5. Use the Playwright MCP tools to build a cart from the remaining items, one store after another and only in stores that
+           sell online (store-brand unless name-brand is clearly better). For the others, give the user the list to take along.
         6. STOP before checkout — the user does the final "Place Order", after anything the notes ask for first. Remind them of it here.
         7. After they confirm, call record_order to log what was purchased. Pass the ids of the needed items that were
            bought as neededItemIds, or they come back on the next list.

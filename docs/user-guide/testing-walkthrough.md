@@ -55,7 +55,7 @@ line each on the grocery list:
 [InlineData("1 qt", "1 quart", "2 quarts")]
 public void Amounts_of_the_same_ingredient_are_added_up(string monday, string tuesday, string together)
 {
-    var line = Assert.Single(Consolidate([Item("Black beans", monday), Item("black beans", tuesday)], storeBrand: true));
+    var line = Assert.Single(Consolidate([Item("Black beans", monday), Item("black beans", tuesday)], Stores, storeBrand: true));
 
     Assert.Equal(("Black beans", together), (line.Name, line.Amount));
 }
