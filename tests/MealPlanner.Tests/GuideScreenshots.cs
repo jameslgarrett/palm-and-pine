@@ -346,6 +346,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Ingredients" }));
         await SaveAsync(page, "recipe-form-ingredients");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save Recipe" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).WaitForAsync();   // it comes a moment after the recipe
         await page.GetByRole(AriaRole.List, new() { Name = "Tags" }).EvaluateAsync("tags => tags.scrollIntoView({ block: 'center' })");
         await SaveAsync(page, "recipe-notes");
 
