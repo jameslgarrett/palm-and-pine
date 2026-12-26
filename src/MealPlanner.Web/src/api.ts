@@ -151,7 +151,8 @@ export type Tenant = { id: string; name: string; subdomain: string; isActive: bo
 export type RecipeSummary = {
   id: string; name: string; prepMinutes: number; cookMinutes: number; isLowCarb: boolean
   tags: string[]; timesCooked: number; sourceUrl?: string | null
-  imageUrl?: string | null; primaryProtein?: string | null; lastCooked?: string | null
+  imageUrl?: string | null; photoUrl?: string | null   // from the recipe's page, and the household's own
+  primaryProtein?: string | null; lastCooked?: string | null
   favoritedBy?: string[]
 }
 export type RecipeFilters = { query?: string; tag?: string; protein?: string; maxMinutes?: number; cookedFrom?: string; cookedTo?: string; favoritedBy?: string }
@@ -244,6 +245,9 @@ export const api = {
   importRecipe: (url: string) => http<RecipeImport>('/recipes/import', { method: 'POST', body: JSON.stringify({ url }) }),
   addRecipe: (r: RecipeInput) => http<{ id: string }>('/recipes', { method: 'POST', body: JSON.stringify(r) }),
   updateRecipe: (id: string, r: RecipeInput) => http<{ id: string }>(`/recipes/${id}`, { method: 'PUT', body: JSON.stringify(r) }),
+  setRecipePhoto: async (id: string, jpeg: Blob) =>
+    explained<{ photoUrl: string }>(await send(`/api/recipes/${id}/photo`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: jpeg })),
+  removeRecipePhoto: (id: string) => http(`/recipes/${id}/photo`, { method: 'DELETE' }),
   recipeMeals: (id: string) => http<RecipeMeal[]>(`/recipes/${id}/meals`),
   deleteRecipe: (id: string, removeMeals: boolean) => http(`/recipes/${id}?removeMeals=${removeMeals}`, { method: 'DELETE' }),
   recipeJsonLd: (id: string) => http<object>(`/recipes/${id}/jsonld`),

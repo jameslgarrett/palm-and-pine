@@ -207,7 +207,7 @@ function DayCard({ date, entries, diningOut, busy, onDiningOut }: {
     <article className="card flex flex-col divide-y divide-line overflow-hidden">
       {dinner ? (
         <Link to={`/cook/${dinner.recipeId}?meal=${dinner.id}`} className="relative block min-h-48 flex-1">
-          <FoodImage name={dinner.recipe?.name ?? ''} imageUrl={dinner.recipe?.imageUrl} className="absolute inset-0" emojiClass="text-7xl" />
+          <FoodImage recipe={dinner.recipe} className="absolute inset-0" emojiClass="text-7xl" />
           <span className="glass-photo absolute top-3 left-3 rounded-full px-3 py-1 text-footnote font-semibold">{today ? 'Today' : label}</span>
           <span className="photo-caption block">
             <span className="block text-title font-bold text-balance">{dinner.recipe?.name}</span>

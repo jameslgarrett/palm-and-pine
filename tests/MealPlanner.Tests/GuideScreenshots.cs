@@ -215,7 +215,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await card.WaitForAsync(new() { State = WaitForSelectorState.Detached });
     }
 
-    /// <summary>Saves a recipe from a link, and asks to delete one that is planned, without doing it.</summary>
+    /// <summary>Saves a recipe from a link, gives it another photo, and asks to delete one that is planned, without doing it.</summary>
     private async Task CaptureRecipeFormAsync(IPage page)
     {
         await OpenAsync(page, "/recipes", "Recipes");
@@ -235,6 +235,17 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { Name = "Save Recipe" }).ClickAsync();
         await page.GetByRole(AriaRole.List, new() { Name = "Tags" }).EvaluateAsync("tags => tags.scrollIntoView({ block: 'center' })");
         await SaveAsync(page, "recipe-notes");
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Edit recipe" }).ClickAsync();
+        await page.GetByLabel("Photo file").SetInputFilesAsync(new FilePayload { Name = "dinner.jpg", MimeType = "image/jpeg", Buffer = await PretendPhoto.TakeAsync(page.Context.Browser!) });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove Photo" }).WaitForAsync();
+        await HideRecipeSiteAsync(page);
+        await SaveAsync(page, "own-photo");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save Recipe" }).ClickAsync();
+        await page.Locator("header img[src^='/api/photos/']").WaitForAsync();
+        await HideRecipeSiteAsync(page);
+        await page.EvaluateAsync("scrollTo(0, 0)");
+        await SaveAsync(page, "own-photo-recipe");
 
         // Gone again, so the pictures after this show the sample recipes only.
         await page.GetByRole(AriaRole.Link, new() { Name = "Edit recipe" }).ClickAsync();
@@ -269,6 +280,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GotoAsync($"/?week={monday:yyyy-MM-dd}");
         await page.GetByRole(AriaRole.Link, new() { NameRegex = new("Lentil Stew.*Dinner") }).ClickAsync();
         await page.GetByText("For Monday dinner").WaitForAsync();
+        await page.GetByText("Cooked 2 Times").WaitForAsync();   // until then the page is too short to scroll down to the ingredients
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Ingredients" }));
         await SaveAsync(page, "planned-amounts");
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Cooked 2 Times" }));

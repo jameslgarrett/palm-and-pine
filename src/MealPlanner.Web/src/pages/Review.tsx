@@ -70,7 +70,7 @@ export default function Review() {
             <ul className="card divide-y divide-line overflow-hidden">
               {byDate[date].sort(bySlot).map((e) => (
                 <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <FoodImage name={e.recipe?.name ?? ''} imageUrl={e.recipe?.imageUrl} className="size-14 shrink-0 rounded-xl" emojiClass="text-3xl" />
+                  <FoodImage recipe={e.recipe} className="size-14 shrink-0 rounded-xl" emojiClass="text-3xl" />
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{e.recipe?.name}</div>
                     <div className="text-footnote text-secondary">

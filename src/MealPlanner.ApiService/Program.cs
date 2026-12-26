@@ -132,6 +132,7 @@ app.MapInvitations();
 
 // Adding, editing and deleting recipes.
 app.MapRecipeEditing();
+app.MapRecipePhotos();
 app.MapCalendars();
 
 // Each member's own key for Claude Desktop.

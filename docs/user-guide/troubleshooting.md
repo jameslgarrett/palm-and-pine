@@ -26,6 +26,7 @@
 | An invitation link doesn't open on the other person's phone | A link with `.local` in it only works on your home Wi-Fi. [Make it at the remote address](household.md#let-someone-sign-in) |
 | Planning ends without a plan | Run `claude` in a terminal on the computer running the app and check that it is signed in. If it is, the [trace of the failed plan](aspire-tour.md#our-own-steps-in-a-trace) gives the reason |
 | A recipe site "didn't let Palm & Pine read that page" | The site refuses automated readers. Tap **Type It In**. The [link is kept](recipes.md#add-a-recipe) with the recipe |
+| "This file could not be read as a photo" | This browser doesn't know that kind of file, such as an iPhone's HEIC file on a computer. [Add the photo](recipes.md#use-your-own-photo) on the iPhone itself, or save it as a JPEG first |
 | A swapped meal's ingredients aren't on the grocery list | Look at the dates above the list: it may be another week's. The list of a week that is over only changes when you tap **Refresh** |
 | An item you added by voice is not on the grocery list | It is on [one week's list](groceries.md#by-voice-or-camera) at a time. Look at the first week still to come |
 | An ingredient isn't on the grocery list | Somebody may have removed it. Look under **Removed** at the end of the list, and tap [**Put Back**](groceries.md#take-something-off-the-list) |

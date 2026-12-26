@@ -25,6 +25,8 @@ public sealed class DatabaseBackupTests(EmptyDatabase postgres) : IClassFixture<
             UPDATE "Recipes" SET "Notes" = E'Says "hello", twice,\nand a \\. on its own line:\n\\.\n🌶️ ½ ';
             UPDATE "Profiles" SET "Notes" = '';
             INSERT INTO "AspNetUserClaims" ("UserId", "ClaimType", "ClaimValue") SELECT "Id", 'a', NULL FROM "AspNetUsers";
+            INSERT INTO "RecipePhotos" ("Id", "TenantId", "RecipeId", "Token", "Jpeg", "CreatedAt", "UpdatedAt")
+                SELECT "Id", "TenantId", "Id", 'photo-of-' || "Id", decode('ffd8ff005c2e0a0d09e2', 'hex'), now(), now() FROM "Recipes";
             """);
         var newComputer = await PlannedAsync();   // it has had other data until now
         Assert.NotEqual(await new DatabaseBackup(home).IdAsync(Ct), await new DatabaseBackup(newComputer).IdAsync(Ct));   // also when both are new
@@ -33,6 +35,7 @@ public sealed class DatabaseBackupTests(EmptyDatabase postgres) : IClassFixture<
 
         var restored = await EverythingAsync(newComputer);
         Assert.Contains(restored, row => row.Contains("Seeded Lemon Chicken"));
+        Assert.Contains(restored, row => row.Contains("photo-of-") && row.Contains("ffd8ff005c2e0a0d09e2"));   // bytes that mean something in text
         Assert.Equal(await EverythingAsync(home), restored);
         Assert.Equal((2, 1), (contents.Recipes, contents.Weeks));
         Assert.Equal(await new DatabaseBackup(home).IdAsync(Ct), await new DatabaseBackup(newComputer).IdAsync(Ct));

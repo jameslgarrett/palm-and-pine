@@ -1,6 +1,7 @@
 # Backups
 
-A backup is one file with everything in the app, for every household: recipes, plans, grocery lists, preferences and accounts.
+A backup is one file with everything in the app, for every household: recipes and your own photos of them, plans, grocery lists,
+preferences and accounts.
 You can download one whenever you like, and the app can put one in your own [Backblaze B2](https://www.backblaze.com/cloud-storage)
 storage every day.
 

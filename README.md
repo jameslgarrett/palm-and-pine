@@ -86,7 +86,7 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Real recipes + images** — every meal is taken from a real recipe page; its source URL and
   `og:image` are saved. Recipes Claude finds but doesn't use are saved too (crawl time isn't wasted).
 - **Your own recipes** — save one from its link (the page's schema.org data fills in a form to check first), type one in, edit
-  or delete it. The server only opens public web addresses, also after redirects.
+  or delete it, and give it a photo of your own. The server only opens public web addresses, also after redirects.
 - **Leftovers** are plan *entries* that reuse a dinner's recipe (tagged "leftovers"), never separate recipes.
 - **The right amount** — each dinner is cooked and bought for the people who are home that day and for its leftovers. The
   grocery list and the cooking screen use the same number.

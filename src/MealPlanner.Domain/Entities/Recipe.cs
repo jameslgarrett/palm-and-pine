@@ -9,6 +9,7 @@ public sealed class Recipe : TenantEntity
     public string? Description { get; set; }
     public string? SourceUrl { get; set; }                 // null = custom / manual entry
     public string? ImageUrl { get; set; }                  // featured image (og:image) from the source page
+    public string? PhotoUrl { get; set; }                  // the household's own photo, shown instead of that image; see RecipePhoto
     public RecipeOrigin Origin { get; set; } = RecipeOrigin.Manual;
     public bool IsLowCarb { get; set; } = true;
     public string? PrimaryProtein { get; set; }            // Chicken/Beef/Pork/Fish/Seafood/Turkey/Vegetarian/… for filtering

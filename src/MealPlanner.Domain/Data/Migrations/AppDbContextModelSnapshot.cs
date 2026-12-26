@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226144315_RemovedGroceries";
+    public override string LastMigrationId => "20261226145926_RecipePhotos";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -774,6 +774,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Origin")
                     .HasColumnType("integer");
 
+                b.Property<string>("PhotoUrl")
+                    .HasColumnType("text");
+
                 b.Property<int>("PrepMinutes")
                     .HasColumnType("integer");
 
@@ -871,6 +874,44 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("RecipeId");
 
                 b.ToTable("RecipeIngredients");
+            });
+
+        modelBuilder.Entity("MealPlanner.Domain.Entities.RecipePhoto", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<byte[]>("Jpeg")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Token")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RecipeId")
+                    .IsUnique();
+
+                b.HasIndex("Token")
+                    .IsUnique();
+
+                b.ToTable("RecipePhotos");
             });
 
         modelBuilder.Entity("MealPlanner.Domain.Entities.RecipeStep", b =>
@@ -1180,6 +1221,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             {
                 b.HasOne("MealPlanner.Domain.Entities.Recipe", "Recipe")
                     .WithMany("Ingredients")
+                    .HasForeignKey("RecipeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Recipe");
+            });
+
+        modelBuilder.Entity("MealPlanner.Domain.Entities.RecipePhoto", b =>
+            {
+                b.HasOne("MealPlanner.Domain.Entities.Recipe", "Recipe")
+                    .WithMany()
                     .HasForeignKey("RecipeId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();

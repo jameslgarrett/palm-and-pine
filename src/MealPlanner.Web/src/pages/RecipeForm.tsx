@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router'
 import { api, type Recipe, type RecipeImport, type RecipeInput } from '../api'
 import { DeleteRecipeSheet } from '../DeleteRecipeSheet'
-import { FoodImage } from '../foodImage'
 import { hostOf } from '../hostOf'
 import { Icon } from '../Icon'
+import { RecipePhotoField } from '../RecipePhotoField'
 import { Group, Page, Placeholder, PopUp } from '../ui'
 import { ZONES, zoneLabel } from '../zones'
 
@@ -48,6 +48,10 @@ export default function RecipeForm() {
   const nav = useNavigate()
   const [form, setForm] = useState<Form | null>(() => (id ? null : toForm(page?.recipe)))
   const [links, setLinks] = useState({ sourceUrl: page?.sourceUrl ?? null, imageUrl: page?.recipe?.imageUrl ?? null })
+  const [savedPhoto, setSavedPhoto] = useState<string | null>(null)
+  const [photo, setPhoto] = useState<{ jpeg: Blob; url: string } | 'none' | null>(null)   // null leaves it as it is saved
+  const [readingPhoto, setReadingPhoto] = useState(false)
+  const [newId, setNewId] = useState<string>()   // once a new recipe is saved, also when its photo isn't yet
   const [addedKey, setAddedKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -63,23 +67,29 @@ export default function RecipeForm() {
       const saved = toForm(toInput(r))
       setForm(saved); setOpened(saved)
       setLinks({ sourceUrl: r.sourceUrl ?? null, imageUrl: r.imageUrl ?? null })
+      setSavedPhoto(r.photoUrl ?? null)
     }).catch(() => setError('This recipe could not be opened. It may have been deleted.'))
     return () => { current = false }
   }, [id])
 
   // A recipe read from a link looks finished, but is not saved yet either.
-  const unsaved = form !== opened || !!page?.recipe
+  const unsaved = form !== opened || photo !== null || (!!page?.recipe && !newId)
   const blocker = useBlocker(() => unsaved && !leaving.current)
   useEffect(() => {
     if (blocker.state !== 'blocked') return
-    if (confirm('Leave without saving this recipe?')) blocker.proceed(); else blocker.reset()
-  }, [blocker])
+    const onlyThePhoto = (id ?? newId) && form === opened
+    if (confirm(`Leave without saving ${onlyThePhoto ? 'the photo' : 'this recipe'}?`)) blocker.proceed(); else blocker.reset()
+  }, [blocker, id, newId, form, opened])
   useEffect(() => {
     if (!unsaved) return
     const warn = (e: BeforeUnloadEvent) => { if (!leaving.current) e.preventDefault() }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [unsaved])
+
+  useEffect(() => {
+    if (photo && photo !== 'none') return () => URL.revokeObjectURL(photo.url)
+  }, [photo])
 
   const title = id ? 'Edit Recipe' : 'New Recipe'
   if (!form) return <Placeholder title={title}>{error || 'Loading…'}</Placeholder>
@@ -97,6 +107,9 @@ export default function RecipeForm() {
     const row = newStep()
     change({ steps: [...form!.steps, row] }); setAddedKey(row.key)
   }
+  function changePhoto(jpeg: Blob | null) {
+    if (jpeg) setPhoto({ jpeg, url: URL.createObjectURL(jpeg) }); else setPhoto(savedPhoto ? 'none' : null)
+  }
   // Enter would otherwise save a half-typed recipe.
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault()
@@ -113,12 +126,17 @@ export default function RecipeForm() {
       steps: form.steps.map((s) => ({ text: s.text, timerMinutes: number(s.minutes) })),
       notes: form.notes, tags: form.tags.split(','), ...links,
     }
+    let saved = id ?? newId
+    let problem = 'The recipe was not saved. Check your connection and try again.'
     try {
-      const result = id ? await api.updateRecipe(id, recipe) : await api.addRecipe(recipe)
+      if (saved) await api.updateRecipe(saved, recipe); else saved = (await api.addRecipe(recipe)).id
+      setNewId(saved); setOpened(form)
+      problem = 'The recipe is saved, but not the change to its photo. Check your connection and tap Save Recipe again.'
+      if (photo === 'none') await api.removeRecipePhoto(saved); else if (photo) await api.setRecipePhoto(saved, photo.jpeg)
       leaving.current = true
-      if (id) close(); else nav(`/cook/${result.id}`, { replace: true })
+      if (id) close(); else nav(`/cook/${saved}`, { replace: true })
     } catch {
-      setError('The recipe was not saved. Check your connection and try again.')
+      setError(problem)
       setSaving(false)
     }
   }
@@ -128,7 +146,8 @@ export default function RecipeForm() {
       subtitle={links.sourceUrl && (page?.recipe ? `From ${hostOf(links.sourceUrl)}. Check it before you save.` : `From ${hostOf(links.sourceUrl)}`)}
       actions={<button type="button" onClick={close} className="btn bg-fill px-4 text-subhead text-tint">Cancel</button>}>
       <form onSubmit={(e) => { e.preventDefault(); save() }} onKeyDown={onKeyDown} className="space-y-6">
-        {links.imageUrl && <FoodImage name={form.name} imageUrl={links.imageUrl} className="h-44 rounded-3xl" emojiClass="text-7xl" />}
+        <RecipePhotoField name={form.name} webPicture={links.imageUrl} onChange={changePhoto} reading={readingPhoto} onReading={setReadingPhoto}
+          photo={photo === 'none' ? null : photo?.url ?? savedPhoto} />
 
         <Group>
           <label className="block px-4 pt-2.5 pb-1">
@@ -197,7 +216,7 @@ export default function RecipeForm() {
         </Group>
 
         <div className="space-y-2">
-          <button type="submit" disabled={saving} className="btn min-h-13 w-full bg-tint-fill text-white">{saving ? 'Saving…' : 'Save Recipe'}</button>
+          <button type="submit" disabled={saving || readingPhoto} className="btn min-h-13 w-full bg-tint-fill text-white">{saving ? 'Saving…' : 'Save Recipe'}</button>
           {error && <p role="alert" className="text-center text-red">{error}</p>}
         </div>
       </form>

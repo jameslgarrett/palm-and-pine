@@ -58,7 +58,7 @@ public static partial class KitchenEndpoints
         });
 
         // Tonight's dinner, with the week below it. The address never changes, so it can be pinned in Safari.
-        kitchen.MapGet("", async (string token, AppDbContext db, TenantContext tenant, IConfiguration cfg, CancellationToken ct) =>
+        kitchen.MapGet("", async (string token, AppDbContext db, TenantContext tenant, HttpRequest request, IConfiguration cfg, CancellationToken ct) =>
         {
             if (await ResolveAsync(token, db, tenant, ct) is null) return Page(KitchenPage.NotFound(), 404);
             var today = KitchenClock.Today(cfg[KitchenClock.Setting]);
@@ -73,15 +73,15 @@ public static partial class KitchenEndpoints
 
             var dinner = days[0].DiningOut ? null : days[0].Entries.FirstOrDefault(e => e.Slot == MealSlot.Dinner);
             var recipe = dinner is null ? null : await RecipeAsync(db, dinner.RecipeId, ct);
-            return Page(KitchenPage.Tonight(token, today, days, recipe, dinner is null ? null : await db.BatchOfAsync(dinner.Id, ct)));
+            return Page(KitchenPage.Tonight(token, today, days, recipe?.WithOwnPhoto(request), dinner is null ? null : await db.BatchOfAsync(dinner.Id, ct)));
         });
 
         // With ?meal= it also says how much to cook for that meal. A link to a meal that was swapped since still shows its recipe.
-        kitchen.MapGet("/recipe/{id:guid}", async (string token, Guid id, Guid? meal, AppDbContext db, TenantContext tenant, CancellationToken ct) =>
+        kitchen.MapGet("/recipe/{id:guid}", async (string token, Guid id, Guid? meal, AppDbContext db, TenantContext tenant, HttpRequest request, CancellationToken ct) =>
         {
             if (await ResolveAsync(token, db, tenant, ct) is null || await RecipeAsync(db, id, ct) is not { } r) return Page(KitchenPage.NotFound(), 404);
             var batch = meal is { } m ? await db.BatchOfAsync(m, ct) : null;
-            return Page(KitchenPage.ForRecipe(token, r, batch?.Batch.Recipe.Id == id ? batch : null));
+            return Page(KitchenPage.ForRecipe(token, r.WithOwnPhoto(request), batch?.Batch.Recipe.Id == id ? batch : null));
         });
 
         kitchen.MapGet("/meals.ics", async (string token, AppDbContext db, TenantContext tenant, HttpRequest request, IConfiguration cfg, CancellationToken ct) =>
@@ -130,7 +130,7 @@ public static partial class KitchenEndpoints
         db.Recipes.AsNoTracking().Include(r => r.Ingredients).Include(r => r.Steps).FirstOrDefaultAsync(r => r.Id == id, ct);
 
     /// <summary>The address the visitor used, which the web proxy passes along. Only ever echoed back to that visitor.</summary>
-    private static string PublicRoot(HttpRequest request)
+    internal static string PublicRoot(HttpRequest request)
     {
         static string First(string? v) => (v ?? "").Split(',')[0].Trim();
         // Cloudflare's tunnel sends the scheme but keeps the original Host, so the two are read separately.
