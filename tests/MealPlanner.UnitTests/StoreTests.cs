@@ -108,15 +108,18 @@ public sealed class SavedStoreTests(EmptyDatabase database) : IClassFixture<Empt
 
         await db.Database.MigrateAsync(Ct);
 
-        Assert.Equal(["Sam's Club", "Walmart"], await StoresAsync(db, "OrderRecords", "Store"));
-        Assert.Equal(["Sam's Club", null], await StoresAsync(db, "Staples", "PreferredStore"));   // the other one is up to the household's stores
+        Assert.Equal(["Sam's Club", "Walmart"], await StoresAsync(db, OrderStores));
+        Assert.Equal(["Sam's Club", null], await StoresAsync(db, StapleStores));   // the other one is up to the household's stores
 
         await db.Database.MigrateAsync("Drinks", Ct);
 
-        Assert.Equal(["1", "0"], await StoresAsync(db, "OrderRecords", "Store"));
-        Assert.Equal(["1", "0"], await StoresAsync(db, "Staples", "PreferredStore"));
+        Assert.Equal(["1", "0"], await StoresAsync(db, OrderStores));
+        Assert.Equal(["1", "0"], await StoresAsync(db, StapleStores));
     }
 
-    private static async Task<List<string?>> StoresAsync(AppDbContext db, string table, string column) =>
-        await db.Database.SqlQueryRaw<string?>($"""SELECT "{column}"::text AS "Value" FROM "{table}" ORDER BY "{column}"::text = 'Walmart' OR "{column}"::text = '0' OR "{column}" IS NULL""").ToListAsync(Ct);
+    // Walmart last, under its name and under its old number.
+    private const string OrderStores = """SELECT "Store"::text AS "Value" FROM "OrderRecords" ORDER BY "Store"::text IN ('Walmart', '0')""";
+    private const string StapleStores = """SELECT "PreferredStore"::text AS "Value" FROM "Staples" ORDER BY "PreferredStore" IS NULL OR "PreferredStore"::text = '0'""";
+
+    private static Task<List<string?>> StoresAsync(AppDbContext db, string query) => db.Database.SqlQueryRaw<string?>(query).ToListAsync(Ct);
 }
