@@ -486,6 +486,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await SaveAsync(page, "stand-in-wish");
         await page.GetByRole(AriaRole.Button, new() { Name = "Plan This Week for Me" }).ClickAsync();
         await page.GetByRole(AriaRole.Dialog, new() { Name = "Planning Didn’t Work" }).WaitForAsync();
+        await page.GetByText("No Plan Yet").WaitForAsync();   // the page behind the message loads again
         await SaveAsync(page, "stand-in-failed");
         await page.GetByRole(AriaRole.Button, new() { Name = "OK" }).ClickAsync();
         await page.GetByLabel("Last-minute instructions").FillAsync("");
