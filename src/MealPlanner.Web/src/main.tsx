@@ -16,6 +16,7 @@ import Settings from './pages/Settings.tsx'
 import Admin from './pages/Admin.tsx'
 import UserProfile from './pages/UserProfile.tsx'
 import Join from './pages/Join.tsx'
+import NewPassword from './pages/NewPassword.tsx'
 import Guests from './pages/Guests.tsx'
 import GuestInvitation from './pages/GuestInvitation.tsx'
 import Bar from './pages/Bar.tsx'
@@ -49,6 +50,8 @@ const router = createBrowserRouter([
   },
   // An invitation link, for someone who may have no account yet. Its secret comes after the #.
   { path: '/join', element: <Join /> },
+  // For somebody who forgot their password. Its secret comes after the # too.
+  { path: '/new-password', element: <NewPassword /> },
   // A dinner guest's own link. It needs no account at all.
   { path: '/guest', element: <GuestInvitation /> },
   // Standalone print views (no app chrome) — opened in a new window, auto-print on load.

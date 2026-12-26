@@ -204,6 +204,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Remove ") }).First.WaitForAsync();
         await page.GetByText("Last backup:").WaitForAsync();
         await SaveAsync(page, "master-admin");
+        await CapturePasswordLinkAsync(browser, page);
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Backup File" }));
         await SaveAsync(page, "backups");
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new(@"\d (KB|MB)$") }).First.ClickAsync();
@@ -276,6 +277,24 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         // Gone again, so the pictures after this show the sample household only.
         await card.GetByRole(AriaRole.Button, new() { Name = "Remove Robin" }).ClickAsync();
         await card.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+    }
+
+    /// <summary>Robin forgot their password: the master admin makes a link, and Robin opens it.</summary>
+    private async Task CapturePasswordLinkAsync(IBrowser browser, IPage page)
+    {
+        const string email = "robin@example.com";
+        await app.RegisterAsync(email);
+        await page.GetByLabel("Email they sign in with").FillAsync(email);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Make Link" }).ClickAsync();
+        var link = new Uri(await page.GetByText("/new-password#").InnerTextAsync());
+        await AccountWebTests.HideThisComputerAsync(page);
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Forgotten Password" }));
+        await SaveAsync(page, "forgotten-password");
+
+        var phone = await Browser.NewPageAsync(browser, app.WebUrl);
+        await phone.GotoAsync(link.PathAndQuery + link.Fragment);
+        await phone.GetByText(email).WaitForAsync();
+        await SaveAsync(phone, "new-password");
     }
 
     /// <summary>Sam comes for dinner next Saturday, and says with their own link what they eat. Nobody needs an account for that.</summary>
@@ -522,8 +541,15 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.WaitForTimeoutAsync(3000);
         await Save("dashboard-metrics");
 
-        // Last, because the dashboard counts it as a notification on every page after this.
         await page.GotoAsync("/");
+        await page.GetByLabel("Actions for apiservice").ClickAsync();
+        await Visible(page.GetByRole(AriaRole.Menuitem, new() { Name = "Reset a Password" })).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Textbox).FillAsync("admin@home.local");
+        await page.WaitForTimeoutAsync(1000);
+        await Save("dashboard-password-link");
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
+
+        // Last, because the dashboard counts it as a notification on every page after this.
         await page.GetByLabel("Actions for apiservice").ClickAsync();
         var seed = Visible(page.GetByRole(AriaRole.Menuitem, new() { Name = "Seed a Scenario" }));
         await seed.HoverAsync();

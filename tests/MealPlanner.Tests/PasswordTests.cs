@@ -1,6 +1,9 @@
+using Aspire.Hosting;
+using Aspire.Hosting.ApplicationModel;
+
 namespace MealPlanner.Tests;
 
-/// <summary>Changing a password, the way the form in Your Profile does it.</summary>
+/// <summary>Changing a password, the way the form in Your Profile does it, and choosing a new one with a link after forgetting it.</summary>
 public sealed class PasswordTests(MealPlannerApp app)
 {
     private const string Old = MealPlannerApp.NewAccountPassword, New = "Changed!Pass456";
@@ -38,6 +41,116 @@ public sealed class PasswordTests(MealPlannerApp app)
         using var visitor = app.CreateApiClient();
         Assert.Equal(HttpStatusCode.OK, (await SignInAsync(visitor, email, Old)).StatusCode);
     }
+
+    [Fact]
+    public async Task Who_forgot_their_password_chooses_a_new_one_with_a_link_that_works_once()
+    {
+        var email = await app.RegisterAsync();
+        using var visitor = app.CreateApiClient();
+        var earlier = await (await SignInAsync(visitor, email, Old)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        for (var guess = 0; guess < 5; guess++) await SignInAsync(visitor, email, "Not!TheRight1");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SignInAsync(visitor, email, Old)).StatusCode);   // too many guesses, so even the right one
+
+        var token = await LinkAsync(email.ToUpperInvariant());
+
+        Assert.Equal(email, (await (await visitor.PostAsJsonAsync("/api/password-links/open", new { token }, Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("email").GetString());
+        var refused = await UseAsync(visitor, token, "short");
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.True((await refused.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors").TryGetProperty("PasswordTooShort", out _));
+        Assert.Equal(HttpStatusCode.NoContent, (await UseAsync(visitor, token, New)).StatusCode);   // refusing one didn't use up the link
+
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(visitor, email, New)).StatusCode);   // at once
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SignInAsync(visitor, email, Old)).StatusCode);
+        var renewal = await visitor.PostAsJsonAsync("/auth/refresh", new { refreshToken = earlier.GetProperty("refreshToken").GetString() }, Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, renewal.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await UseAsync(visitor, token, "Another!Pass7")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(visitor, email, New)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_link_that_is_used_twice_at_the_same_moment_works_for_one()
+    {
+        var email = await app.RegisterAsync();
+        var token = await LinkAsync(email);
+        using var visitor = app.CreateApiClient();
+        string[] passwords = [.. Enumerable.Range(0, 6).Select(n => $"Racing!Pass{n}")];
+
+        var answers = await Task.WhenAll(passwords.Select(password => UseAsync(visitor, token, password)));
+
+        Assert.Equal(HttpStatusCode.NoContent, Assert.Single(answers, a => a.StatusCode != HttpStatusCode.NotFound).StatusCode);
+        var winner = passwords[Array.FindIndex(answers, a => a.IsSuccessStatusCode)];
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(visitor, email, winner)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("replaced")]
+    [InlineData("expired")]
+    [InlineData("made up")]
+    public async Task A_link_that_is_not_good_any_more_changes_nothing(string how)
+    {
+        var email = await app.RegisterAsync();
+        var token = await LinkAsync(email);
+        if (how == "replaced") await LinkAsync(email);
+        else if (how == "made up") token = new('A', token.Length);
+        else Assert.Equal(1, await app.ExecuteSqlAsync("""
+            UPDATE "PasswordLinks" SET "ExpiresAt" = now() - interval '1 minute' FROM "AspNetUsers" WHERE "UserId" = "Id" AND "Email" = $1
+            """, email));
+        using var visitor = app.CreateApiClient();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.PostAsJsonAsync("/api/password-links/open", new { token }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await UseAsync(visitor, token, New)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(visitor, email, Old)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Only_a_master_admin_makes_a_link_and_the_database_does_not_keep_it()
+    {
+        var email = await app.RegisterMemberAsync("demo");
+        using var member = await app.SignInAsync(email, Old);
+        using var admin = await app.SignInAsync();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsJsonAsync("/api/password-links", new { email = MealPlannerApp.DemoEmail }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync("/api/password-links", new { email = "nobody@example.com" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync("/api/password-links", new { email = " " }, Ct)).StatusCode);
+
+        var token = await LinkAsync(email);
+        Assert.Equal(0, await app.ExecuteSqlAsync("""UPDATE "PasswordLinks" SET "ExpiresAt" = "ExpiresAt" WHERE "TokenHash" = $1""", token));
+    }
+
+    /// <summary>A master admin who forgot their own password can't sign in to make a link. Whoever runs the app can, in Aspire.</summary>
+    [Fact]
+    public async Task Aspire_makes_a_link_for_whoever_runs_the_app()
+    {
+        var email = await app.RegisterAsync();
+
+        var made = await MakeInAspireAsync(email);
+
+        Assert.True(made.Success, made.Message);
+        var link = new Uri(made.Data!.Value);
+        Assert.Equal($"{app.WebUrl}/new-password", link.GetLeftPart(UriPartial.Path));
+        using var visitor = app.CreateApiClient();
+        Assert.Equal(HttpStatusCode.NoContent, (await UseAsync(visitor, link.Fragment[1..], New)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(visitor, email, New)).StatusCode);
+
+        var refused = await MakeInAspireAsync("nobody@example.com");
+        Assert.Equal((false, "Nobody signs in with this email address."), (refused.Success, refused.Message));
+    }
+
+    /// <summary>What "Make Link" in Master Admin does.</summary>
+    private async Task<string> LinkAsync(string email)
+    {
+        using var admin = await app.SignInAsync();
+        var made = await admin.PostAsJsonAsync("/api/password-links", new { email }, Ct);
+        made.EnsureSuccessStatusCode();
+        return (await made.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("token").GetString()!;
+    }
+
+    /// <summary>What <c>aspire resource apiservice password-link --email …</c> does.</summary>
+    private Task<ExecuteCommandResult> MakeInAspireAsync(string email) => app.App.ResourceCommands.ExecuteCommandAsync(
+        "apiservice", "password-link", new InteractionInputCollection([new() { Name = "email", InputType = InputType.Text, Value = email }]));
+
+    private static Task<HttpResponseMessage> UseAsync(HttpClient client, string token, string password) =>
+        client.PostAsJsonAsync("/api/password-links/use", new { token, password }, Ct);
 
     private static Task<HttpResponseMessage> SignInAsync(HttpClient client, string email, string password) =>
         client.PostAsJsonAsync("/auth/login", new { email, password }, Ct);

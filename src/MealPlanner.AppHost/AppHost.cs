@@ -59,6 +59,9 @@ if (webPort == usualWebPort || builder.Configuration["BACKBLAZE"] == "true")
         .WithEnvironment("Backblaze__ApplicationKey", applicationKey);
 }
 
+// For a master admin who can't sign in any more. Anyone else gets their link from the master admin, in the app.
+apiService.WithPasswordLinkCommand(mealPlannerDb, webPort);
+
 // Ready-made households for trying things out. Off unless asked for, and not tied to the Development environment, because the
 // copy a family uses runs with `aspire run` too.
 if (builder.Configuration["SEED_COMMAND"] == "true")

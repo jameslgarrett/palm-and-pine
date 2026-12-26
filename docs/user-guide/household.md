@@ -176,8 +176,26 @@ them. Tap **Stop** next to one, and it no longer sees what you like, dislike and
 
 To change your password, fill in your current one and the new one twice, and tap **Change Password**. You stay signed in on this
 device. Your other devices are signed out within an hour, and a [shortcut](../apple-shortcut.md) that signs in with the old
-password needs the new one. A [Claude Desktop key](claude-desktop.md#who-can-use-it) keeps working until you turn it off. The
-app has no way to reset a password you forgot.
+password needs the new one. A [Claude Desktop key](claude-desktop.md#who-can-use-it) keeps working until you turn it off.
+
+### If you forgot your password
+
+<img src="images/forgotten-password.jpg" width="260" alt="Forgotten Password in Master Admin, with a link for robin@example.com and buttons to share or copy it"> <img src="images/new-password.jpg" width="260" alt="The page behind the link, asking twice for a new password for robin@example.com">
+
+The app sends no email, so a [master admin](#master-admin) helps:
+
+1. The admin opens **Master Admin** (`/admin`), types your email under **Forgotten Password** and taps **Make Link**.
+2. They send you the link. It works once, for a day, and a newer one replaces it.
+3. You open it, choose a new password and are signed in. Your other devices are signed out within an hour.
+
+**Send the link only to the person it is for.** Whoever opens it can use their account. Like an invitation, it opens at home, or
+wherever the app has an [address](../remote-access.md).
+
+**You are the master admin yourself?** On the computer that runs the app, open the
+[dashboard](aspire-tour.md#the-dashboard) and choose **Reset a Password** in the **⋯** menu of `apiservice`. Type the email you
+sign in with, and open the link it gives you.
+
+![The dialog in the Aspire dashboard, with admin@home.local as the email](images/dashboard-password-link.jpg)
 
 ## Notifications
 
@@ -206,6 +224,6 @@ can see that there is one, but not what it says.
 
 <img src="images/master-admin.jpg" width="260" alt="Master Admin with the appliance catalog and backups">
 
-Administrators also see **Master Admin** (`/admin`). It holds the list of appliances every household can choose from,
-[backups](backups.md) of everything in the app, and clean-up for recipes without a picture. Recipes that someone added or edited in the app are kept. **Force Delete, Including
+Administrators also see **Master Admin** (`/admin`). It holds the list of appliances every household can choose from, a way to help
+someone who [forgot their password](#if-you-forgot-your-password), [backups](backups.md) of everything in the app, and clean-up for recipes without a picture. Recipes that someone added or edited in the app are kept. **Force Delete, Including
 Their Plans** also deletes the plans that use the removed recipes, and can't be undone.

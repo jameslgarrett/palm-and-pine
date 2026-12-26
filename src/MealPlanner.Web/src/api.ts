@@ -144,6 +144,16 @@ export async function changePassword(oldPassword: string, newPassword: string): 
   const { email } = await res.json()
   await login(email, newPassword).catch(() => {})
 }
+/** Chooses a new password with the link that somebody got who forgot theirs. */
+export async function resetPassword(token: string, password: string): Promise<void> {
+  const res = await fetch('/api/password-links/use', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, password }),
+  })
+  if (res.status === 404) throw new HttpError(res)
+  if (!res.ok) await throwRefusal(res)
+}
 export function getActiveTenant() {
   return localStorage.getItem('activeTenant') ?? ''
 }
@@ -378,6 +388,10 @@ export const api = {
   deleteMember: (id: string) => http(`/members/${id}`, { method: 'DELETE' }),
   invite: (id: string) => http<InvitationLink>(`/members/${id}/invitation`, { method: 'POST' }), // also replaces an earlier link
   cancelInvitation: (id: string) => http(`/members/${id}/invitation`, { method: 'DELETE' }),
+  // For somebody who forgot their password. Only a master admin can make one.
+  makePasswordLink: async (email: string) => explained<{ token: string; expiresAt: string; lanHost: string | null }>(await send('/api/password-links',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),
+  openPasswordLink: (token: string) => forAnyone<{ email: string }>('/password-links/open', 'POST', { token }),
   openInvitation: (token: string) => http<Invitation>('/invitations/open', { method: 'POST', body: JSON.stringify({ token }) }),
   acceptInvitation: (token: string) => http<{ subdomain: string }>('/invitations/accept', { method: 'POST', body: JSON.stringify({ token }) }),
   guests: () => http<Guest[]>('/guests'),

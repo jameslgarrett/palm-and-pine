@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -27,14 +28,14 @@ public static class InvitationEndpoints
             if (member.IdentityUserId is not null)
                 return Results.Problem("This person can already sign in.", statusCode: StatusCodes.Status409Conflict);
 
-            var token = SecretLinks.NewToken();
+            var token = SecretToken.New();
             var expiresAt = DateTimeOffset.UtcNow + Lifetime;
             if (await db.Invitations.FirstOrDefaultAsync(i => i.MemberId == id, ct) is { } earlier)
-                (earlier.TokenHash, earlier.ExpiresAt, earlier.CreatedByUserId) = (SecretLinks.Hash(token), expiresAt, UserId(ctx));
+                (earlier.TokenHash, earlier.ExpiresAt, earlier.CreatedByUserId) = (SecretToken.Hash(token), expiresAt, UserId(ctx));
             else
                 db.Invitations.Add(new HouseholdInvitation
                 {
-                    TenantId = member.TenantId, MemberId = id, TokenHash = SecretLinks.Hash(token), ExpiresAt = expiresAt, CreatedByUserId = UserId(ctx),
+                    TenantId = member.TenantId, MemberId = id, TokenHash = SecretToken.Hash(token), ExpiresAt = expiresAt, CreatedByUserId = UserId(ctx),
                 });
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { token, expiresAt, lanHost = SecretLinks.LanHost(env) });
@@ -86,8 +87,8 @@ public static class InvitationEndpoints
     /// <summary>The working invitation behind a link. Looks in every household, because the person is not in this one yet.</summary>
     private static async Task<HouseholdInvitation?> FindAsync(AppDbContext db, string? token, CancellationToken ct)
     {
-        if (token?.Length != SecretLinks.TokenLength) return null;
-        var hash = SecretLinks.Hash(token);
+        if (token?.Length != SecretToken.Length) return null;
+        var hash = SecretToken.Hash(token);
         return await db.Invitations.IgnoreQueryFilters().Include(i => i.Member)
             .FirstOrDefaultAsync(i => i.TokenHash == hash && i.ExpiresAt > DateTimeOffset.UtcNow && i.Member!.IdentityUserId == null, ct);
     }

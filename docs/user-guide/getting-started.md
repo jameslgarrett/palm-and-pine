@@ -38,6 +38,8 @@ The account opens two households. **Demo Household** has three recipes and a pla
 Once you are in, put in your own email and [a password you'll remember](household.md#your-profile). The dashboard keeps
 showing the first one. Before you put a lot in, set up [backups](backups.md). Google and Microsoft sign-in appear here once they are [set up](../sso.md).
 
+Did you [forget your password](household.md#if-you-forgot-your-password)? You can choose a new one with a link.
+
 You stay signed in on that device for as long as you open the app at least once every two weeks. **Sign Out** in the
 account menu signs out every tab of that browser.
 

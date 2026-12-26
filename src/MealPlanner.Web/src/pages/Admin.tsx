@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type ApplianceItem } from '../api'
 import { Backups } from '../Backups'
 import { Icon } from '../Icon'
+import { PasswordLinks } from '../PasswordLinks'
 import { Group, Page, Placeholder } from '../ui'
 
 // Master-admin area — platform-wide catalogs, role-gated (not the per-household settings page).
@@ -65,6 +66,8 @@ export default function Admin() {
         </form>
       </Group>
       {err && <p role="alert" className="px-4 text-subhead text-red">{err}</p>}
+
+      <PasswordLinks />
 
       <Backups />
 
