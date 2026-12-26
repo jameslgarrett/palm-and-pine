@@ -52,6 +52,23 @@ public sealed class WeekPlannerTests(EmptyDatabase database) : IClassFixture<Emp
         Assert.Contains("Asking Pretend AI to compose the week…", progress);
     }
 
+    /// <summary>Not every AI keeps to the names of the categories. Then nearly everything in the recipe was under "Other".</summary>
+    [Fact]
+    public async Task Ingredients_get_a_category_whatever_the_AI_calls_it()
+    {
+        var mine = await database.SeedAsync(Scenario.PlannedWeek);
+        await using var db = await database.OpenAsync(mine);
+        var monday = mine.WeekStart.AddDays(7);
+        WrittenIngredient[] ingredients = [new("Chicken broth", "1 qt", "Soups"), new("Basil", "1 bunch", "Produce"), new("Milk", "1 cup", "Dairy"), new("Zest", null, "Citrus")];
+        var writer = new PretendWriter(_ => new([new(Day(monday, 0), "Dinner", "Basil Soup", Ingredients: ingredients)], [new("Spare Soup", null, ingredients, null)]));
+
+        await Planner(db, writer).GenerateDraftAsync(await HouseholdAsync(db), monday, null, ct: Ct);
+
+        foreach (var name in new[] { "Basil Soup", "Spare Soup" })
+            Assert.Equal([ItemCategory.PantryDry, ItemCategory.Produce, ItemCategory.Refrigerated, ItemCategory.Other],
+                (await db.Recipes.Include(r => r.Ingredients).SingleAsync(r => r.Name == name, Ct)).Ingredients.OrderBy(i => i.Order).Select(i => i.Category));
+    }
+
     [Fact]
     public async Task It_is_told_what_the_household_has_and_wants()
     {

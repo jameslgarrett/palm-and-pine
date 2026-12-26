@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Text.Json;
 using MealPlanner.ApiService.Drinks;
 using MealPlanner.ApiService.Planning;
+using MealPlanner.Domain.Entities;
 using Microsoft.Extensions.Options;
 
 namespace MealPlanner.UnitTests;
@@ -29,6 +31,21 @@ public sealed class ClaudeMealWriterTests : IDisposable
         Assert.Equal(tools, started[started.IndexOf("--tools") + 1]);
         Assert.Contains("--strict-mcp-config", started);   // and none of its owner's connectors
         Assert.Equal(allowed.Length > 0, started.Contains("--allowedTools"));
+    }
+
+    /// <summary>Otherwise it makes up names for them, and the app would have to guess.</summary>
+    [Fact]
+    public async Task Claude_can_only_choose_categories_that_the_app_has()
+    {
+        var command = await ScriptAsync("""echo '{"type":"result","structured_output":{"meals":[]}}'""");
+
+        await new ClaudeMealWriter(Options.Create(OptionsFor(command))).WriteAsync(new NewWeek(new DateOnly(2026, 12, 28), null, [], [], [], null), report: null, Ct);
+
+        var started = await StartedWithAsync(command);
+        using var schema = JsonDocument.Parse(string.Join('\n', started.SkipWhile(line => line != "--json-schema").Skip(1).TakeWhile(line => !line.StartsWith("--"))));
+        foreach (var list in new[] { "meals", "extraRecipes" })
+            Assert.Equal(Enum.GetNames<ItemCategory>(), schema.RootElement.GetProperty("properties").GetProperty(list).GetProperty("items").GetProperty("properties")
+                .GetProperty("ingredients").GetProperty("items").GetProperty("properties").GetProperty("category").GetProperty("enum").EnumerateArray().Select(c => c.GetString()));
     }
 
     /// <summary>What it says about drinks is what it knows, so there it needs no tools, also when planning has some.</summary>

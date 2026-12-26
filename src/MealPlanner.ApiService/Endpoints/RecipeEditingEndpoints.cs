@@ -110,7 +110,7 @@ public static class RecipeEditingEndpoints
         {
             RecipeId = recipe.Id, Order = idx + 1, Name = i.Name!.Trim(), Amount = Trimmed(i.Amount), Optional = i.Optional,
             Category = Enum.TryParse<ItemCategory>(i.Category, ignoreCase: true, out var c) && Enum.IsDefined(c)
-                ? c : ShoppingListConsolidator.Categorize(i.Name) ?? ItemCategory.Other,
+                ? c : ItemCategories.Guess(i.Name) ?? ItemCategory.Other,
         }));
         db.RecipeSteps.AddRange((input.Steps ?? []).Where(s => !string.IsNullOrWhiteSpace(s.Text)).Select((s, idx) => new RecipeStep
         {

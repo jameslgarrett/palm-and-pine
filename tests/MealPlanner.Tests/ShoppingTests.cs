@@ -144,6 +144,31 @@ public sealed class ShoppingTests(MealPlannerApp app)
         Assert.Equal(before["Tomatoes"].GetProperty("id").GetGuid(), after["Tomatoes"].GetProperty("id").GetGuid());
     }
 
+    /// <summary>These are from a real week that Claude planned. Its broth was with the meat, and its water was to be bought.</summary>
+    internal static readonly RecipeEditingTests.Ingredient[] RealWeek =
+    [
+        new("Boneless, skinless chicken thighs", "1 lb", "Other"), new("Chicken broth", "3 cups", "Other"), new("Avocado oil", "2 tsp", "Other"),
+        new("Avocado", "1", "Other"), new("Unsalted butter", "2 tbsp", "Other"), new("Garam masala", "1 tsp", "Other"), new("Water", "4 tbsp", "Other"),
+    ];
+
+    [Fact]
+    public async Task Each_item_is_in_its_part_of_the_store_and_water_comes_from_the_tap()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 5, 29));
+        await trip.EditDishAsync(RealWeek);
+
+        Assert.Equal(["MeatDeli: Boneless, skinless chicken thighs", "PantryDry: Avocado oil, Chicken broth", "Produce: Avocado",
+            "Refrigerated: Unsalted butter", "SpicesSeasonings: Garam masala"], await PartsAsync());
+
+        await ApiTests.AddLastMinuteItemAsync(trip.Demo, trip.Plan, "Water");   // somebody wants bottles
+        Assert.Contains("Beverages: Water", await PartsAsync());
+
+        async Task<IEnumerable<string>> PartsAsync() =>
+            (await trip.Demo.GetFromJsonAsync<JsonElement>($"/api/plans/{trip.Plan}/shopping-list", Ct)).GetProperty("grouped").EnumerateArray()
+                .SelectMany(store => store.GetProperty("categories").EnumerateArray()).Select(part => $"{part.GetProperty("category").GetString()}: "
+                    + string.Join(", ", part.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("name").GetString())));
+    }
+
     [Fact]
     public async Task A_swapped_meal_reaches_the_other_phone_at_once_and_swapping_back_loses_nothing()
     {

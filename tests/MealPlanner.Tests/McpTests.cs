@@ -119,6 +119,28 @@ public sealed class McpTests(MealPlannerApp app)
         Assert.Contains("Candles", (await trip.PutBackAsync(trip.Demo, "Candles")).Keys);
     }
 
+    [Fact]
+    public async Task Claude_saves_and_buys_everything_under_the_apps_own_categories()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 6, 5));
+        await using var claude = await ConnectAsync("demo");
+        await trip.EditDishAsync(ShoppingTests.RealWeek);
+
+        var list = (await CallAsync(claude, "build_shopping_list", new() { ["planId"] = trip.Plan })).GetProperty("grouped")[0].GetProperty("categories");
+        var recipe = (await CallAsync(claude, "upsert_recipe", new()
+        {
+            ["name"] = $"Milk Soup {Guid.NewGuid():N}",
+            ["ingredients"] = new[] { new { name = "Milk", amount = "1 cup", category = "Dairy" }, new { name = "Apples", amount = "2", category = "Snacks" } },
+            ["steps"] = new[] { "Warm the milk." },
+        })).GetProperty("id").GetGuid();
+
+        Assert.Equal(["MeatDeli 1", "PantryDry 2", "Produce 1", "Refrigerated 1", "SpicesSeasonings 1"],   // and no water
+            list.EnumerateArray().Select(part => $"{part.GetProperty("category").GetString()} {part.GetProperty("items").GetArrayLength()}"));
+        Assert.Equal(["Refrigerated", "Snacks"], (await RecipeEditingTests.GetAsync(trip.Demo, recipe)).GetProperty("ingredients").EnumerateArray()
+            .Select(i => i.GetProperty("category").GetString()));
+        await RecipeEditingTests.DeleteAsync(trip.Demo, recipe);
+    }
+
     private static readonly JsonSerializerOptions Readable = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     [Fact]

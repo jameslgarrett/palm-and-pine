@@ -22,7 +22,7 @@ public static partial class ShoppingListConsolidator
     /// <summary>True if the ingredient name matches a pantry staple as a whole word (you likely already have it).</summary>
     public static bool IsPantry(string name, IEnumerable<string> pantry)
     {
-        var n = GroceryName.Normalize(name);
+        var n = GroceryName.Normalize(ItemCategories.What(name));   // tomatoes in olive oil are no olive oil
         if (n.Length == 0) return false;
         foreach (var p in pantry)
         {
@@ -56,7 +56,7 @@ public static partial class ShoppingListConsolidator
                 {
                     Name = display,
                     Amount = MergeAmounts(amounts, g.Sum(x => WholeTimes(x.Times))),
-                    Category = Categorize(display) ?? modelCat,   // fix "everything in Other" → real store zones
+                    Category = ItemCategories.Guess(display) ?? modelCat,
                     Store = first.Store,
                     IsStoreBrand = storeBrand,
                 };
@@ -201,41 +201,14 @@ public static partial class ShoppingListConsolidator
         return new()
         {
             Name = char.ToUpperInvariant(name[0]) + name[1..],
-            Category = Categorize(name) ?? category,
+            Category = ItemCategories.Guess(name) ?? category,
             IsStoreBrand = storeBrand,
         };
     }
 
-    // Keyword → store zone, checked in order (more specific first). Returns null when unsure (keep model's category).
-    private static readonly (ItemCategory Cat, string[] Words)[] ZoneRules =
-    [
-        // Household goods first so "shampoo" doesn't count as ham.
-        (ItemCategory.ToiletriesHousehold, ["paper towel", "toilet paper", "napkin", "tissue", "trash bag", "detergent", "dish soap", "hand soap", "shampoo", "toothpaste", "aluminum foil", "plastic wrap"]),
-        // Seasonings first so "garlic powder"/"onion powder"/"black pepper" don't fall into Produce.
-        (ItemCategory.SpicesSeasonings, ["salt", "black pepper", "white pepper", "cayenne", "paprika", "cumin", "oregano", "thyme", "cinnamon", "chili powder", "garlic powder", "onion powder", "seasoning", "red pepper flakes", "bay leaf", "nutmeg", "coriander", "italian seasoning"]),
-        (ItemCategory.Refrigerated, ["milk", "cheese", "cheddar", "feta", "parmesan", "mozzarella", "yogurt", "butter", "cream", "sour cream", "egg", "ghee"]),
-        (ItemCategory.BreadBakery, ["tortilla", "bread", "bun", "bagel", "pita", "naan", "dinner roll"]),
-        (ItemCategory.MeatDeli, ["chicken", "beef", "steak", "pork", "bacon", "sausage", "turkey", "ground ", "salmon", "cod", "tilapia", "shrimp", "scallop", "tuna", "fish", "ham", "ribeye", "tenderloin", "fillet"]),
-        (ItemCategory.Produce, ["bell pepper", "jalapeno", "poblano", "lettuce", "romaine", "spinach", "kale", "tomato", "onion", "shallot", "scallion", "avocado", "cilantro", "parsley", "lime", "lemon", "broccoli", "cauliflower", "zucchini", "cucumber", "carrot", "celery", "mushroom", "garlic", "ginger", "potato", "corn", "cabbage", "asparagus", "green bean", "fresh basil"]),
-        (ItemCategory.Frozen, ["frozen"]),
-        (ItemCategory.Beverages, ["orange juice", "apple juice", "soda", "sparkling water", "coffee", "tea bag"]),
-        (ItemCategory.PantryDry, ["rice", "bean", "pasta", "quinoa", "oil", "vinegar", "broth", "stock", "canned", "sauce", "salsa", "honey", "sugar", "olive", "tomato paste", "coconut milk", "chips"]),
-    ];
-
-    internal static ItemCategory? Categorize(string name)
-    {
-        var n = name.ToLowerInvariant();
-        foreach (var (cat, words) in ZoneRules)
-            if (words.Any(n.Contains))
-                return cat;
-        return null;
-    }
-
     private static string DisplayName(string name)
     {
-        var n = name.Trim();
-        var comma = n.IndexOf(',');
-        if (comma > 0) n = n[..comma].Trim();
+        var n = GroceryName.WithoutDetails(name);
         return n.Length == 0 ? name.Trim() : char.ToUpperInvariant(n[0]) + n[1..];
     }
 

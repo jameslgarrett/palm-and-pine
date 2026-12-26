@@ -30,7 +30,20 @@ public static class DbInitializer
             await SampleDataSeeder.SeedDemoAsync(db, demo.Id);
 
         await BackfillProteinsAsync(db);
+        await SortIngredientsAsync(db);
         await CleanProfilePhotosAsync(identity);
+    }
+
+    /// <summary>
+    /// Planned recipes used to have nearly everything under "Other", because the AI was never told the names of the categories.
+    /// Recipes somebody typed in or changed stay as they are: there "Other" can be what they want.
+    /// </summary>
+    private static async Task SortIngredientsAsync(AppDbContext db)
+    {
+        foreach (var i in await db.RecipeIngredients.IgnoreQueryFilters()
+            .Where(i => i.Category == ItemCategory.Other && i.Recipe!.Origin != RecipeOrigin.Custom).ToListAsync())
+            i.Category = ItemCategories.Guess(i.Name) ?? ItemCategory.Other;
+        await db.SaveChangesAsync();   // only the ones that are different now
     }
 
     /// <summary>Profile photos used to be kept as they came from the phone, with the place they were taken.</summary>

@@ -169,6 +169,23 @@ public sealed class ShoppingWebTests(MealPlannerApp app)
     }
 
     [Fact]
+    public async Task Each_item_is_where_a_shopper_looks_for_it()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
+        await trip.EditDishAsync([.. ShoppingTests.RealWeek, new("Milk", "1 gal", "Refrigerated")]);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await OpenGroceriesAsync(browser);
+
+        var pantry = page.Locator("section").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Pantry" }) });
+        await Assertions.Expect(pantry.GetByRole(AriaRole.Listitem)).ToContainTextAsync(["Avocado oil", "Chicken broth"]);
+        await Assertions.Expect(Item(page, "Boneless, skinless chicken thighs")).ToBeVisibleAsync();
+        await Assertions.Expect(Item(page, "Water")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Other" })).ToHaveCountAsync(0);
+        await Browser.SaveWholePageAsync(page, "store-sections");
+    }
+
+    [Fact]
     public async Task A_meal_swapped_at_home_changes_the_list_in_the_store()
     {
         await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);

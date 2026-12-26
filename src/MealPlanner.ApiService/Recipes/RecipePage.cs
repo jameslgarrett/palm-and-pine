@@ -46,7 +46,7 @@ public static partial class RecipePage
         {
             var (amount, item) = IngredientLine.Split(line);
             item = Limit(item, RecipeInput.MaxNameLength);
-            return new IngredientInput(item, amount, (ShoppingListConsolidator.Categorize(item) ?? ItemCategory.Other).ToString());
+            return new IngredientInput(item, amount, (ItemCategories.Guess(item) ?? ItemCategory.Other).ToString());
         }).ToArray();
         var steps = found.Steps.Take(RecipeInput.MaxRows).Select(t => new StepInput(Limit(t, RecipeInput.MaxTextLength), null)).ToArray();
         var (prep, cook) = Times(found);

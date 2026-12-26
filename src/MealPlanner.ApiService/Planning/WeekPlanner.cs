@@ -113,7 +113,7 @@ public sealed class WeekPlanner(
                 Ingredients = [.. (x.Ingredients ?? []).Select((i, idx) => new RecipeIngredient
                 {
                     TenantId = tenantId, Order = idx + 1, Name = i.Name, Amount = i.Amount,
-                    Category = Enum.TryParse<ItemCategory>(i.Category, true, out var c) ? c : ItemCategory.Other,
+                    Category = ItemCategories.Read(i.Category, i.Name),
                 })],
                 Steps = [.. (x.Steps ?? []).Select((t, idx) => new RecipeStep { TenantId = tenantId, Order = idx + 1, Text = t })],
             });
@@ -250,7 +250,7 @@ public sealed class WeekPlanner(
                     Ingredients = [.. (m.Ingredients ?? []).Select((i, idx) => new RecipeIngredient
                     {
                         TenantId = tenantId, Order = idx + 1, Name = i.Name, Amount = i.Amount,
-                        Category = Enum.TryParse<ItemCategory>(i.Category, true, out var c) ? c : ItemCategory.Other,
+                        Category = ItemCategories.Read(i.Category, i.Name),
                     })],
                     Steps = [.. (m.Steps ?? []).Select((t, idx) => new RecipeStep { TenantId = tenantId, Order = idx + 1, Text = t })],
                 };

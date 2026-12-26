@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using MealPlanner.Domain.Entities;
 using Microsoft.Extensions.Options;
 
 namespace MealPlanner.ApiService.Planning;
@@ -21,7 +22,10 @@ public sealed class ClaudeMealWriter(IOptions<ClaudeCliOptions> options) : IMeal
 {
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
-    private const string PlanSchema = """
+    /// <summary>Without them it makes up names of its own, such as "Dairy", that the app doesn't have.</summary>
+    private static readonly string Categories = JsonSerializer.Serialize(Enum.GetNames<ItemCategory>());
+
+    private static readonly string PlanSchema = $$"""
     {
       "type": "object", "additionalProperties": false, "required": ["meals"],
       "properties": {
@@ -39,7 +43,7 @@ public sealed class ClaudeMealWriter(IOptions<ClaudeCliOptions> options) : IMeal
             "ingredients": { "type": "array", "items": {
               "type": "object", "additionalProperties": false, "required": ["name", "category"],
               "properties": { "name": { "type": "string" }, "amount": { "type": "string" },
-                "category": { "type": "string" } } } },
+                "category": { "type": "string", "enum": {{Categories}} } } } },
             "steps": { "type": "array", "items": { "type": "string" } }
           } } },
         "extraRecipes": { "type": "array", "description": "Other REAL recipes you found via search but did not place this week — saved to the library so the crawl isn't wasted.",
@@ -52,7 +56,7 @@ public sealed class ClaudeMealWriter(IOptions<ClaudeCliOptions> options) : IMeal
               "servings": { "type": "integer", "description": "How many people the ingredient amounts you return are for." },
               "ingredients": { "type": "array", "items": {
                 "type": "object", "additionalProperties": false, "required": ["name", "category"],
-                "properties": { "name": { "type": "string" }, "amount": { "type": "string" }, "category": { "type": "string" } } } },
+                "properties": { "name": { "type": "string" }, "amount": { "type": "string" }, "category": { "type": "string", "enum": {{Categories}} } } } },
               "steps": { "type": "array", "items": { "type": "string" } }
             } } }
       }

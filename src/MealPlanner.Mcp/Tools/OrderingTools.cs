@@ -54,11 +54,11 @@ public static class OrderingTools
         var lines = new List<ShoppingListLine>();
 
         foreach (var batch in await db.BatchesAsync(plan))
-            foreach (var ing in batch.Recipe.Ingredients)
-                lines.Add(new ShoppingListLine { Name = ing.Name, Amount = Times(batch.Times, ing.Amount), Category = ing.Category, Store = Store.Walmart, IsStoreBrand = storeBrand });
+            foreach (var ing in batch.Recipe.Ingredients.Where(i => !GroceryName.IsTapWater(i.Name)))
+                lines.Add(new ShoppingListLine { Name = ing.Name, Amount = Times(batch.Times, ing.Amount), Category = ItemCategories.Guess(ing.Name) ?? ing.Category, Store = Store.Walmart, IsStoreBrand = storeBrand });
 
         foreach (var s in await db.Staples.AsNoTracking().Where(s => s.IsActive).ToListAsync())
-            lines.Add(new ShoppingListLine { Name = s.Name, Amount = s.DefaultAmount, Category = s.Category, Store = s.PreferredStore, IsStoreBrand = storeBrand });
+            lines.Add(new ShoppingListLine { Name = s.Name, Amount = s.DefaultAmount, Category = ItemCategories.Guess(s.Name) ?? s.Category, Store = s.PreferredStore, IsStoreBrand = storeBrand });
 
         // What somebody removed stays off, however the recipes call it. The new list remembers it, so that it can be put back there.
         var before = await db.ShoppingLists.AsNoTracking().Include(l => l.Lines).Where(l => l.MealPlanId == planId)
@@ -71,11 +71,11 @@ public static class OrderingTools
         lines.RemoveAll(l => removed.Exists(r => GroceryName.IsSameThing(r.Name, l.Name)));
 
         foreach (var text in await db.LastMinuteItems(plan.WeekStart).ToListAsync())
-            lines.Add(new ShoppingListLine { Name = text.Trim(), Store = Store.Walmart, IsStoreBrand = storeBrand });
+            lines.Add(new ShoppingListLine { Name = text.Trim(), Category = ItemCategories.Guess(text) ?? ItemCategory.Other, Store = Store.Walmart, IsStoreBrand = storeBrand });
 
         var needed = (await db.NeededItemsForListAsync(plan.WeekStart)).Select(n => (Item: n, Line: new ShoppingListLine
         {
-            Name = n.Name, Category = n.Category, Store = Store.Walmart, IsStoreBrand = storeBrand, OnlyNeededItems = true,
+            Name = n.Name, Category = ItemCategories.Guess(n.Name) ?? n.Category, Store = Store.Walmart, IsStoreBrand = storeBrand, OnlyNeededItems = true,
         })).ToList();
         lines.AddRange(needed.Select(n => n.Line));
 

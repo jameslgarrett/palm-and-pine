@@ -91,7 +91,7 @@ public static class RecipeTools
                 Order = idx + 1,
                 Name = i.Name,
                 Amount = i.Amount,
-                Category = Enum.TryParse<ItemCategory>(i.Category, ignoreCase: true, out var c) ? c : ItemCategory.Other,
+                Category = ItemCategories.Read(i.Category, i.Name),
             }).ToList(),
             Steps = steps.Select((t, idx) => new RecipeStep { Order = idx + 1, Text = t }).ToList(),
         };

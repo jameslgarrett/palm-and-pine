@@ -23,7 +23,7 @@ public sealed class RecipeEditingTests(MealPlannerApp app)
         Assert.Equal(
         [
             "1 1/2 pounds | boneless chicken thighs, trimmed | MeatDeli",
-            "2 cups (480 ml) | chicken broth | MeatDeli",
+            "2 cups (480 ml) | chicken broth | PantryDry",
             "1 1/2 cups | rice | PantryDry",
             "2 | lemons | Produce",
             "1/4 cup plus 1 tablespoon | olive oil | PantryDry",
@@ -410,9 +410,9 @@ public sealed class RecipeEditingTests(MealPlannerApp app)
         }
     }
 
-    private static Task<JsonElement> GetAsync(HttpClient client, Guid id) => client.GetFromJsonAsync<JsonElement>($"/api/recipes/{id}", Ct);
+    internal static Task<JsonElement> GetAsync(HttpClient client, Guid id) => client.GetFromJsonAsync<JsonElement>($"/api/recipes/{id}", Ct);
 
-    private static async Task DeleteAsync(HttpClient client, Guid id) => (await client.DeleteAsync($"/api/recipes/{id}", Ct)).EnsureSuccessStatusCode();
+    internal static async Task DeleteAsync(HttpClient client, Guid id) => (await client.DeleteAsync($"/api/recipes/{id}", Ct)).EnsureSuccessStatusCode();
 
     private static async Task<List<Guid>> EntriesAsync(HttpClient client, Guid planId) =>
         [.. (await client.GetFromJsonAsync<JsonElement>($"/api/plans/{planId}", Ct)).GetProperty("entries").EnumerateArray().Select(e => e.GetProperty("recipeId").GetGuid())];

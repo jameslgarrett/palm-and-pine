@@ -149,6 +149,9 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         const string drawing = "data:image/png;base64,iVBORw0KGgo=";
         foreach (var (person, photo) in new[] { (starter, ApiTests.ProfilePhotoOf(9)), (stranger, drawing) })
             await app.ExecuteSqlAsync("""UPDATE "AspNetUsers" SET "PhotoBase64" = $1 WHERE "Email" = $2""", photo, await EmailAsync(person));
+        // And two recipes from before the AI knew the categories. The second one is somebody's own.
+        var (planned, typedIn) = (await SoupAsync(), await SoupAsync());
+        await app.ExecuteSqlAsync("""UPDATE "Recipes" SET "Origin" = 2 WHERE "Id" = $1""", planned);
         try
         {
             await app.RestartApiAsync();
@@ -159,9 +162,12 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
             Assert.Equal(households, await app.ExecuteSqlAsync(everyHousehold));
             ApiTests.AssertClean(9, await PhotoAsync(starter));
             Assert.Equal(drawing, await PhotoAsync(stranger));
+            Assert.Equal(["PantryDry", "Other"], await CategoriesAsync(planned));
+            Assert.Equal(["Other", "Other"], await CategoriesAsync(typedIn));
         }
         finally
         {
+            foreach (var soup in new[] { planned, typedIn }) await RecipeEditingTests.DeleteAsync(starter, soup);
             await app.ExecuteSqlAsync("""
                 UPDATE "Households" SET "Subdomain" = 'home'
                 WHERE "Subdomain" = 'ours' AND NOT EXISTS (SELECT 1 FROM "Households" WHERE "Subdomain" = 'home')
@@ -171,6 +177,9 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
             (await starter.PutAsJsonAsync("/api/me/photo", new { photo = (string?)null }, Ct)).EnsureSuccessStatusCode();
         }
 
+        Task<Guid> SoupAsync() => RecipeEditingTests.AddAsync(starter, new("Old Soup") { Ingredients = [new("Chicken broth", "1 qt", "Other"), new("Basil", "1 tsp", "Other")] });
+        async Task<IEnumerable<string?>> CategoriesAsync(Guid recipe) => (await RecipeEditingTests.GetAsync(starter, recipe)).GetProperty("ingredients").EnumerateArray()
+            .Select(i => i.GetProperty("category").GetString());
         static async Task<string> EmailAsync(HttpClient person) => (await person.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("email").GetString()!;
         static async Task<string?> PhotoAsync(HttpClient person) => (await person.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("photo").GetString();
     }
