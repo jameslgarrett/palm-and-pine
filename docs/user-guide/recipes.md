@@ -6,14 +6,16 @@
 
 **Recipes** (`/recipes`) holds the recipes you added and every recipe Claude has found for your household, including ones it
 looked at but didn't plan. Search by name, or filter by protein, total time (preparation plus cooking), your favorites, or the
-days you cooked it (**Date Cooked**). Sort by name, quickest, recently cooked or most cooked.
+days you cooked it (**Date Cooked**). Sort by name, quickest, fewest carbs, recently
+cooked or most cooked. **Fewest Carbs** is there once a recipe [says how many it has](#nutrition-per-serving).
 
 Each recipe says how often you [cooked it](#what-you-cooked), and when you last did.
 
 Tap the heart to make a recipe your favorite. Each person has their own, and the names show on the recipe. Claude
 [plans one or two favorites](planning.md#start-a-week) into each new week.
 
-If recipes are missing their cooking times, **Fill In Missing Cook Times** looks them up on the recipes' own web pages.
+If recipes are missing their cooking times, or the app hasn't looked for their nutrition yet, **Fill In Missing Details** looks for
+both on the recipes' own web pages.
 A recipe with its whole time saved as preparation gets both times, if its page says how long each takes.
 
 ## Add a recipe
@@ -23,7 +25,7 @@ A recipe with its whole time saved as preparation gets both times, if its page s
 Tap **+** on **Recipes**.
 
 **From a web page.** Paste the page's address and tap **Get Recipe**. The form opens, filled in with the page's name, picture,
-times, servings, ingredients and steps. Check it, change what you like, and tap **Save Recipe**. Nothing is saved before that.
+times, servings, nutrition, ingredients and steps. Check it, change what you like, and tap **Save Recipe**. Nothing is saved before that.
 
 - If you already saved that page, the app says under which name. **Open It**, or **Add Another Copy**.
 - If the page has no recipe data, or its site doesn't let the app read it, the app says so. Tap **Type It In** for an empty
@@ -42,6 +44,22 @@ times, servings, ingredients and steps. Check it, change what you like, and tap 
 - A recipe without a picture shows a food symbol that fits its name, or [a photo of your own](#use-your-own-photo).
 
 You can also ask [Claude Desktop](claude-desktop.md) to save a recipe.
+
+## Nutrition per serving
+
+<img src="images/nutrition.jpg" width="260" alt="A recipe with a box called Per Serving: calories, carbs, fiber, protein and fat, above its ingredients">
+
+Many recipe pages say what one serving has: calories, carbs, fiber, protein and fat. The app reads them along with the recipe and
+shows them above the ingredients. They are also on the printed recipe and in its PDF, and **Recipes** shows the carbs.
+
+- **The app never guesses.** When a page says nothing, nothing is shown. The same goes for numbers for 100 grams, or ones too high
+  for one serving.
+- **They are the page's numbers.** The app doesn't check them, and they don't change when you change the ingredients. You can
+  correct or clear them, or type in your own, in the recipe's form under **Nutrition per Serving**.
+- **Carbs are all carbs, with the fiber,** as on a food label in the United States.
+- **They are for one serving,** also when you cook half or double the amounts.
+- **For recipes you already have,** tap **Fill In Missing Details** on **Recipes**. Recipes in a new plan get theirs by themselves.
+  What you typed in stays, and what you cleared stays away.
 
 ## Use your own photo
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Reflection;
 using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Meals;
@@ -275,6 +276,9 @@ public sealed class AppDbContext : DbContext
         modelBuilder.Entity<ShoppingList>()
             .HasMany(l => l.Lines).WithOne(li => li.ShoppingList!)
             .HasForeignKey(li => li.ShoppingListId).OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Recipe>().Property(r => r.Nutrition).HasColumnType("jsonb")
+            .HasConversion(n => JsonSerializer.Serialize(n, JsonSerializerOptions.Web), json => JsonSerializer.Deserialize<Nutrition>(json, JsonSerializerOptions.Web));
 
         modelBuilder.Entity<GroceryStore>(e =>
         {

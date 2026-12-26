@@ -17,7 +17,7 @@ public static partial class RecipePage
 {
     /// <summary>The page's data as written there, before it is cleaned up.</summary>
     private sealed record Found(string? Name, List<string> Ingredients, List<string> Steps,
-        string? Prep, string? Cook, string? Total, string? Yield, string? Keywords, string? Image);
+        string? Prep, string? Cook, string? Total, string? Yield, string? Keywords, string? Image, Nutrition? Nutrition);
 
     [GeneratedRegex(@"<\s*(?:br|/p|/li|/div)\b[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex LineEnd();
@@ -54,14 +54,17 @@ public static partial class RecipePage
         return new RecipeInput(name, ProteinOf(name, ingredients.Select(i => i.Name!)), prep, cook, Servings(found.Yield),
             SaysLowCarb().IsMatch($"{name} {found.Keywords}"), ingredients, steps, null, [], address.AbsoluteUri,
             RecipeJsonLd.WebUrl(RecipeImageEnricher.ExtractImage(address, html))
-                ?? (Uri.TryCreate(address, found.Image, out var image) ? RecipeJsonLd.WebUrl(image.AbsoluteUri) : null));
+                ?? (Uri.TryCreate(address, found.Image, out var image) ? RecipeJsonLd.WebUrl(image.AbsoluteUri) : null),
+            found.Nutrition);
     }
 
-    /// <summary>The recipe's preparation and cooking time in minutes. 0 is what the page doesn't say.</summary>
-    public static (int Prep, int Cook) ReadTimes(string html)
+    /// <summary>The recipe's preparation and cooking time in minutes, 0 is what the page doesn't say, and what a serving has in it.</summary>
+    public static (int Prep, int Cook, Nutrition? Nutrition) ReadFacts(string html)
     {
         var page = new HtmlParser().ParseDocument(html);
-        return (FromJsonLd(page) ?? FromMicrodata(page)) is { } found ? Times(found) : (0, 0);
+        if ((FromJsonLd(page) ?? FromMicrodata(page)) is not { } found) return (0, 0, null);
+        var (prep, cook) = Times(found);
+        return (prep, cook, found.Nutrition);
     }
 
     /// <summary>The name says it best: a beef stew with chicken broth is beef. Then the ingredients.</summary>
@@ -107,7 +110,8 @@ public static partial class RecipePage
                 var steps = element.TryGetProperty("recipeInstructions", out var how) ? Steps(how) : [];
                 if (ingredients.Count + steps.Count > 0)
                     return new Found(First(element, "name"), ingredients, steps, First(element, "prepTime"), First(element, "cookTime"),
-                        First(element, "totalTime"), Yield(Strings(element, "recipeYield")), string.Join(' ', Strings(element, "keywords")), First(element, "image"));
+                        First(element, "totalTime"), Yield(Strings(element, "recipeYield")), string.Join(' ', Strings(element, "keywords")), First(element, "image"),
+                        Nutrition(element));
             }
             foreach (var property in element.EnumerateObject()) queue.Enqueue(property.Value);
         }
@@ -151,6 +155,13 @@ public static partial class RecipePage
         }
     }
 
+    private static Nutrition? Nutrition(JsonElement recipe)
+    {
+        if (!recipe.TryGetProperty("nutrition", out var facts)) return null;
+        if (facts.ValueKind == JsonValueKind.Array) facts = facts.EnumerateArray().FirstOrDefault();
+        return facts.ValueKind == JsonValueKind.Object ? NutritionText.Read(property => First(facts, property)) : null;
+    }
+
     // ---- Microdata ----
 
     private static Found? FromMicrodata(IDocument page)
@@ -172,7 +183,8 @@ public static partial class RecipePage
         if (ingredients.Count + steps.Count == 0) return null;
 
         return new Found(Values("name").FirstOrDefault(), ingredients, steps, Values("prepTime").FirstOrDefault(), Values("cookTime").FirstOrDefault(),
-            Values("totalTime").FirstOrDefault(), Yield(Values("recipeYield")), string.Join(' ', Values("keywords")), Values("image").FirstOrDefault());
+            Values("totalTime").FirstOrDefault(), Yield(Values("recipeYield")), string.Join(' ', Values("keywords")), Values("image").FirstOrDefault(),
+            NutritionText.Read(property => recipe.QuerySelector($"[itemprop~='nutrition'] [itemprop~='{property}']") is { } e ? e.GetAttribute("content") ?? e.TextContent : null));
     }
 
     // ---- Cleaning up ----

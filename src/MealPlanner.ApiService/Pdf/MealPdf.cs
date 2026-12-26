@@ -165,12 +165,14 @@ public static class MealPdf
         }
 
         var steps = r.Steps.OrderBy(s => s.Order).ToList();
-        var sections = new List<Section>
-        {
+        var sections = new List<Section>();
+        if (r.Nutrition is { } nutrition) sections.Add(new Section(null, [new Line($"Per serving: {nutrition}", Muted: true)]));
+        sections.AddRange(
+        [
             new("Ingredients", ingredients),
             new("Steps", steps.Select((s, i) =>
                 new Line($"{i + 1}. {s.Text}{(s.TimerMinutes is > 0 ? $"   ({s.TimerMinutes} min)" : "")}")).ToList()),
-        };
+        ]);
         if (!string.IsNullOrWhiteSpace(r.Notes))
             sections.Add(new Section("Notes", [.. r.Notes.Split('\n').Select(l => new Line(l.TrimEnd()))]));
         if (!string.IsNullOrWhiteSpace(r.SourceUrl))

@@ -59,9 +59,9 @@ real plans.
 If the rule is a calculation or a single query, put the test in `tests/MealPlanner.UnitTests`. `EmptyDatabase` there starts
 Postgres alone, without the volume that holds a household's plans: keep it that way. Everything else needs the whole app:
 
-1. Put it in the class for its area: `AppHostTests` (resources and wiring), `ApiTests`, `RecipeEditingTests`, `RecipePhotoTests`,
+1. Put it in the class for its area: `AppHostTests` (resources and wiring), `ApiTests`, `RecipeEditingTests`, `NutritionTests`, `RecipePhotoTests`,
    `KitchenLinkTests`, `PlanningTests`, `CookingTests`, `CalendarTests`, `NotificationTests`, `McpTests`, `InvitationTests`, `GuestTests`, `DrinkTests`, `PasswordTests`, `ShoppingTests`, `StoreListTests`, `BackupTests`, or `WebTests`,
-   `AccountWebTests`, `GuestWebTests`, `DrinkWebTests`, `ShoppingWebTests`, `StoreWebTests`, `CookingWebTests`, `PlanningWebTests` and `BackupWebTests` (a real browser). Take `MealPlannerApp app` in the constructor; one running copy serves every test.
+   `AccountWebTests`, `GuestWebTests`, `DrinkWebTests`, `ShoppingWebTests`, `StoreWebTests`, `NutritionWebTests`, `CookingWebTests`, `PlanningWebTests` and `BackupWebTests` (a real browser). Take `MealPlannerApp app` in the constructor; one running copy serves every test.
 2. Get clients from the fixture, never from a fixed address:
    ```csharp
    using var client = await app.SignInAsync("demo");                    // signed in, in one household

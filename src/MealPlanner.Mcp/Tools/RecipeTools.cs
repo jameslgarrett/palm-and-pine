@@ -29,12 +29,12 @@ public static class RecipeTools
         var found = (await q.OrderBy(r => r.Name)
                 .Select(r => new
                 {
-                    r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.Tags,
+                    r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.Nutrition, r.Tags,
                     favoriteOf = db.RecipeFavorites.Where(f => f.RecipeId == r.Id).Select(f => f.Member!.Name).OrderBy(name => name).ToList(),
                 }).ToListAsync())
             .Select(r => new
             {
-                id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, ownPhoto = r.PhotoUrl != null, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, tags = r.Tags, r.favoriteOf,
+                id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, ownPhoto = r.PhotoUrl != null, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, nutritionPerServing = r.Nutrition, tags = r.Tags, r.favoriteOf,
                 timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
             });
         return (favorites ? found.OrderBy(r => r.lastCooked ?? DateOnly.MinValue) : found.OrderByDescending(r => r.lastCooked)).Take(50);
@@ -50,7 +50,7 @@ public static class RecipeTools
 
         return new
         {
-            r.Id, r.Name, r.Description, r.SourceUrl, r.ImageUrl, ownPhoto = r.PhotoUrl != null, r.PrepMinutes, r.CookMinutes, servings = r.DefaultServings, r.IsLowCarb,
+            r.Id, r.Name, r.Description, r.SourceUrl, r.ImageUrl, ownPhoto = r.PhotoUrl != null, r.PrepMinutes, r.CookMinutes, servings = r.DefaultServings, r.IsLowCarb, nutritionPerServing = r.Nutrition,
             appliances = r.RequiredAppliances.ToString(),
             tags = r.Tags,
             ingredients = r.Ingredients.OrderBy(i => i.Order).Select(i => new { i.Name, i.Amount, category = i.Category.ToString(), i.Optional }),
@@ -70,7 +70,8 @@ public static class RecipeTools
         [Description("Is this low-carb?")] bool isLowCarb = true,
         [Description("Primary protein for filtering (Chicken/Beef/Pork/Fish/Seafood/Turkey/Vegetarian/…); inferred from the recipe if omitted")] string? primaryProtein = null,
         [Description("Tags, e.g. ['low-carb','crockpot']")] string[]? tags = null,
-        [Description("How many people the ingredient amounts are for, in one meal. The grocery list buys more or less of them by it")] int? servings = null)
+        [Description("How many people the ingredient amounts are for, in one meal. The grocery list buys more or less of them by it")] int? servings = null,
+        [Description("What the recipe's page says one serving has: calories, and grams of carbs (with the fiber), fiber, protein and fat. Leave out what it doesn't say; never estimate it (optional)")] Nutrition? nutritionPerServing = null)
     {
         var recipe = new Recipe
         {
@@ -81,6 +82,7 @@ public static class RecipeTools
             PrepMinutes = prepMinutes,
             CookMinutes = cookMinutes,
             DefaultServings = servings is >= 1 and <= 100 ? servings : null,
+            Nutrition = nutritionPerServing?.CanBeOneServing() == true ? nutritionPerServing.OrNull() : null,
             IsLowCarb = isLowCarb,
             PrimaryProtein = string.IsNullOrWhiteSpace(primaryProtein)
                 ? ProteinClassifier.Infer(name, ingredients.Select(i => i.Name))

@@ -39,7 +39,7 @@ public static class RecipeEditingEndpoints
         {
             if (tenant.TenantId is null) return Results.BadRequest("No tenant resolved.");
             if (input.Problem() is { } problem) return Results.BadRequest(problem);
-            var recipe = new Recipe { Name = "" };
+            var recipe = new Recipe { Name = "", PageReadAt = DateTimeOffset.UtcNow };   // from a link: what its page says is in the form already
             db.Recipes.Add(recipe);
             Fill(db, recipe, input);
             await db.SaveChangesAsync(ct);
@@ -96,6 +96,7 @@ public static class RecipeEditingEndpoints
         recipe.PrepMinutes = input.PrepMinutes;
         recipe.CookMinutes = input.CookMinutes;
         recipe.DefaultServings = input.Servings;
+        recipe.Nutrition = input.Nutrition?.OrNull();
         recipe.IsLowCarb = input.IsLowCarb;
         recipe.Notes = Trimmed(input.Notes);
         recipe.SourceUrl = Trimmed(input.SourceUrl);

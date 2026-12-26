@@ -177,12 +177,16 @@ export type RecipeSummary = {
   imageUrl?: string | null; photoUrl?: string | null   // from the recipe's page, and the household's own
   primaryProtein?: string | null; lastCooked?: string | null
   favoritedBy?: string[]
+  nutrition?: Nutrition | null
+  pageReadAt?: string | null   // when the app looked for nutrition on the recipe's page
 }
+/** What one serving has, in kcal and grams. Null is what neither the recipe's page nor a person said. */
+export type Nutrition = { calories: number | null; carbs: number | null; fiber: number | null; protein: number | null; fat: number | null }
 export type RecipeFilters = { query?: string; tag?: string; protein?: string; maxMinutes?: number; cookedFrom?: string; cookedTo?: string; favoritedBy?: string }
 export type KitchenLink = { token: string | null; lanHost: string | null }
 // `key` is only there in the answer that made it.
 export type ClaudeKey = { madeAt: string | null; address: string; key?: string }
-export type EnrichResult = { scanned: number; images: number; times: number; next: string | null }
+export type EnrichResult = { scanned: number; images: number; times: number; nutrition: number; next: string | null }
 export type ManualEntry = { date: string; slot: string; recipeId: string; isEasyNight: boolean }
 export type Ingredient = { name: string; amount?: string; category: string; optional: boolean }
 export type Step = { order: number; text: string; timerMinutes?: number }
@@ -194,7 +198,7 @@ export type RecipeInput = {
   name: string; primaryProtein: string | null; prepMinutes: number; cookMinutes: number; servings: number | null; isLowCarb: boolean
   ingredients: { name: string; amount?: string | null; category: string; optional: boolean }[]
   steps: { text: string; timerMinutes?: number | null }[]
-  notes: string | null; tags: string[]; sourceUrl: string | null; imageUrl: string | null
+  notes: string | null; tags: string[]; sourceUrl: string | null; imageUrl: string | null; nutrition?: Nutrition | null
 }
 export type RecipeImport = { sourceUrl: string; recipe: RecipeInput | null; alreadySaved: { id: string; name: string } | null; problem: string | null }
 // How much of the recipe to cook for a planned meal. `about` says for whom, and which leftovers are in it.

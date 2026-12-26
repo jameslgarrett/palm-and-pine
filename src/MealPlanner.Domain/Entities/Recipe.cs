@@ -16,6 +16,8 @@ public sealed class Recipe : TenantEntity
     public int PrepMinutes { get; set; }                   // hands-on prep time (chopping, mixing) in minutes
     public int CookMinutes { get; set; }                   // unattended cook/bake time in minutes
     public int? DefaultServings { get; set; }              // null = not known; set in the recipe form
+    public Nutrition? Nutrition { get; set; }              // null = nobody said
+    public DateTimeOffset? PageReadAt { get; set; }        // when the app looked for it on the recipe's page, which often has none
     public Appliances RequiredAppliances { get; set; } = Appliances.Stove;
     public List<string> Tags { get; set; } = [];
     public string? Notes { get; set; }
