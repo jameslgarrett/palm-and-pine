@@ -200,26 +200,43 @@ export type Profile = {
   storeBrandByDefault: boolean; dislikes: string[]; appliances: string[]; notes?: string | null
   salesAdUrl?: string | null; pantryStaples: string[]
 }
-export type Member = {
+// `isOfDrinkingAge`: 21 or older, so wine, beer and cocktails can be suggested for a table they sit at.
+export type Drinks = { isOfDrinkingAge: boolean; drinkNotes: string }
+export type Member = Drinks & {
   id: string; name: string; email?: string | null
   likes: string[]; dislikes: string[]; dietaryRestrictions: string[]; awayDays: string[]
   signInEmail: string | null; invitedUntil: string | null // neither: can't sign in, and no open invitation
 }
 export type InvitationLink = { token: string; expiresAt: string; lanHost: string | null }
 export type Invitation = { household: string; member: string; alreadyMember: boolean }
-export type MemberInput = { name: string; email?: string | null; likes: string[]; dislikes: string[]; dietaryRestrictions: string[] }
+// Left out, the 21+ box and the drink notes stay as they are.
+export type MemberInput = Partial<Drinks> & { name: string; email?: string | null; likes: string[]; dislikes: string[]; dietaryRestrictions: string[] }
 export type Preferences = { likes: string[]; dislikes: string[]; dietaryRestrictions: string[] }
 // Somebody who comes for dinner. `ownProfile`: what their own account says, which then counts instead of what was typed in here.
-export type Guest = Preferences & {
-  id: string; name: string; ownProfile: Preferences | null; connected: boolean
+export type Guest = Preferences & Drinks & {
+  id: string; name: string; ownProfile: (Preferences & Drinks) | null; connected: boolean
   dinners: string[]; invitedUntil: string | null // dinners: from today on
 }
-export type GuestInput = Preferences & { name: string }
+export type GuestInput = Preferences & Partial<Drinks> & { name: string }
 export type GuestsAtDinner = { date: string; names: string[] }
 // What a guest sees with their link. `connectedToYou`: the account that is signed in here is the one they connected.
-export type GuestInvitation = Preferences & {
-  household: string; name: string; dinners: string[]; ownProfile: Preferences | null; connected: boolean; connectedToYou: boolean
+export type GuestInvitation = Preferences & Drinks & {
+  household: string; name: string; dinners: string[]; ownProfile: (Preferences & Drinks) | null; connected: boolean; connectedToYou: boolean
 }
+// Something in the home bar: a bottle, a mixer, a garnish.
+export type BarShelf = 'Spirits' | 'Liqueurs' | 'Wine' | 'Beer' | 'Mixers' | 'Garnishes' | 'Other'
+export type BarItem = { id: string; name: string; shelf: BarShelf }
+export type DrinkKind = 'Wine' | 'Beer' | 'Cocktail' | 'AlcoholFree'
+// `from`: what in the bar it comes from, when that has another name.
+export type DrinkIngredient = { name: string; onHand: boolean; from?: string | null }
+export type SuggestedDrink = { kind: DrinkKind; name: string; why: string; ingredients: DrinkIngredient[]; method?: string | null; onHand: number; missing: number }
+// No drink is in two groups. `alcoholFreeOnly`: nobody at the table has the 21+ box ticked.
+export type DrinkSuggestions = {
+  table: { name: string; isOfDrinkingAge: boolean; isGuest: boolean }[]; alcoholFreeOnly: boolean; barIsEmpty: boolean
+  bestMatch: SuggestedDrink[]; fromYourBar: SuggestedDrink[]; oneOrTwoAway: SuggestedDrink[]
+}
+// A drink the household keeps with a recipe.
+export type DrinkPairing = { id: string; kind: DrinkKind; name: string; why: string; ingredients: string[]; method?: string | null }
 // A backup in Backblaze. `fromHere`: made by this copy of the app, not by another one that uses the same bucket.
 export type StoredBackup = { name: string; madeAt: string; bytes: number; fromHere: boolean }
 export type Backblaze = { isSetUp: boolean; missing: string[]; bucket: string; problem: string | null; backups: StoredBackup[] }
@@ -348,9 +365,23 @@ export const api = {
   cancelGuestLink: (id: string) => http(`/guests/${id}/link`, { method: 'DELETE' }),
   // With a guest's link. The first two need no sign-in.
   openGuestLink: (token: string) => forAnyone<GuestInvitation>('/guest-link/open', 'POST', { token }),
-  saveGuestPreferences: (token: string, p: Preferences) => forAnyone<GuestInvitation>('/guest-link/preferences', 'PUT', { token, ...p }),
+  saveGuestPreferences: (token: string, p: Preferences & Partial<Drinks>) => forAnyone<GuestInvitation>('/guest-link/preferences', 'PUT', { token, ...p }),
   connectGuestAccount: (token: string) => http<GuestInvitation>('/guest-link/connect', { method: 'POST', body: JSON.stringify({ token }) }),
   disconnectGuestAccount: (token: string) => http<GuestInvitation>('/guest-link/disconnect', { method: 'POST', body: JSON.stringify({ token }) }),
+  bar: () => http<BarItem[]>('/bar'),
+  // One thing or a pasted list. What is there already is not added twice.
+  addToBar: async (text: string) => explained<{ added: number; alreadyThere: number }>(await send('/api/bar',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })),
+  moveBarItem: (id: string, shelf: BarShelf) => http(`/bar/${id}`, { method: 'PUT', body: JSON.stringify({ shelf }) }),
+  removeBarItem: (id: string) => http(`/bar/${id}`, { method: 'DELETE' }),
+  pairings: (recipeId: string) => http<DrinkPairing[]>(`/recipes/${recipeId}/pairings`),
+  // Asks the AI, so it takes a while. `mealId`: the planned meal, which says who is at the table. `seen`: the drinks that
+  // were suggested before, to get others. 502 when the AI can't.
+  suggestPairings: async (recipeId: string, mealId: string | null, seen: string[] = []) => explained<DrinkSuggestions>(await send(`/api/recipes/${recipeId}/pairings/suggest`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mealId, seen }) })),
+  keepPairing: (recipeId: string, d: SuggestedDrink) => http<{ id: string }>(`/recipes/${recipeId}/pairings`,
+    { method: 'POST', body: JSON.stringify({ kind: d.kind, name: d.name, why: d.why, ingredients: d.ingredients.map((i) => i.name), method: d.method }) }),
+  removePairing: (id: string) => http(`/pairings/${id}`, { method: 'DELETE' }),
   addAway: (id: string, date: string) => http(`/members/${id}/away`, { method: 'POST', body: JSON.stringify({ date }) }),
   removeAway: (id: string, date: string) => http(`/members/${id}/away/${date}`, { method: 'DELETE' }),
   me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null }>('/me'),

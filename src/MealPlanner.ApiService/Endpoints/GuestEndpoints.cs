@@ -15,12 +15,15 @@ public static class GuestEndpoints
 {
     private static readonly TimeSpan LinkLifetime = TimeSpan.FromDays(30);
 
-    public sealed record GuestDto(string? Name, string[]? Likes, string[]? Dislikes, string[]? DietaryRestrictions);
+    /// <param name="IsOfDrinkingAge">21 or older. Left out, it stays as it is, and so do the notes.</param>
+    public sealed record GuestDto(string? Name, string[]? Likes, string[]? Dislikes, string[]? DietaryRestrictions,
+        bool? IsOfDrinkingAge = null, string? DrinkNotes = null);
     public sealed record DinnerDto(string? Date);
 
     /// <summary>The secret from the link goes in the body, because addresses end up in logs.</summary>
     public sealed record LinkDto(string? Token);
-    public sealed record LinkPreferencesDto(string? Token, string[]? Likes, string[]? Dislikes, string[]? DietaryRestrictions);
+    public sealed record LinkPreferencesDto(string? Token, string[]? Likes, string[]? Dislikes, string[]? DietaryRestrictions,
+        bool? IsOfDrinkingAge = null, string? DrinkNotes = null);
 
     public static IEndpointRouteBuilder MapGuests(this IEndpointRouteBuilder app)
     {
@@ -33,9 +36,9 @@ public static class GuestEndpoints
             var counts = await db.GuestPreferencesAsync(all, ct);
             return all.Select(g => new
             {
-                g.Id, g.Name, g.Likes, g.Dislikes, g.DietaryRestrictions,
+                g.Id, g.Name, g.Likes, g.Dislikes, g.DietaryRestrictions, g.IsOfDrinkingAge, g.DrinkNotes,
                 // What their own account says, which is what counts. The account itself is theirs, so nothing else of it is shown.
-                ownProfile = counts[g.Id] is { FromAccount: true } own ? new { own.Likes, own.Dislikes, own.DietaryRestrictions } : null,
+                ownProfile = counts[g.Id] is { FromAccount: true } own ? Shown(own) : null,
                 connected = g.IdentityUserId is not null,
                 dinners = g.Dinners.Where(d => d.Date >= today).Select(d => d.Date).Order(),
                 invitedUntil = g.LinkExpiresAt > DateTimeOffset.UtcNow ? g.LinkExpiresAt : null,
@@ -52,7 +55,7 @@ public static class GuestEndpoints
         {
             if (GuestWords.Tidy(dto.Name, GuestWords.MaxNameLength) is not { Length: > 0 } name) return Results.BadRequest("Name the guest.");
             var guest = new Guest { Name = name };
-            Fill(guest, dto.Likes, dto.Dislikes, dto.DietaryRestrictions);
+            Fill(guest, dto.Likes, dto.Dislikes, dto.DietaryRestrictions, dto.IsOfDrinkingAge, dto.DrinkNotes);
             db.Guests.Add(guest);
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { guest.Id });
@@ -63,7 +66,7 @@ public static class GuestEndpoints
             if (await db.Guests.FirstOrDefaultAsync(g => g.Id == id, ct) is not { } guest) return Results.NotFound();
             if (GuestWords.Tidy(dto.Name, GuestWords.MaxNameLength) is not { Length: > 0 } name) return Results.BadRequest("Name the guest.");
             guest.Name = name;
-            Fill(guest, dto.Likes, dto.Dislikes, dto.DietaryRestrictions);
+            Fill(guest, dto.Likes, dto.Dislikes, dto.DietaryRestrictions, dto.IsOfDrinkingAge, dto.DrinkNotes);
             await db.SaveChangesAsync(ct);
             return Results.Ok();
         });
@@ -116,7 +119,7 @@ public static class GuestEndpoints
         link.MapPut("/preferences", async (AppDbContext db, HttpContext ctx, IConfiguration cfg, LinkPreferencesDto dto, CancellationToken ct) =>
         {
             if (await FindAsync(db, dto.Token, ct) is not { } guest) return NoLongerWorks();
-            Fill(guest, dto.Likes, dto.Dislikes, dto.DietaryRestrictions);
+            Fill(guest, dto.Likes, dto.Dislikes, dto.DietaryRestrictions, dto.IsOfDrinkingAge, dto.DrinkNotes);
             await db.SaveChangesAsync(ct);
             return Results.Ok(await InvitationAsync(db, guest, ctx, cfg, ct));
         });
@@ -145,8 +148,16 @@ public static class GuestEndpoints
         return app;
     }
 
-    private static void Fill(Guest guest, string[]? likes, string[]? dislikes, string[]? dietaryRestrictions) =>
+    private static void Fill(Guest guest, string[]? likes, string[]? dislikes, string[]? dietaryRestrictions, bool? isOfDrinkingAge, string? drinkNotes)
+    {
         (guest.Likes, guest.Dislikes, guest.DietaryRestrictions) = (GuestWords.Tidy(likes), GuestWords.Tidy(dislikes), GuestWords.Tidy(dietaryRestrictions));
+        guest.IsOfDrinkingAge = isOfDrinkingAge ?? guest.IsOfDrinkingAge;
+        if (drinkNotes is not null) guest.DrinkNotes = GuestWords.Tidy(drinkNotes, GuestWords.MaxNotesLength);
+    }
+
+    /// <summary>What a household and the guest see of what an account brings. Nothing else of that account is shown.</summary>
+    private static object Shown(GuestPreferences own) =>
+        new { own.Likes, own.Dislikes, own.DietaryRestrictions, own.IsOfDrinkingAge, own.DrinkNotes };
 
     /// <summary>The guest behind a link that works. Looks in every household, because whoever has the link is in none of them.</summary>
     private static async Task<Guest?> FindAsync(AppDbContext db, string? token, CancellationToken ct)
@@ -167,8 +178,8 @@ public static class GuestEndpoints
             household = await db.Households.AsNoTracking().Where(h => h.Id == guest.TenantId).Select(h => h.Name).FirstAsync(ct),
             guest.Name,
             dinners = guest.Dinners.Where(d => d.Date >= today).Select(d => d.Date).Order(),
-            guest.Likes, guest.Dislikes, guest.DietaryRestrictions,
-            ownProfile = counts.FromAccount ? new { counts.Likes, counts.Dislikes, counts.DietaryRestrictions } : null,
+            guest.Likes, guest.Dislikes, guest.DietaryRestrictions, guest.IsOfDrinkingAge, guest.DrinkNotes,
+            ownProfile = counts.FromAccount ? Shown(counts) : null,
             connected = guest.IdentityUserId is not null,
             // Whether the account that is signed in here is the one that is connected. Never whose account it is.
             connectedToYou = guest.IdentityUserId is { } account && account == ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),

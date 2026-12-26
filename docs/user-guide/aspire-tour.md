@@ -267,6 +267,9 @@ themselves are .NET's own `Activity`. The [shared defaults](#shared-defaults) se
 The last step is **send notifications**, when the one who asked has [turned them on](household.md#notifications). It says how many
 devices there were, and gets a red mark when none of them could be reached.
 
+[Pairing a drink](recipes.md#pair-a-drink) waits for Claude too, inside its request. Its trace has the step **claude pairs a
+drink**, which shows how much of the wait was Claude's and, with a red mark, why it failed.
+
 Leaving something out can help as much. While Claude works, the app saves a progress note every second or so, and each one is
 three calls to Redis. They would bury the steps that matter, so we keep them out of the trace.
 

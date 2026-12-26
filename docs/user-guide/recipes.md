@@ -108,6 +108,39 @@ If it went differently, correct it there:
 This changes only the history. The plan of that week stays as it was. If you change or delete that plan later, the days that you
 added or removed stay as you left them.
 
+## Pair a drink
+
+<img src="images/pair-a-drink.jpg" width="260" alt="Pair a Drink: who the drinks are for, the best match, and the drinks the home bar has everything for"> <img src="images/one-or-two-away.jpg" width="260" alt="One or Two Away: a Negroni and a drink without alcohol, each with what you have and the one thing you need, and the button Suggest Others"> <img src="images/to-drink.jpg" width="260" alt="To Drink below a recipe, with the Negroni that was added and the button Pair a Drink">
+
+Below a recipe's ingredients, under **To Drink**, tap **Pair a Drink**. Claude suggests wine, beer, cocktails and drinks without
+alcohol for that dish, in three groups:
+
+| Group | What is in it |
+| --- | --- |
+| **The Best Match** | What goes best with the dish, whatever you have at home |
+| **From Your Bar** | What you can pour or mix right now, from your [home bar](household.md#home-bar) |
+| **One or Two Away** | What takes one or two things you don't have. The drinks you have the most for come first |
+
+Each drink says why it fits, and a mixed one how to make it. **You have** and **You need** list what it takes. A wine or a beer
+says **In your bar** or **Not in your bar**.
+
+- **Add to the Recipe** keeps a drink under **To Drink**, for everyone in your household. A recipe keeps up to 12. The **×** next
+  to a drink takes it off again.
+- **Suggest Others** asks for drinks you haven't seen yet.
+
+**The app checks what you have, not Claude.** Something counts only when your home bar lists it. Where one thing stands in for
+another, the drink names the bottle, such as "Gin (your London Dry Gin)".
+
+**Who the drinks are for** is in the first line. Open the meal from **This Week**, and it is everyone who is home that day. For a
+dinner, the [guests](household.md#guests) of that evening are there too. Opened from **Recipes**, it is your whole household.
+Their [**Drink Notes**](household.md#family-members) count, and so does who is 21:
+
+- If nobody at the table has **21+** ticked, you get drinks without alcohol only, and the page says so.
+- If some have it and some don't, at least one drink without alcohol is among the suggestions.
+
+The drinks are well-known ones, from what Claude knows. Unlike your recipes, they don't come from a web page. If Claude can't
+answer, the page says so, and **Try Again** asks once more.
+
 ## Print or save it
 
 The buttons at the top of a recipe print the whole recipe (`/print/recipe`) or download it as a PDF.

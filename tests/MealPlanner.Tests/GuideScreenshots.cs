@@ -140,10 +140,18 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Claude Desktop", Exact = true }));
         await SaveAsync(page, "claude-desktop-key");
         await CaptureBusyEveningsAsync(page);
+        var admin = page.Locator(".card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Admin", Exact = true }) });
+        await admin.GetByLabel("21+").CheckAsync();
+        await admin.GetByLabel("Drink Notes").FillAsync("Dry whites, no rum");
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Save Admin" }).ClickAsync();
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Saved Admin" }).WaitForAsync();
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Save Admin" }).WaitForAsync();   // the button as it usually is
+        await admin.GetByLabel("Drink Notes").BlurAsync();
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Family Members" }));
         await SaveAsync(page, "family-members");
         await CaptureInvitationAsync(browser, page, signedOut);
         await CaptureGuestsAsync(browser, page);
+        await CaptureDrinksAsync(page);
 
         await OpenAsync(page, "/me", "Your Profile");
         await SaveAsync(page, "profile");
@@ -229,21 +237,58 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await card.GetByRole(AriaRole.Button, new() { Name = "Invite with a Link" }).ClickAsync();
         var link = new Uri(await card.GetByText("/guest#").InnerTextAsync());
         await GuestWebTests.HideThisComputerAsync(page);
+        var phone = page.ViewportSize!;
+        await page.SetViewportSizeAsync(phone.Width, 1010);   // the card is longer than a phone's screen, and the link is at its end
         await ScrollToAsync(card);
         await SaveAsync(page, "guests");
+        await page.SetViewportSizeAsync(phone.Width, phone.Height);
 
-        var samsPhone = await Browser.NewPageAsync(browser, app.WebUrl);
+        var samsPhone = await Browser.NewPageAsync(browser, app.WebUrl, height: 1130);   // the whole page, which a phone scrolls
         await samsPhone.GotoAsync(link.PathAndQuery + link.Fragment);
         await samsPhone.GetByLabel("Likes", new() { Exact = true }).FillAsync("Curry, anything spicy");
         await samsPhone.GetByLabel("Dislikes").FillAsync("Mushrooms");
         await samsPhone.GetByLabel("Dietary Restrictions").FillAsync("Vegetarian");
-        await samsPhone.GetByLabel("Dietary Restrictions").BlurAsync();   // no typing cursor or outline in the picture
+        await samsPhone.GetByLabel("21+").CheckAsync();
+        await samsPhone.GetByLabel("Drink Notes").FillAsync("Red wine, nothing sweet");
+        await samsPhone.GetByLabel("Drink Notes").BlurAsync();   // no typing cursor or outline in the picture
         await SaveAsync(samsPhone, "guest-invitation");
         await samsPhone.Context.CloseAsync();
 
         // Gone again, so the pictures after this show the sample household only.
         await card.GetByRole(AriaRole.Button, new() { Name = "Remove Sam" }).ClickAsync();
         await card.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+    }
+
+    /// <summary>
+    /// The home bar, and the drinks for one of this week's dinners. Claude is the tests' stand-in for it here, which always
+    /// suggests the same six drinks, so the pictures show what the app makes of them with this bar.
+    /// </summary>
+    private static async Task CaptureDrinksAsync(IPage page)
+    {
+        await OpenAsync(page, "/bar", "Home Bar");
+        await page.GetByLabel("What you have").FillAsync("London Dry Gin, Campari, Tonic water, Limes, Pilsner");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove Pilsner" }).WaitForAsync();
+        var phone = page.ViewportSize!;
+        await page.SetViewportSizeAsync(phone.Width, 1060);   // every shelf, which a phone scrolls to
+        await SaveAsync(page, "home-bar");
+        await page.SetViewportSizeAsync(phone.Width, phone.Height);
+
+        await OpenAsync(page, "/", "This Week");
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new("Crockpot Chicken Fajita Bowls") }).First.ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).ClickAsync();
+        var sheet = page.GetByRole(AriaRole.Dialog);
+        var negroni = sheet.GetByRole(AriaRole.Article, new() { Name = "Negroni", Exact = true });
+        await negroni.WaitForAsync();
+        await SaveAsync(page, "pair-a-drink");
+        await sheet.GetByRole(AriaRole.Region, new() { Name = "One or Two Away" }).EvaluateAsync("e => e.scrollIntoView({ block: 'start' })");
+        await SaveAsync(page, "one-or-two-away");
+
+        await negroni.GetByRole(AriaRole.Button, new() { Name = "Add to the Recipe" }).ClickAsync();
+        await negroni.GetByRole(AriaRole.Button, new() { Name = "Added to the Recipe" }).WaitForAsync();
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "To Drink" }));
+        await SaveAsync(page, "to-drink");
     }
 
     /// <summary>Saves a recipe from a link, gives it another photo, and asks to delete one that is planned, without doing it.</summary>

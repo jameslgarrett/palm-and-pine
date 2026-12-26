@@ -13,6 +13,8 @@ public sealed class Guest : TenantEntity
     public List<string> Likes { get; set; } = [];
     public List<string> Dislikes { get; set; } = [];
     public List<string> DietaryRestrictions { get; set; } = [];
+    public bool IsOfDrinkingAge { get; set; }   // 21 or older
+    public string DrinkNotes { get; set; } = "";
 
     /// <summary>
     /// The guest's own account, which only the guest can connect. With it, their preferences are the ones they keep as a family

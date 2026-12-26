@@ -13,6 +13,12 @@ public sealed class HouseholdMember : TenantEntity
     public List<string> Dislikes { get; set; } = [];
     public List<string> DietaryRestrictions { get; set; } = [];
 
+    /// <summary>21 or older. Wine, beer and cocktails are suggested only for a table where somebody is.</summary>
+    public bool IsOfDrinkingAge { get; set; }
+
+    /// <summary>What they say about what they drink, as in "Dry reds, no gin".</summary>
+    public string DrinkNotes { get; set; } = "";
+
     public List<MemberAwayDay> AwayDays { get; set; } = [];
 }
 

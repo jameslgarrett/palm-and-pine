@@ -6,8 +6,17 @@ namespace MealPlanner.Domain.Meals;
 /// <summary>What a guest likes and can't eat, and whether that comes from their own account.</summary>
 public sealed record GuestPreferences(IReadOnlyList<string> Likes, IReadOnlyList<string> Dislikes, IReadOnlyList<string> DietaryRestrictions, bool FromAccount)
 {
+    /// <summary>21 or older, so wine, beer and cocktails can be suggested for a table they sit at.</summary>
+    public bool IsOfDrinkingAge { get; init; }
+
+    /// <summary>What they say about what they drink.</summary>
+    public string DrinkNotes { get; init; } = "";
+
     /// <summary>What the guest or the household typed in for them.</summary>
-    public static GuestPreferences TypedIn(Guest guest) => new(guest.Likes, guest.Dislikes, guest.DietaryRestrictions, FromAccount: false);
+    public static GuestPreferences TypedIn(Guest guest) => new(guest.Likes, guest.Dislikes, guest.DietaryRestrictions, FromAccount: false)
+    {
+        IsOfDrinkingAge = guest.IsOfDrinkingAge, DrinkNotes = guest.DrinkNotes,
+    };
 
     /// <summary>
     /// What somebody keeps about themselves as a family member. In more than one household, it is everything they said in any of
@@ -16,7 +25,11 @@ public sealed record GuestPreferences(IReadOnlyList<string> Likes, IReadOnlyList
     /// </summary>
     public static GuestPreferences OfAccount(IReadOnlyCollection<HouseholdMember> asMember) => new(
         GuestWords.Tidy(asMember.SelectMany(m => m.Likes)), GuestWords.Tidy(asMember.SelectMany(m => m.Dislikes)),
-        GuestWords.Tidy(asMember.SelectMany(m => m.DietaryRestrictions)), FromAccount: true);
+        GuestWords.Tidy(asMember.SelectMany(m => m.DietaryRestrictions)), FromAccount: true)
+    {
+        IsOfDrinkingAge = asMember.Any(m => m.IsOfDrinkingAge),
+        DrinkNotes = GuestWords.Tidy(string.Join("; ", asMember.Select(m => m.DrinkNotes.Trim()).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)), GuestWords.MaxNotesLength),
+    };
 }
 
 /// <summary>A guest at one dinner, with what the cook has to know about them.</summary>
@@ -27,6 +40,7 @@ public static partial class GuestWords
     public const int MaxWords = 20;
     public const int MaxLength = 60;
     public const int MaxNameLength = 80;
+    public const int MaxNotesLength = 200;
 
     [GeneratedRegex(@"[\p{C}\s]+")]
     private static partial Regex Gaps();

@@ -1,5 +1,6 @@
 using MealPlanner.ApiService;
 using MealPlanner.ApiService.Backups;
+using MealPlanner.ApiService.Drinks;
 using MealPlanner.ApiService.Endpoints;
 using MealPlanner.ApiService.Notifications;
 using MealPlanner.ApiService.Planning;
@@ -56,6 +57,8 @@ builder.Services.AddHostedService<PlanningScheduler>();
 // Who picks the meals: the headless `claude` CLI, which the owner of this computer signed in to. Another AI is another IMealWriter
 // with an Add… method of its own. Choose between them here and nowhere else.
 builder.Services.AddClaudeMealWriter(builder.Configuration);
+// Who suggests the drinks for a dish: the same `claude` command. Another AI is another ISommelier, chosen here and nowhere else.
+builder.Services.AddClaudeSommelier();
 builder.Services.AddScoped<MealPlanner.ApiService.Planning.IDraftPlanner,
     MealPlanner.ApiService.Planning.WeekPlanner>();
 builder.Services.AddSingleton<MealPlanner.ApiService.Planning.RecipeImageEnricher>();
@@ -132,6 +135,9 @@ app.MapInvitations();
 
 // The people who come for dinner, and the link each of them gets to say what they eat.
 app.MapGuests();
+
+// The home bar, and the drinks that go with a recipe.
+app.MapDrinks();
 
 // Adding, editing and deleting recipes.
 app.MapRecipeEditing();

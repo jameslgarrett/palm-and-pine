@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, HttpError, type GuestInvitation as Invitation } from '../api'
 import { useAuth } from '../auth'
 import { dayLabel } from '../dates'
-import { PreferencesSummary, WordsField } from '../preferences'
+import { DrinkFields, PreferencesSummary, WordsField } from '../preferences'
 import { csv, parseCsv } from '../words'
 import { Screen, Strong } from './Join'
 import { SignInForm } from './Login'
@@ -16,7 +16,7 @@ export default function GuestInvitation() {
   // The secret comes after the #, which browsers send to no server, so it is in no log.
   const token = window.location.hash.slice(1)
   const [invitation, setInvitation] = useState<Invitation | null>(null)
-  const [form, setForm] = useState({ likes: '', dislikes: '', restr: '' })
+  const [form, setForm] = useState({ likes: '', dislikes: '', restr: '', ofAge: false, drinkNotes: '' })
   const filled = useRef(false) // signing in opens the invitation again, which must not undo what was being typed
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
@@ -25,7 +25,7 @@ export default function GuestInvitation() {
 
   function show(i: Invitation, typed = false) {
     setInvitation(i)
-    if (!typed) setForm({ likes: csv(i.likes), dislikes: csv(i.dislikes), restr: csv(i.dietaryRestrictions) })
+    if (!typed) setForm({ likes: csv(i.likes), dislikes: csv(i.dislikes), restr: csv(i.dietaryRestrictions), ofAge: i.isOfDrinkingAge, drinkNotes: i.drinkNotes })
   }
 
   useEffect(() => {
@@ -46,6 +46,7 @@ export default function GuestInvitation() {
   }
   const save = () => run(() => api.saveGuestPreferences(token, {
     likes: parseCsv(form.likes), dislikes: parseCsv(form.dislikes), dietaryRestrictions: parseCsv(form.restr),
+    isOfDrinkingAge: form.ofAge, drinkNotes: form.drinkNotes,
   }), 'Saved. Thank you!')
   const connect = () => run(() => api.connectGuestAccount(token), 'Your own profile is used from now on.',
     'This account lives in this household, so it is no guest there. Use another account, or type what you eat above.')
@@ -88,6 +89,11 @@ export default function GuestInvitation() {
             <WordsField label="Dietary Restrictions" value={form.restr} onChange={(restr) => setForm({ ...form, restr })} placeholder="Vegetarian, no nuts" />
           </div>
           <p className="px-4 text-footnote text-secondary">Separate with commas. Your hosts see this, and dinner is planned around it.</p>
+          <h2 className="px-4 pt-3 text-subhead font-semibold text-secondary">What You Drink</h2>
+          <div className="card divide-y divide-line overflow-hidden">
+            <DrinkFields who="you" ofAge={form.ofAge} onOfAge={(ofAge) => setForm({ ...form, ofAge })} notes={form.drinkNotes} onNotes={(drinkNotes) => setForm({ ...form, drinkNotes })} />
+          </div>
+          <p className="px-4 text-footnote text-secondary">Your hosts use this when they choose a drink to go with dinner.</p>
           <button type="submit" disabled={busy} className="btn min-h-13 w-full bg-tint-fill text-white">{busy ? 'Saving…' : 'Save'}</button>
         </form>
       )}
@@ -97,7 +103,7 @@ export default function GuestInvitation() {
 
       {connectedToYou ? (
         <div className="space-y-2">
-          {!ownProfile && <p className="px-4 text-footnote text-secondary">Your account is connected, but it says nothing about what you eat yet. Until it does, what you type here counts.</p>}
+          {!ownProfile && <p className="px-4 text-footnote text-secondary">Your account is connected, but it says nothing about what you eat or drink yet. Until it does, what you type here counts.</p>}
           <button type="button" onClick={disconnect} disabled={busy} className="btn min-h-13 w-full bg-fill">Stop Using My Profile</button>
         </div>
       ) : authed ? (

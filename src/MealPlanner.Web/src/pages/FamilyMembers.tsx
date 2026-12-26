@@ -4,7 +4,7 @@ import { useAuth } from '../auth'
 import { dayLabel } from '../dates'
 import { Icon } from '../Icon'
 import InviteToSignIn, { signInStatus } from '../InviteToSignIn'
-import { WordsField as Field } from '../preferences'
+import { DrinkFields, WordsField as Field } from '../preferences'
 import { csv, parseCsv } from '../words'
 import { Avatar } from './ProfileMenu'
 
@@ -54,6 +54,8 @@ function MemberCard({ member, onChange }: { member: Member; onChange: () => Prom
   const [likes, setLikes] = useState(csv(member.likes))
   const [dislikes, setDislikes] = useState(csv(member.dislikes))
   const [restr, setRestr] = useState(csv(member.dietaryRestrictions))
+  const [ofAge, setOfAge] = useState(member.isOfDrinkingAge)
+  const [drinkNotes, setDrinkNotes] = useState(member.drinkNotes)
   const [away, setAway] = useState('')
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
@@ -62,6 +64,7 @@ function MemberCard({ member, onChange }: { member: Member; onChange: () => Prom
     await api.updateMember(member.id, {
       name: member.name, email: member.email,
       likes: parseCsv(likes), dislikes: parseCsv(dislikes), dietaryRestrictions: parseCsv(restr),
+      isOfDrinkingAge: ofAge, drinkNotes,
     })
     setSaved(true)
     setTimeout(() => setSaved(false), 1500)
@@ -104,6 +107,7 @@ function MemberCard({ member, onChange }: { member: Member; onChange: () => Prom
       <Field label="Likes" value={likes} onChange={setLikes} />
       <Field label="Dislikes" value={dislikes} onChange={setDislikes} />
       <Field label="Dietary Restrictions" value={restr} onChange={setRestr} />
+      <DrinkFields who={member.name} ofAge={ofAge} onOfAge={setOfAge} notes={drinkNotes} onNotes={setDrinkNotes} />
 
       <div className="space-y-2 px-4 py-3">
         <div className="text-footnote font-semibold text-secondary">Away Days</div>

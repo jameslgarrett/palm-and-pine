@@ -13,9 +13,9 @@ with one command.
 
 1. [Getting started](getting-started.md): start it, sign in, find your way around
 2. [Planning a week](planning.md): let Claude plan, or pick meals yourself, then adjust
-3. [Recipes and cooking](recipes.md): find, add, change, scale, cook and print
+3. [Recipes and cooking](recipes.md): find, add, change, scale, cook, pair a drink and print
 4. [Groceries and ordering](groceries.md): the combined list, shopping together, what you already have, the order trail
-5. [Your household](household.md): preferences, family members, away days, guests, accounts, notifications
+5. [Your household](household.md): preferences, family members, away days, guests, the home bar, accounts, notifications
 6. [Backups](backups.md): download one, restore one, and one a day in Backblaze B2
 7. [Kitchen display, calendar and Reminders](kitchen-display.md): Apple HomeView and iPhone
 8. [Claude Desktop](claude-desktop.md): plan and order by talking to Claude
