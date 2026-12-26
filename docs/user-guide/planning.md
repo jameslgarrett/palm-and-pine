@@ -55,6 +55,26 @@ like. The list belongs to the household and stays until the food is used:
 The app goes by the name. "Chicken thighs" is found in a recipe with "boneless skinless chicken thighs", but "Milk" isn't
 found in "coconut milk". If a meal uses something and the list doesn't notice, remove the item yourself.
 
+### Plan without Claude
+
+A model on the computer that runs the app can plan instead, so nothing about your household leaves it. Install
+[Ollama](https://ollama.com/), get a model, and start the app with `PLANNER=ollama`:
+
+```bash
+ollama pull qwen3:14b
+PLANNER=ollama aspire run --apphost src/MealPlanner.AppHost
+```
+
+This is for everyone who uses this copy of the app. What is different:
+
+- **The recipes are made up,** not from a web page, and have no photo until you [add your own](recipes.md#use-your-own-photo).
+  Each one says so under **Notes**. Check its ingredients and instructions before you cook it, above all when somebody has an
+  allergy.
+- **The sales ad is not used.** The model can't open links.
+- **It can take up to 9 minutes.** If it needs longer, planning fails. Try again with dinners only.
+
+`OLLAMA_MODEL` chooses another model.
+
 ## Adjust it
 
 <img src="images/this-week.jpg" width="260" alt="This Week with a card per day and Mark as Dining Out under each">

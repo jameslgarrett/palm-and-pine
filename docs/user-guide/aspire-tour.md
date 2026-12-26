@@ -103,13 +103,14 @@ over as `services:mcp:http:0`, so it is right in every copy of the app, also in 
 ### A program the app needs
 
 ```csharp
-apiService.WithRequiredCommand("claude", helpLink: "https://code.claude.com/docs/en/setup");
+if (planner == "claude")
+    apiService.WithRequiredCommand("claude", helpLink: "https://code.claude.com/docs/en/setup");
 ```
 
 Planning runs the `claude` command, which Aspire can't download like a container. So Aspire looks for it at every start. If it
 isn't there, the dashboard says **Missing command** above the resources, with a link to install it. The app starts anyway, as
 only planning needs it. Aspire doesn't check whether you are signed in to `claude`. A failed plan's [trace](#our-own-steps-in-a-trace)
-shows that.
+shows that. When [Ollama plans](planning.md#plan-without-claude), there is no such check.
 
 ### One cache, two jobs
 

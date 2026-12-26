@@ -80,6 +80,7 @@ public sealed class MealPlannerApp : IAsyncLifetime
         builder.CreateResourceBuilder<IResourceWithWaitSupport>("apiservice").WaitFor(backblaze);
 
         builder.CreateResourceBuilder<IResourceWithEnvironment>("apiservice")
+            .WithEnvironment("PLANNER", "claude")
             .WithEnvironment("ClaudeCli__ExecutablePath", Path.Combine(Browser.RepositoryRoot, "tests", "MealPlanner.Tests", "claude-stand-in.sh"))
             .WithEnvironment("Ordering__Enabled", "false")
             .WithEnvironment("RecipePages__TestSite", RecipeSite.HostAndPort)   // the one private address it may read

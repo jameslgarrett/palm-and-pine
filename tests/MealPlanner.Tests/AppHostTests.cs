@@ -59,11 +59,15 @@ public sealed class AppHostTests(MealPlannerApp app)
     [Fact]
     public async Task Aspire_checks_that_the_claude_command_is_there()
     {
-        var command = Assert.Single((await ModelAsync()).Single(r => r.Name == "apiservice").Annotations.OfType<RequiredCommandAnnotation>());
+        var command = Assert.Single(await RequiredCommandsAsync("PLANNER="));   // whatever the person who runs the tests plans with
 
         Assert.Equal("claude", command.Command);
         Assert.StartsWith("https://", command.HelpLink);   // how to install it
     }
+
+    [Fact]
+    public async Task Planning_with_Ollama_needs_no_claude_command() =>
+        Assert.Empty(await RequiredCommandsAsync("PLANNER=ollama"));
 
     [Fact]
     public async Task A_named_tunnel_leads_to_the_web_app_only_and_lets_in_only_its_owner()
@@ -114,6 +118,9 @@ public sealed class AppHostTests(MealPlannerApp app)
         Assert.Equal((MealPlannerApp.BackblazeBucket, "stand-in", "stand-in-key"),
             (settings["Backblaze__Bucket"], settings["Backblaze__KeyId"], settings["Backblaze__ApplicationKey"]));
     }
+
+    private static async Task<IEnumerable<RequiredCommandAnnotation>> RequiredCommandsAsync(params string[] settings) =>
+        (await ModelAsync(settings)).Single(r => r.Name == "apiservice").Annotations.OfType<RequiredCommandAnnotation>();
 
     /// <summary>What the AppHost would start with these settings. Nothing is started.</summary>
     private static async Task<IReadOnlyList<IResource>> ModelAsync(params string[] settings)

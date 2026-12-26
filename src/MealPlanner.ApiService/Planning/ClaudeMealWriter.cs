@@ -70,6 +70,7 @@ public sealed class ClaudeMealWriter(IOptions<ClaudeCliOptions> options) : IMeal
         "\nAlso populate extraRecipes with up to 6 other REAL recipes you came across during your search but did not place this week (real sourceUrl, ingredients, steps) — we save them to the library so the search effort is never wasted.\n";
 
     public string Name => "Claude";
+    public bool UsesTheWeb => true;
 
     public async Task<WrittenWeek> WriteAsync(PlanRequest request, Func<string, Task>? report, CancellationToken ct)
     {

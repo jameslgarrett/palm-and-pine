@@ -47,8 +47,7 @@ public sealed class WeekPlanner(
         var count = await ApplyMealsAsync(plan, tenantId, written, profile?.LowCarb ?? false, ct);
         await db.SaveChangesAsync(ct);
         await PersistExtrasAsync(tenantId, written.ExtraRecipes, profile?.LowCarb ?? false, ct);
-        await Report(report, "Fetching recipe photos…");
-        await EnrichImagesAsync(tenantId, ct);
+        if (writer.UsesTheWeb) await EnrichImagesAsync(tenantId, report, ct);
         logger.LogInformation("Generated draft plan {PlanId} ({Count} meals)", plan.Id, count);
         return plan.Id;
     }
@@ -99,8 +98,9 @@ public sealed class WeekPlanner(
     }
 
     /// <summary>Fetches real og:image + cook time from the source page for recipes missing either.</summary>
-    private async Task EnrichImagesAsync(Guid tenantId, CancellationToken ct)
+    private async Task EnrichImagesAsync(Guid tenantId, Func<string, Task>? report, CancellationToken ct)
     {
+        await Report(report, "Fetching recipe photos…");
         var toEnrich = await db.Recipes.IgnoreQueryFilters()
             .Where(r => r.TenantId == tenantId && r.SourceUrl != null && (r.ImageUrl == null || r.PrepMinutes == 0))
             .Take(40).ToListAsync(ct);
@@ -120,20 +120,21 @@ public sealed class WeekPlanner(
         var plan = await db.MealPlans.IgnoreQueryFilters()
             .FirstOrDefaultAsync(p => p.Id == planId && p.TenantId == tenantId, ct)
             ?? throw new InvalidOperationException("Plan not found.");
-        var current = await db.MealPlanEntries.IgnoreQueryFilters().Include(e => e.Recipe)
-            .Where(e => e.MealPlanId == planId).AsNoTracking().ToListAsync(ct);
+        var current = await db.MealPlanEntries.IgnoreQueryFilters().Include(e => e.Recipe!.Ingredients)
+            .Where(e => e.MealPlanId == planId).OrderBy(e => e.Id).AsNoTracking().ToListAsync(ct);   // in the same order every time
         var (profile, members) = await LoadContextAsync(tenantId, ct);
 
         var busy = await BusyEveningsAsync(tenantId, plan.WeekStart, report, ct);
         var useUp = await UseUpAsync(tenantId, plan.WeekStart, report, ct);
 
         await Report(report, $"Applying your changes with {writer.Name}…");
-        var written = await WriteAsync(new WeekChange(plan.WeekStart, profile, members, current, feedback) { BusyEvenings = busy, UseUp = useUp }, report, ct);
+        var written = await WriteAsync(new WeekChange(plan.WeekStart, profile, members, current, plan.DiningOutDates, feedback) { BusyEvenings = busy, UseUp = useUp }, report, ct);
         await Report(report, "Saving the updated week…");
 
         var existingEntries = await db.MealPlanEntries.IgnoreQueryFilters()
             .Where(e => e.MealPlanId == planId).ToListAsync(ct);
-        db.MealPlanEntries.RemoveRange(existingEntries);
+        var kept = written.Meals.Select(m => m.Keeps).ToHashSet();
+        db.MealPlanEntries.RemoveRange(existingEntries.Where(e => !kept.Contains(e.Id)));
         var count = await ApplyMealsAsync(plan, tenantId, written, profile?.LowCarb ?? false, ct);
 
         // Record the tweak + a computed diff of what actually changed (chat history).
@@ -143,8 +144,7 @@ public sealed class WeekPlanner(
             Summary = SummarizeChanges(current, written.Meals),
         });
         await db.SaveChangesAsync(ct);
-        await Report(report, "Fetching recipe photos…");
-        await EnrichImagesAsync(tenantId, ct);
+        if (writer.UsesTheWeb) await EnrichImagesAsync(tenantId, report, ct);
         logger.LogInformation("Refined plan {PlanId} ({Count} meals)", plan.Id, count);
     }
 
@@ -152,16 +152,14 @@ public sealed class WeekPlanner(
     private static string SummarizeChanges(IReadOnlyList<MealPlanEntry> before, WrittenMeal[] after)
     {
         static string Key(DateOnly d, MealSlot s) => $"{d:yyyy-MM-dd}|{s.DayOrder()}";
-        // Weeks planned before there was a breakfast slot can have two dinners on a day.
-        var b = before.DistinctBy(e => Key(e.Date, e.Slot))
-            .ToDictionary(e => Key(e.Date, e.Slot), e => (e.Date, e.Slot, Name: e.Recipe?.Name ?? "?"));
-        var a = new Dictionary<string, (DateOnly Date, MealSlot Slot, string Name)>();
-        foreach (var m in after)
-        {
-            var d = DateOnly.TryParse(m.Date, out var dd) ? dd : default;
-            var s = Enum.TryParse<MealSlot>(m.Slot, true, out var ss) ? ss : MealSlot.Dinner;
-            a[Key(d, s)] = (d, s, m.Name);
-        }
+        // Weeks planned before there was a breakfast slot can have two dinners on a day, so each one has a number.
+        static Dictionary<string, (DateOnly Date, MealSlot Slot, string Name)> Index(IEnumerable<(DateOnly Date, MealSlot Slot, string Name)> meals) => meals
+            .GroupBy(m => Key(m.Date, m.Slot))
+            .SelectMany(same => same.Select((meal, i) => (Key: $"{same.Key}|{i}", Meal: meal)))
+            .ToDictionary(m => m.Key, m => m.Meal);
+        var b = Index(before.Select(e => (e.Date, e.Slot, e.Recipe?.Name ?? "?")));
+        var a = Index(after.Select(m => (DateOnly.TryParse(m.Date, out var d) ? d : default,
+            Enum.TryParse<MealSlot>(m.Slot, true, out var s) ? s : MealSlot.Dinner, m.Name)));
 
         var changes = new List<string>();
         foreach (var key in b.Keys.Union(a.Keys).OrderBy(k => k))
@@ -199,7 +197,7 @@ public sealed class WeekPlanner(
         foreach (var r in existing) byName.TryAdd(r.Name.ToLowerInvariant(), r);
 
         // Real meals first (so leftovers can resolve to their dinner's recipe), leftovers second.
-        var ordered = written.Meals.OrderBy(m => string.IsNullOrWhiteSpace(m.LeftoverOf) ? 0 : 1);
+        var ordered = written.Meals.Where(m => m.Keeps is null).OrderBy(m => string.IsNullOrWhiteSpace(m.LeftoverOf) ? 0 : 1);
         foreach (var m in ordered)
         {
             var isLeftover = !string.IsNullOrWhiteSpace(m.LeftoverOf);
@@ -216,7 +214,9 @@ public sealed class WeekPlanner(
             {
                 recipe = new Recipe
                 {
-                    TenantId = tenantId, Name = m.Name, IsLowCarb = lowCarb, Origin = RecipeOrigin.WebCaptured,
+                    TenantId = tenantId, Name = m.Name, IsLowCarb = lowCarb,
+                    Origin = writer.UsesTheWeb ? RecipeOrigin.WebCaptured : RecipeOrigin.Custom,
+                    Notes = writer.UsesTheWeb ? null : "AI-generated recipe. Review ingredients and instructions before cooking.",
                     SourceUrl = string.IsNullOrWhiteSpace(m.SourceUrl) ? null : m.SourceUrl.Trim(),
                     PrepMinutes = m.PrepMinutes is > 0 ? m.PrepMinutes.Value : 0,
                     CookMinutes = m.CookMinutes is > 0 ? m.CookMinutes.Value : 0,

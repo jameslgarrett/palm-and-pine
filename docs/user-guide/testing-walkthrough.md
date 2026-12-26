@@ -198,10 +198,14 @@ public interface IMealWriter
 }
 ```
 
-In the app, that is Claude. One line in [`Program.cs`](../../src/MealPlanner.ApiService/Program.cs) says so, and no other code asks:
+In the app, that is Claude or [Ollama](planning.md#plan-without-claude). [`Program.cs`](../../src/MealPlanner.ApiService/Program.cs)
+chooses, and no other code asks:
 
 ```csharp
-builder.Services.AddClaudeMealWriter(builder.Configuration);
+switch (planner)
+{
+    case "claude": builder.Services.AddClaudeMealWriter(builder.Configuration); break;   // the owner of this computer signed in to it
+    case "ollama": builder.Services.AddOllamaMealWriter(); break;                        // a model on this computer
 ```
 
 A unit test brings one that answers whatever the test needs. In
@@ -222,6 +226,7 @@ Assert.Single(meals.Select(m => m.RecipeId).Distinct());   // leftovers are the 
 ```
 
 This tests what the app does with an answer. Whether it runs the `claude` command the right way is for the [stand-in](#claude).
+[`OllamaMealWriterTests`](../../tests/MealPlanner.UnitTests/OllamaMealWriterTests.cs) check what Ollama is asked, with a pretend one that answers.
 
 ### Run the unit tests
 
@@ -284,6 +289,7 @@ The app plans by running the `claude` command. Which command that is, is a setti
 
 ```csharp
 builder.CreateResourceBuilder<IResourceWithEnvironment>("apiservice")
+    .WithEnvironment("PLANNER", "claude")
     .WithEnvironment("ClaudeCli__ExecutablePath", Path.Combine(Browser.RepositoryRoot, "tests", "MealPlanner.Tests", "claude-stand-in.sh"))
 ```
 

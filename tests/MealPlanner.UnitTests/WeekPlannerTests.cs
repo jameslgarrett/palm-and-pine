@@ -19,6 +19,7 @@ public sealed class WeekPlannerTests(EmptyDatabase database) : IClassFixture<Emp
     private sealed class PretendWriter(Func<PlanRequest, WrittenWeek> answer) : IMealWriter
     {
         public string Name => "Pretend AI";
+        public bool UsesTheWeb { get; init; } = true;
         public PlanRequest? Asked { get; private set; }
 
         public Task<WrittenWeek> WriteAsync(PlanRequest request, Func<string, Task>? report, CancellationToken ct)
@@ -68,6 +69,26 @@ public sealed class WeekPlannerTests(EmptyDatabase database) : IClassFixture<Emp
         Assert.Equal(["Seeded Bean Chili", "Seeded Lemon Chicken"], asked.Recent.Order());
     }
 
+    /// <summary>So that nobody takes a recipe nobody ever cooked for one from a cooking site.</summary>
+    [Theory]
+    [InlineData(true, RecipeOrigin.WebCaptured, null)]
+    [InlineData(false, RecipeOrigin.Custom, "AI-generated recipe. Review ingredients and instructions before cooking.")]
+    public async Task A_recipe_that_the_AI_made_up_says_so(bool usesTheWeb, RecipeOrigin origin, string? notes)
+    {
+        var mine = await database.SeedAsync(Scenario.PlannedWeek);
+        await using var db = await database.OpenAsync(mine);
+        var monday = mine.WeekStart.AddDays(7);
+        var writer = new PretendWriter(_ => new([new(Day(monday, 0), "Dinner", "Pea Soup")])) { UsesTheWeb = usesTheWeb };
+        var progress = new List<string>();
+
+        var id = await Planner(db, writer).GenerateDraftAsync(await HouseholdAsync(db), monday, null,
+            line => { progress.Add(line); return Task.CompletedTask; }, Ct);
+
+        var soup = Assert.Single(await MealsAsync(db, id)).Recipe!;
+        Assert.Equal((origin, notes), (soup.Origin, soup.Notes));
+        Assert.Equal(usesTheWeb, progress.Contains("Fetching recipe photos…"));
+    }
+
     [Fact]
     public async Task Changing_a_week_saves_its_meals_and_what_is_different()
     {
@@ -106,7 +127,7 @@ public sealed class WeekPlannerTests(EmptyDatabase database) : IClassFixture<Emp
     private static Task<List<MealPlanEntry>> MealsAsync(AppDbContext db, Guid plan) => db.MealPlanEntries.AsNoTracking()
         .Include(m => m.Recipe!.Ingredients).Where(m => m.MealPlanId == plan).OrderBy(m => m.Date).ToListAsync(Ct);
 
-    private static WeekPlanner Planner(AppDbContext db, IMealWriter writer)
+    internal static WeekPlanner Planner(AppDbContext db, IMealWriter writer)
     {
         var (settings, web) = (new ConfigurationManager(), new PublicWebReader(new ConfigurationManager(), NullLogger<PublicWebReader>.Instance));
         return new(db, writer, new RecipeImageEnricher(web), new HouseholdCalendars(db, web, settings, NullLogger<HouseholdCalendars>.Instance), settings, NullLogger<WeekPlanner>.Instance);

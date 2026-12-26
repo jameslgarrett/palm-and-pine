@@ -16,7 +16,7 @@ cook-mode, review, and ordering.
 - **Frontend:** React + Vite + TypeScript + Tailwind (PWA). No Blazor.
 - **AI:** the planner runs the `claude` command on your computer, with the sign-in you gave it, and **streams progress**.
   The app never sees or stores that sign-in, and the use counts toward your own Claude plan. Recipes are grounded in real
-  pages via the CLI's WebSearch/WebFetch.
+  pages via the CLI's WebSearch/WebFetch. [Ollama can plan instead](#local-planning-with-ollama).
 - **MCP server:** exposes tools/prompts (recipe capture, planning, ordering) to Claude Desktop.
 
 ## Architecture
@@ -28,7 +28,7 @@ Aspire (C#)
 ├─ AppHost            orchestrates Postgres, Redis, apiservice, mcp, web
 ├─ ServiceDefaults    OTel + health + shared wiring
 ├─ Domain             EF Core entities + multi-tenant AppDbContext + Identity (AppIdentityDbContext)
-├─ ApiService         REST for the PWA + planner (claude CLI) + ordering (Playwright, gated)
+├─ ApiService         REST for the PWA + planner (claude CLI or Ollama) + ordering (Playwright, gated)
 ├─ Mcp                MCP server (tools + prompts) for Claude Desktop
 ├─ Web                React + Tailwind PWA
 ├─ Postgres           Aspire-managed container (data volume)
@@ -46,7 +46,7 @@ aspire run --apphost src/MealPlanner.AppHost
 
 Brings up Postgres (auto-migrated + seeded), Redis, the API, the MCP server, the React app, and the
 Aspire dashboard. Requires Docker, the .NET 11 SDK, the Aspire CLI and Node 20.19 or newer. AI planning also needs the `claude`
-command; everything else works without it.
+command, or [a model that Ollama runs on your computer](#local-planning-with-ollama). Everything else works without them.
 
 - **Dashboard:** https://localhost:18110 — ports are pinned in `AppHost/Properties/launchSettings.json`
   to the `1811x` block so this can run **alongside a second Aspire app** (give the other app a different
@@ -56,6 +56,26 @@ command; everything else works without it.
   fixed so pinned pages and calendar subscriptions keep working. Set `WEB_PORT` to run a second checkout alongside.
 - **First sign-in:** `admin@home.local`. Aspire makes up the password on the first start. Read it in the dashboard, at the
   `starter-password` parameter. It opens a sample household and an empty one of your own.
+
+## Local planning with Ollama
+
+Install [Ollama](https://ollama.com/) and start it on the computer that runs the app. Then, in a macOS or Linux shell:
+
+```bash
+ollama pull qwen3:14b
+PLANNER=ollama aspire run --apphost src/MealPlanner.AppHost
+```
+
+This plans and changes weeks with Ollama, for every household in this copy of the app. Without `PLANNER`, Claude plans. To use
+another model, set `OLLAMA_MODEL` to its name. It has to support structured output.
+
+- **It stays on this computer.** What the household wants goes to Ollama at `127.0.0.1:11434`, and never to Claude, also when
+  Ollama fails.
+- **The model makes the recipes up.** It doesn't search the web, read sales ads or fetch photos. Check ingredients, allergens and
+  cooking instructions before you use them. Each of these recipes says so in its notes.
+- **It takes several minutes,** and stops after 9. If a week takes longer, plan dinners only. When it fails, the week stays as it was.
+
+Claude Desktop and the MCP server work as before.
 
 ## Test it
 

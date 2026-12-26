@@ -14,17 +14,19 @@ public sealed class CalendarTests(MealPlannerApp app)
         var seeded = await app.SeedAsync(Scenario.PlannedWeek);
         using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
         var monday = seeded.WeekStart.AddDays(7);
-        Assert.False(await EasyMondayAsync());
+        var plan = await ApiTests.PlanWithClaudeAsync(alex, monday);
+        Assert.False(EasyMonday(plan));
 
         (await AddAsync(alex, Link(app, monday))).EnsureSuccessStatusCode();
-        Assert.True(await EasyMondayAsync());
+        Assert.True(EasyMonday(await ApiTests.ChangeWithClaudeAsync(alex, monday, plan.GetProperty("id").GetGuid(), "Something else on Monday")));
+        Assert.True(EasyMonday(await ApiTests.PlanWithClaudeAsync(alex, monday)));
 
         var calendar = Assert.Single((await CalendarsAsync(alex)).GetProperty("calendars").EnumerateArray());
         (await alex.DeleteAsync($"/api/calendars/{calendar.GetProperty("id").GetGuid()}", Ct)).EnsureSuccessStatusCode();
-        Assert.False(await EasyMondayAsync());
+        Assert.False(EasyMonday(await ApiTests.PlanWithClaudeAsync(alex, monday)));
 
-        async Task<bool> EasyMondayAsync() => (await ApiTests.PlanWithClaudeAsync(alex, monday))
-            .GetProperty("entries").EnumerateArray().Single(e => e.GetProperty("slot").GetString() == "Dinner").GetProperty("isEasyNight").GetBoolean();
+        static bool EasyMonday(JsonElement plan) => plan.GetProperty("entries").EnumerateArray()
+            .Single(e => e.GetProperty("slot").GetString() == "Dinner").GetProperty("isEasyNight").GetBoolean();
     }
 
     [Fact]

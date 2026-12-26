@@ -24,7 +24,7 @@
 | "You're Not in a Household" | That account isn't a member of any household, or was removed from it. Ask a member to [invite you](household.md#let-someone-sign-in), or tap **Sign Out** and use the account that is |
 | "This invitation no longer works" | It was used, cancelled or replaced, or is more than 7 days old. Ask for [a new link](household.md#let-someone-sign-in) |
 | An invitation link doesn't open on the other person's phone | A link with `.local` in it only works on your home Wi-Fi. [Make it at the remote address](household.md#let-someone-sign-in) |
-| Planning ends without a plan | Run `claude` in a terminal on the computer running the app and check that it is signed in. If it is, the [trace of the failed plan](aspire-tour.md#our-own-steps-in-a-trace) gives the reason |
+| Planning ends without a plan | Run `claude` in a terminal on the computer running the app and check that it is signed in. If it is, the [trace of the failed plan](aspire-tour.md#our-own-steps-in-a-trace) gives the reason. With [Ollama](planning.md#plan-without-claude), check that it is running and has the model |
 | A recipe site "didn't let Palm & Pine read that page" | The site refuses automated readers. Tap **Type It In**. The [link is kept](recipes.md#add-a-recipe) with the recipe |
 | "This file could not be read as a photo" | This browser doesn't know that kind of file, such as an iPhone's HEIC file on a computer. [Add the photo](recipes.md#use-your-own-photo) on the iPhone itself, or save it as a JPEG first |
 | A swapped meal's ingredients aren't on the grocery list | Look at the dates above the list: it may be another week's. The list of a week that is over only changes when you tap **Refresh** |

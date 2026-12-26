@@ -44,7 +44,7 @@ public sealed class PlanPromptTests
     [Fact]
     public void A_change_names_the_meals_as_they_are_and_the_wish()
     {
-        var change = new WeekChange(Monday, Profile, [], [new() { Date = Monday, Recipe = new() { Name = "Pea Soup" } }], "Something else on Monday");
+        var change = new WeekChange(Monday, Profile, [], [new() { Date = Monday, Recipe = new() { Name = "Pea Soup" } }], [], "Something else on Monday");
         var lines = PlanPrompt.For(change, "Answer briefly.", canOpenLinks: true).Split('\n');
 
         Assert.Contains("- 2026-12-28 Dinner: Pea Soup", lines);
@@ -59,7 +59,7 @@ public sealed class PlanPromptTests
         DateOnly[] busy = [Monday.AddDays(1), Monday.AddDays(3)];
 
         Assert.Contains(line, PlanPrompt.For(Week() with { BusyEvenings = busy }, "Answer briefly.", canOpenLinks: true).Split('\n'));
-        Assert.Contains(line, PlanPrompt.For(new WeekChange(Monday, Profile, [], [], "More soup") { BusyEvenings = busy }, "Answer briefly.", canOpenLinks: true).Split('\n'));
+        Assert.Contains(line, PlanPrompt.For(new WeekChange(Monday, Profile, [], [], [], "More soup") { BusyEvenings = busy }, "Answer briefly.", canOpenLinks: true).Split('\n'));
         Assert.DoesNotContain("this week, from the household's calendar", PlanPrompt.For(Week(), "Answer briefly.", canOpenLinks: true));
     }
 
@@ -70,7 +70,7 @@ public sealed class PlanPromptTests
         UseUpItem[] food = [new() { Name = "chicken thighs", Amount = "2 lb" }, new() { Name = "cabbage" }];
 
         Assert.Contains(line, PlanPrompt.For(Week() with { UseUp = food }, "Answer briefly.", canOpenLinks: true).Split('\n'));
-        Assert.Contains(line, PlanPrompt.For(new WeekChange(Monday, Profile, [], [], "More soup") { UseUp = food }, "Answer briefly.", canOpenLinks: true).Split('\n'));
+        Assert.Contains(line, PlanPrompt.For(new WeekChange(Monday, Profile, [], [], [], "More soup") { UseUp = food }, "Answer briefly.", canOpenLinks: true).Split('\n'));
         Assert.DoesNotContain("to use up", PlanPrompt.For(Week(), "Answer briefly.", canOpenLinks: true));
     }
 }

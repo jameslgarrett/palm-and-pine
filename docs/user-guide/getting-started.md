@@ -4,7 +4,8 @@
 
 You need [Docker](https://www.docker.com/products/docker-desktop/) running, the .NET 11 SDK, Node 20.19 or newer, and the
 [Aspire CLI](https://aspire.dev/get-started/install-cli/). For AI planning, also install the `claude` command and sign in
-to it once with your own Claude account. Everything else works without it.
+to it once with your own Claude account, or let [a model on this computer](planning.md#plan-without-claude) plan. Everything else
+works without them.
 
 ```bash
 aspire run --apphost src/MealPlanner.AppHost
