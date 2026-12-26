@@ -25,6 +25,9 @@
 | "This invitation no longer works" | It was used, cancelled or replaced, or is more than 7 days old. Ask for [a new link](household.md#let-someone-sign-in) |
 | An invitation link doesn't open on the other person's phone | A link with `.local` in it only works on your home Wi-Fi. [Make it at the remote address](household.md#let-someone-sign-in) |
 | Planning ends without a plan | Run `claude` in a terminal on the computer running the app and check that it is signed in. If it is, the [trace of the failed plan](aspire-tour.md#our-own-steps-in-a-trace) gives the reason |
+| "Claude couldn’t suggest drinks just now" | The same check as for planning: run `claude` in a terminal on that computer and see that it is signed in. Then tap **Try Again**. The request's trace has the reason, under [**claude pairs a drink**](aspire-tour.md#our-own-steps-in-a-trace) |
+| [Pair a Drink](recipes.md#pair-a-drink) suggests no wine, beer or cocktails | Nobody at that table has **21+** ticked. Tick it for the adults under [**Family Members**](household.md#family-members), or on a [guest's](household.md#guests) card |
+| A drink says you need something that you have | Add it to your [home bar](household.md#home-bar) under the name the drink uses. The app goes by that list only |
 | A recipe site "didn't let Palm & Pine read that page" | The site refuses automated readers. Tap **Type It In**. The [link is kept](recipes.md#add-a-recipe) with the recipe |
 | "This file could not be read as a photo" | This browser doesn't know that kind of file, such as an iPhone's HEIC file on a computer. [Add the photo](recipes.md#use-your-own-photo) on the iPhone itself, or save it as a JPEG first |
 | A swapped meal's ingredients aren't on the grocery list | Look at the dates above the list: it may be another week's. The list of a week that is over only changes when you tap **Refresh** |

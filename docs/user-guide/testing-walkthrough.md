@@ -309,7 +309,14 @@ What you type as last-minute instructions is part of the prompt. That is how a t
 | `Leftovers on Tuesday` | Makes it a stew for two with ingredients, and what is left of it Tuesday's lunch |
 
 It also plans **Stand-In Omelet** when the household wants breakfasts, and with cabbage under **Use Up First** the dinner is
-**Stand-In Cabbage Stew**. Failing is one line of the script:
+**Stand-In Cabbage Stew**.
+
+The stand-in pairs drinks as well. A prompt that begins with "Suggest drinks to go with a dish." gets the same six drinks every
+time, and the stand-in claims that the bar has everything for all of them. That makes it a good test of the app, which has to
+find out for itself [what the bar really has](recipes.md#pair-a-drink). Asked for others, it answers with one new drink and
+repeats an old one, which the app has to leave out.
+
+Failing is one line of the script:
 
 ```sh
 case "$2" in *"Pretend to fail"*) echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'; exit 1 ;; esac

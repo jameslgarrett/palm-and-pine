@@ -18,6 +18,7 @@ import UserProfile from './pages/UserProfile.tsx'
 import Join from './pages/Join.tsx'
 import Guests from './pages/Guests.tsx'
 import GuestInvitation from './pages/GuestInvitation.tsx'
+import Bar from './pages/Bar.tsx'
 import PrintPlan from './pages/print/PrintPlan.tsx'
 import PrintGrocery from './pages/print/PrintGrocery.tsx'
 import PrintRecipe from './pages/print/PrintRecipe.tsx'
@@ -39,6 +40,7 @@ const router = createBrowserRouter([
       { path: 'pick', element: <PlanPicker /> },
       { path: 'settings', element: <Settings /> },
       { path: 'guests', element: <Guests /> },
+      { path: 'bar', element: <Bar /> },
       { path: 'admin', element: <Admin /> },
       { path: 'me', element: <UserProfile /> },
     ],

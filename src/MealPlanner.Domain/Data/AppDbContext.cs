@@ -27,6 +27,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<HouseholdInvitation> Invitations => Set<HouseholdInvitation>();
     public DbSet<Guest> Guests => Set<Guest>();
     public DbSet<GuestDinner> GuestDinners => Set<GuestDinner>();
+    public DbSet<BarItem> BarItems => Set<BarItem>();
+    public DbSet<DrinkPairing> DrinkPairings => Set<DrinkPairing>();
     public DbSet<ClaudeKey> ClaudeKeys => Set<ClaudeKey>();
     public DbSet<Recipe> Recipes => Set<Recipe>();
     public DbSet<RecipeIngredient> RecipeIngredients => Set<RecipeIngredient>();
@@ -223,6 +225,17 @@ public sealed class AppDbContext : DbContext
 
         modelBuilder.Entity<GuestDinner>()
             .HasIndex(d => new { d.GuestId, d.Date }).IsUnique();   // nobody comes twice on one evening
+
+        modelBuilder.Entity<HouseholdMember>().Property(m => m.DrinkNotes).HasMaxLength(GuestWords.MaxNotesLength);
+        modelBuilder.Entity<Guest>().Property(g => g.DrinkNotes).HasMaxLength(GuestWords.MaxNotesLength);
+
+        modelBuilder.Entity<BarItem>().Property(b => b.Name).HasMaxLength(BarItem.MaxNameLength);
+
+        modelBuilder.Entity<DrinkPairing>(e =>
+        {
+            e.Property(p => p.Name).HasMaxLength(BarItem.MaxNameLength);
+            e.HasOne(p => p.Recipe).WithMany().HasForeignKey(p => p.RecipeId).OnDelete(DeleteBehavior.Cascade);   // goes with its recipe
+        });
 
         modelBuilder.Entity<ClaudeKey>(e =>
         {

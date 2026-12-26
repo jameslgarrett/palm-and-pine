@@ -178,7 +178,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
             DefaultRequestHeaders = { Authorization = signedIn.DefaultRequestHeaders.Authorization },
         };
 
-    private sealed record HouseholdData(Guid Recipe, Guid Plan, Guid Entry, Guid Line, Guid Member, Guid Guest, Guid Food)
+    private sealed record HouseholdData(Guid Recipe, Guid Plan, Guid Entry, Guid Line, Guid Member, Guid Guest, Guid Food, Guid Bottle, Guid Pairing)
     {
         public const string Week = "2033-01-03";
     }
@@ -201,12 +201,17 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         var food = await client.PostAsJsonAsync("/api/use-up", new { name = "Private Cabbage", amount = "half" }, Ct);
         food.EnsureSuccessStatusCode();
         var cabbage = (await food.Content.ReadFromJsonAsync<JsonElement>(Ct)).EnumerateArray().Single(f => f.GetProperty("name").GetString() == "Private Cabbage");
-        return new(recipe, plan, entry, line, member, guest, cabbage.GetProperty("id").GetGuid());
+        (await DrinkTests.StockAsync(client, "Private Reserve Bourbon")).EnsureSuccessStatusCode();
+        var bottle = (await client.GetFromJsonAsync<JsonElement>("/api/bar", Ct)).EnumerateArray().Single(b => b.GetProperty("name").GetString() == "Private Reserve Bourbon").GetProperty("id").GetGuid();
+        var paired = await client.PostAsJsonAsync($"/api/recipes/{recipe}/pairings", Pairing("Private Punch"), Ct);
+        paired.EnsureSuccessStatusCode();
+        var pairing = (await paired.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+        return new(recipe, plan, entry, line, member, guest, cabbage.GetProperty("id").GetGuid(), bottle, pairing);
     }
 
     private static async Task RemoveDataAsync(HttpClient client, HouseholdData data)
     {
-        foreach (var path in new[] { $"plans/{data.Plan}", $"recipes/{data.Recipe}", $"members/{data.Member}", $"guests/{data.Guest}", $"use-up/{data.Food}" })
+        foreach (var path in new[] { $"plans/{data.Plan}", $"recipes/{data.Recipe}", $"members/{data.Member}", $"guests/{data.Guest}", $"use-up/{data.Food}", $"bar/{data.Bottle}" })
             (await client.DeleteAsync($"/api/{path}", Ct)).EnsureSuccessStatusCode();
     }
 
@@ -219,6 +224,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
             "recipes", $"recipes/{data.Recipe}", $"plans/{data.Plan}", $"plans/week/{HouseholdData.Week}", $"plans/{data.Plan}/shopping-list",
             $"plans/{data.Plan}/revisions", $"plans/{data.Plan}/order", "plans/generation-status", "history", "members", "profile",
             "needed-items", "staples", "inbox", "kitchen-link", "guests", $"guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", "use-up",
+            "bar", $"recipes/{data.Recipe}/pairings",
         })
         {
             var answer = await client.GetAsync($"/api/{path}", Ct);
@@ -249,6 +255,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("GET", "/api/calendars", null),
         ("GET", "/api/guests", null),
         ("GET", $"/api/guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", null),
+        ("GET", "/api/bar", null),
+        ("GET", $"/api/recipes/{d.Recipe}/pairings", null),
         ("GET", $"/api/plans/{d.Plan}", null),
         ("GET", $"/api/plans/{d.Plan}/pdf", null),
         ("GET", $"/api/plans/{d.Plan}/menu-pdf", null),
@@ -278,6 +286,10 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("DELETE", $"/api/guests/{d.Guest}/dinners/{HouseholdData.Week}", null),
         ("POST", $"/api/guests/{d.Guest}/link", null),
         ("POST", "/api/guests", Member("Added")),
+        ("PUT", $"/api/bar/{d.Bottle}", new { name = "Changed", shelf = "Other" }),
+        ("POST", "/api/bar", new { text = "Added" }),
+        ("POST", $"/api/recipes/{d.Recipe}/pairings/suggest", new { mealId = d.Entry }),
+        ("POST", $"/api/recipes/{d.Recipe}/pairings", Pairing("Added")),
         ("POST", "/api/recipes", RecipeEditingTests.Recipe("Added")),
         ("POST", "/api/members", Member("Added")),
         ("POST", $"/api/members/{d.Member}/invitation", null),
@@ -292,10 +304,14 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("DELETE", $"/api/members/{d.Member}/invitation", null),
         ("DELETE", $"/api/guests/{d.Guest}/link", null),
         ("DELETE", $"/api/guests/{d.Guest}", null),
+        ("DELETE", $"/api/pairings/{d.Pairing}", null),
+        ("DELETE", $"/api/bar/{d.Bottle}", null),
         ("DELETE", $"/api/members/{d.Member}", null),
         ("DELETE", $"/api/plans/{d.Plan}", null),
         ("DELETE", $"/api/recipes/{d.Recipe}?removeMeals=true", null),
     ];
+
+    private static object Pairing(string name) => new { kind = "Cocktail", name, why = "Private.", ingredients = new[] { "Private Reserve Bourbon" } };
 
     private static object Member(string name) =>
         new { name, likes = Array.Empty<string>(), dislikes = Array.Empty<string>(), dietaryRestrictions = Array.Empty<string>() };

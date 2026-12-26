@@ -5,7 +5,7 @@ import { dayLabel } from '../dates'
 import { Icon } from '../Icon'
 import { shareableOrigin } from '../kitchen'
 import { LinkActions } from '../LinkActions'
-import { PreferencesSummary, WordsField } from '../preferences'
+import { DrinkFields, PreferencesSummary, WordsField } from '../preferences'
 import { csv, parseCsv } from '../words'
 import { Note, Page } from '../ui'
 import { Avatar } from './ProfileMenu'
@@ -69,11 +69,13 @@ function status(g: Guest) {
 
 function GuestCard({ guest, onChange }: { guest: Guest; onChange: () => Promise<void> }) {
   // What the server has. Once that changes, because of a save here or by the guest, what was being typed makes way for it.
-  const stored = JSON.stringify([guest.likes, guest.dislikes, guest.dietaryRestrictions])
-  const [typed, setTyped] = useState<{ over: string; likes: string; dislikes: string; restr: string } | null>(null)
-  const form = typed?.over === stored ? typed
-    : { over: stored, likes: csv(guest.likes), dislikes: csv(guest.dislikes), restr: csv(guest.dietaryRestrictions) }
-  const type = (field: 'likes' | 'dislikes' | 'restr') => (value: string) => setTyped({ ...form, [field]: value })
+  const stored = JSON.stringify([guest.likes, guest.dislikes, guest.dietaryRestrictions, guest.isOfDrinkingAge, guest.drinkNotes])
+  const [typed, setTyped] = useState<{ over: string; likes: string; dislikes: string; restr: string; ofAge: boolean; drinkNotes: string } | null>(null)
+  const form = typed?.over === stored ? typed : {
+    over: stored, likes: csv(guest.likes), dislikes: csv(guest.dislikes), restr: csv(guest.dietaryRestrictions),
+    ofAge: guest.isOfDrinkingAge, drinkNotes: guest.drinkNotes,
+  }
+  const type = (field: 'likes' | 'dislikes' | 'restr' | 'drinkNotes') => (value: string) => setTyped({ ...form, [field]: value })
 
   const [evening, setEvening] = useState('')
   const [link, setLink] = useState<InvitationLink | null>(null) // only known right after making it: the server keeps no copy
@@ -86,7 +88,10 @@ function GuestCard({ guest, onChange }: { guest: Guest; onChange: () => Promise<
     try { await action(); await onChange() } catch { setError('That didn’t work. Please try again.') } finally { setBusy(false) }
   }
   const save = () => run(async () => {
-    await api.updateGuest(guest.id, { name: guest.name, likes: parseCsv(form.likes), dislikes: parseCsv(form.dislikes), dietaryRestrictions: parseCsv(form.restr) })
+    await api.updateGuest(guest.id, {
+      name: guest.name, likes: parseCsv(form.likes), dislikes: parseCsv(form.dislikes), dietaryRestrictions: parseCsv(form.restr),
+      isOfDrinkingAge: form.ofAge, drinkNotes: form.drinkNotes,
+    })
     setSaved(true)
     setTimeout(() => setSaved(false), 1500)
   })
@@ -133,7 +138,7 @@ function GuestCard({ guest, onChange }: { guest: Guest; onChange: () => Promise<
           <div className="text-footnote font-semibold text-secondary">From Their Own Account</div>
           <PreferencesSummary of={guest.ownProfile} />
           <p className="text-footnote text-secondary">
-            {guest.name} connected their own Palm &amp; Pine account. Dinners follow what they keep about themselves at home, as it is on the day you plan.
+            {guest.name} connected their own Palm &amp; Pine account. Dinners and drinks follow what they keep about themselves at home, as it is on the day you plan.
           </p>
         </div>
       ) : (
@@ -146,6 +151,7 @@ function GuestCard({ guest, onChange }: { guest: Guest; onChange: () => Promise<
           <WordsField label="Likes" value={form.likes} onChange={type('likes')} />
           <WordsField label="Dislikes" value={form.dislikes} onChange={type('dislikes')} />
           <WordsField label="Dietary Restrictions" value={form.restr} onChange={type('restr')} />
+          <DrinkFields who={guest.name} ofAge={form.ofAge} onOfAge={(ofAge) => setTyped({ ...form, ofAge })} notes={form.drinkNotes} onNotes={type('drinkNotes')} />
           <button type="button" onClick={save} disabled={busy} className={`${row} font-medium text-tint`}>
             {saved ? `Saved ${guest.name}` : `Save ${guest.name}`}
           </button>

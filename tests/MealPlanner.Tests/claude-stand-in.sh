@@ -7,6 +7,29 @@
 # With food to use up, the dinner is another one, made of the first thing on that list.
 # "Pretend to fail" makes it answer the way `claude` does when nobody has signed in to it.
 case "$2" in *"Pretend to fail"*) echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'; exit 1 ;; esac
+# A request for drinks gets the same six, whatever the dish, the bar and the table are. It says the bar has every ingredient,
+# and that the gin is "London Dry Gin" when the bar lists one. The app has to check all of that itself.
+# With "Take your time" in the bar, it thinks for half a minute first.
+case "$2" in *"Suggest drinks to go with a dish."*)
+  case "$2" in *"Take your time"*) sleep 30 ;; esac
+  gin=Gin; case "$2" in *"London Dry Gin"*) gin='London Dry Gin' ;; esac
+  # Asked for others than it suggested before, it has one new drink, and repeats one of the old ones all the same.
+  case "$2" in *"wants others"*)
+    echo '{"type":"result","structured_output":{"drinks":[{"kind":"Cocktail","name":"Gimlet","why":"Sharp and cold, so it wakes up the dish.","ingredients":[{"name":"Gin","have":"'"$gin"'"},{"name":"Lime juice","have":"Lime juice"}],"method":"Shake 2 oz gin with 1 oz lime juice and ice, and strain."},{"kind":"Beer","name":"Pilsner","why":"Crisp and light, so the dish stays in front.","ingredients":[{"name":"Pilsner","have":"Pilsner"}]}]}}'
+    exit 0 ;;
+  esac
+  tr -d '\n' <<JSON
+{"type":"result","structured_output":{"drinks":[
+{"kind":"Wine","name":"Dry Riesling","best":true,"why":"Its acidity cuts through a rich dish.","ingredients":[{"name":"Dry Riesling","have":"Dry Riesling"}]},
+{"kind":"AlcoholFree","name":"Ginger Lime Fizz","why":"Ginger and lime keep the palate fresh.","ingredients":[{"name":"Ginger beer","have":"Ginger beer"},{"name":"Lime","have":"Lime"}],"method":"Pour 6 oz ginger beer over ice and squeeze in half a lime."},
+{"kind":"Cocktail","name":"Old Fashioned","why":"Its warmth suits slow-cooked meat.","ingredients":[{"name":"Bourbon","have":"Bourbon"},{"name":"Angostura bitters","have":"Angostura bitters"},{"name":"Sugar cube","have":"Sugar cube"},{"name":"Orange peel","have":"Orange peel"}],"method":"Stir 2 oz bourbon with a sugar cube and 2 dashes of bitters over ice."},
+{"kind":"Cocktail","name":"Negroni","why":"Its bitterness stands up to a hearty dish.","ingredients":[{"name":"Gin","have":"$gin"},{"name":"Campari","have":"Campari"},{"name":"Sweet vermouth","have":"Sweet vermouth"}],"method":"Stir 1 oz each of gin, Campari and sweet vermouth over ice."},
+{"kind":"Beer","name":"Pilsner","why":"Crisp and light, so the dish stays in front.","ingredients":[{"name":"Pilsner","have":"Pilsner"}]},
+{"kind":"Cocktail","name":"Gin and Tonic","why":"Bright and bitter, a clean start.","ingredients":[{"name":"Gin","have":"$gin"},{"name":"Tonic water","have":"Tonic water"},{"name":"Lime","have":"Lime"}],"method":"Pour 2 oz gin and 4 oz tonic water over ice, with a wedge of lime."}
+]}}
+JSON
+  echo; exit 0 ;;
+esac
 day=$(printf '%s\n' "$2" | sed -n 's/.*Week starts \([0-9-]*\).*/\1/p' | head -n 1)
 page=$(printf '%s\n' "$2" | sed -n 's/^IMPORTANT one-off instructions.*Use \(http[^ ]*\).*/\1/p' | head -n 1)
 dinner='"name":"Stand-In Stew"'

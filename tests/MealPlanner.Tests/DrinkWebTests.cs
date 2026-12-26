@@ -1,0 +1,255 @@
+using MealPlanner.Domain.Seeding;
+using Microsoft.Playwright;
+
+namespace MealPlanner.Tests;
+
+/// <summary>The home bar, the 21+ box and "Pair a Drink" on a recipe, in a real browser. Claude is the tests' stand-in for it.</summary>
+public sealed class DrinkWebTests(MealPlannerApp app)
+{
+    private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task The_home_bar_sorts_a_pasted_list_onto_its_shelves()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var errors = new List<string>();
+        page.PageError += (_, error) => errors.Add(error);
+
+        await page.GotoAsync("/settings");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Home Bar", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Home Bar", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Nothing here yet.")).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(page, "drinks-1-bar-empty");
+
+        await page.GetByLabel("What you have").FillAsync("London Dry Gin, Tonic water, Limes\nCampari\nPilsner, Paper umbrellas");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("Added 6.");
+        await Assertions.Expect(page.GetByLabel("What you have")).ToHaveValueAsync("");
+        foreach (var (shelf, thing) in new[] { ("Spirits", "London Dry Gin"), ("Liqueurs & Vermouth", "Campari"), ("Beer & Cider", "Pilsner"),
+                     ("Mixers", "Tonic water"), ("Fruit & Garnishes", "Limes"), ("Other", "Paper umbrellas") })
+            await Assertions.Expect(Shelf(page, shelf).GetByText(thing, new() { Exact = true })).ToBeVisibleAsync();
+        await Browser.SaveWholePageAsync(page, "drinks-2-bar-filled");
+
+        await page.GetByLabel("What you have").FillAsync("campari, Sweet vermouth");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("Added 1. 1 was there already.");
+        await Assertions.Expect(Shelf(page, "Liqueurs & Vermouth").GetByText("Sweet vermouth")).ToBeVisibleAsync();
+
+        // A name can put something on the wrong shelf.
+        await page.GetByLabel("Shelf for Paper umbrellas").SelectOptionAsync("Garnishes");
+        await Assertions.Expect(Shelf(page, "Fruit & Garnishes").GetByText("Paper umbrellas")).ToBeVisibleAsync();
+        await Assertions.Expect(Shelf(page, "Other")).ToHaveCountAsync(0);
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove Pilsner" }).ClickAsync();
+        await Assertions.Expect(page.GetByText("Pilsner")).ToHaveCountAsync(0);
+        await Assertions.Expect(Shelf(page, "Beer & Cider")).ToHaveCountAsync(0);
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await Browser.SaveWholePageAsync(page, "drinks-3-bar-changed-dark");
+
+        await page.ReloadAsync();
+        await Assertions.Expect(Shelf(page, "Fruit & Garnishes").GetByText("Paper umbrellas")).ToBeVisibleAsync();
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public async Task A_drink_is_paired_with_a_recipe_from_what_is_in_the_bar()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        (await DrinkTests.StockAsync(alex, DrinkTests.Bar)).EnsureSuccessStatusCode();
+        var (recipe, meal) = await DrinkTests.DinnerAsync(alex, seeded.PlanId, 0);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var errors = new List<string>();
+        page.PageError += (_, error) => errors.Add(error);
+        var sheet = page.GetByRole(AriaRole.Dialog);
+
+        // Nobody ticked 21+ yet, so there is no wine, beer or cocktail to choose from.
+        await page.GotoAsync($"/cook/{recipe}?meal={meal}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).ClickAsync();
+        await Assertions.Expect(sheet.GetByText("Nobody at this table has 21+ ticked, so these are drinks without alcohol.")).ToBeVisibleAsync();
+        await Assertions.Expect(Drink(sheet, "Ginger Lime Fizz")).ToBeVisibleAsync();
+        await Assertions.Expect(sheet.GetByRole(AriaRole.Article)).ToHaveCountAsync(1);
+        await Browser.SaveStepAsync(page, "drinks-4-nobody-is-21");
+        await sheet.GetByRole(AriaRole.Link, new() { Name = "Household" }).ClickAsync();
+
+        // The 21+ box and the drink notes, on Alex's card.
+        var card = page.Locator(".card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Alex", Exact = true }) });
+        await Assertions.Expect(card.GetByLabel("21+")).Not.ToBeCheckedAsync();
+        await card.GetByLabel("21+").CheckAsync();
+        await card.GetByLabel("Drink Notes").FillAsync("Dry whites, no rum");
+        await card.GetByRole(AriaRole.Button, new() { Name = "Save Alex" }).ClickAsync();
+        await Assertions.Expect(card.GetByRole(AriaRole.Button, new() { Name = "Saved Alex" })).ToBeVisibleAsync();
+        await card.GetByLabel("Drink Notes").BlurAsync();
+        await card.EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
+        await Browser.SaveStepAsync(page, "drinks-5-21-and-drink-notes");
+        await page.ReloadAsync();
+        await Assertions.Expect(card.GetByLabel("21+")).ToBeCheckedAsync();
+        await Assertions.Expect(card.GetByLabel("Drink Notes")).ToHaveValueAsync("Dry whites, no rum");
+
+        // Now the three groups. The stand-in says the bar has everything, and the page only says so where it is true.
+        await page.GotoAsync($"/cook/{recipe}?meal={meal}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).ClickAsync();
+        await Assertions.Expect(sheet.GetByText("With Seeded Lemon Chicken, for Alex.")).ToBeVisibleAsync();
+        await Assertions.Expect(sheet.GetByText("21+ ticked")).ToHaveCountAsync(0);
+        var (best, fromBar, away) = (Group(sheet, "The Best Match"), Group(sheet, "From Your Bar"), Group(sheet, "One or Two Away"));
+        await Assertions.Expect(Drink(best, "Dry Riesling")).ToContainTextAsync("Not in your bar");
+        await Assertions.Expect(Drink(fromBar, "Pilsner")).ToContainTextAsync("In your bar");
+        await Assertions.Expect(Drink(fromBar, "Gin and Tonic")).ToContainTextAsync("You have: Gin (your London Dry Gin), Tonic water, Lime");
+        await Assertions.Expect(Drink(fromBar, "Gin and Tonic")).Not.ToContainTextAsync("You need");
+        await Assertions.Expect(Drink(away, "Negroni")).ToContainTextAsync("You have: Gin (your London Dry Gin), Campari");
+        await Assertions.Expect(Drink(away, "Negroni")).ToContainTextAsync("You need: Sweet vermouth");
+        await Assertions.Expect(Drink(away, "Ginger Lime Fizz")).ToContainTextAsync("You need: Ginger beer");
+        await Assertions.Expect(Drink(sheet, "Old Fashioned")).ToHaveCountAsync(0);   // four things away
+        await Browser.SaveStepAsync(page, "drinks-6-best-match-and-from-your-bar");
+        await Drink(away, "Negroni").ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "drinks-7-one-or-two-away");
+
+        await Drink(away, "Negroni").GetByRole(AriaRole.Button, new() { Name = "Add to the Recipe" }).ClickAsync();
+        await Assertions.Expect(Drink(away, "Negroni").GetByRole(AriaRole.Button, new() { Name = "Added to the Recipe" })).ToBeDisabledAsync();
+        await Browser.SaveStepAsync(page, "drinks-8-added");
+
+        // Others than these. The stand-in repeats the Pilsner, and the page doesn't.
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Suggest Others" }).ClickAsync();
+        await Assertions.Expect(Drink(Group(sheet, "The Best Match"), "Gimlet")).ToContainTextAsync("You need: Lime juice");
+        await Assertions.Expect(sheet.GetByRole(AriaRole.Article)).ToHaveCountAsync(1);
+        await Browser.SaveStepAsync(page, "drinks-8b-others");
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Suggest Others" }).ClickAsync();
+        await Assertions.Expect(sheet.GetByText("Nothing else comes to mind.")).ToBeVisibleAsync();
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
+
+        var toDrink = page.Locator("section").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "To Drink" }) });
+        await Assertions.Expect(toDrink).ToContainTextAsync("Negroni Cocktail");
+        await Assertions.Expect(toDrink).ToContainTextAsync("Gin, Campari, Sweet vermouth");
+        await Assertions.Expect(toDrink).ToContainTextAsync("Stir 1 oz each of gin, Campari and sweet vermouth over ice.");
+        await toDrink.ScrollIntoViewIfNeededAsync();
+        await toDrink.EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
+        await Browser.SaveStepAsync(page, "drinks-9-to-drink");
+
+        // It is kept with the recipe, so it is there from the library too, until somebody removes it.
+        await page.GotoAsync($"/cook/{recipe}");
+        await Assertions.Expect(toDrink).ToContainTextAsync("Negroni");
+        await toDrink.GetByRole(AriaRole.Button, new() { Name = "Remove Negroni" }).ClickAsync();
+        await Assertions.Expect(toDrink).Not.ToContainTextAsync("Negroni");
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public async Task A_guest_says_what_they_drink_and_counts_at_their_dinner()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        (await DrinkTests.StockAsync(alex, DrinkTests.Bar)).EnsureSuccessStatusCode();
+        var (recipe, meal) = await DrinkTests.DinnerAsync(alex, seeded.PlanId, 0);
+        var guest = await GuestTests.AddAsync(alex, "Sam");
+        await GuestTests.ComeAsync(alex, guest, seeded.WeekStart);   // the evening of that dinner
+        var token = await GuestTests.LinkAsync(alex, guest);
+
+        // Sam's phone, with the link and no account.
+        var phone = await Browser.NewPageAsync(browser, app.WebUrl);
+        await phone.GotoAsync($"/guest#{token}");
+        await Assertions.Expect(phone.GetByRole(AriaRole.Heading, new() { Name = "What You Drink" })).ToBeVisibleAsync();
+        await phone.GetByLabel("21+").CheckAsync();
+        await phone.GetByLabel("Drink Notes").FillAsync("Red wine, nothing sweet");
+        await phone.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Assertions.Expect(phone.GetByRole(AriaRole.Status)).ToHaveTextAsync("Saved. Thank you!");
+        await phone.GetByLabel("Drink Notes").BlurAsync();
+        await phone.GetByRole(AriaRole.Heading, new() { Name = "What You Drink" }).EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
+        await Browser.SaveStepAsync(phone, "drinks-10-a-guest-says-what-they-drink");
+
+        var host = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await host.GotoAsync("/guests");
+        var card = host.Locator(".card").Filter(new() { Has = host.GetByRole(AriaRole.Heading, new() { Name = "Sam", Exact = true }) });
+        await Assertions.Expect(card.GetByLabel("21+")).ToBeCheckedAsync();
+        await Assertions.Expect(card.GetByLabel("Drink Notes")).ToHaveValueAsync("Red wine, nothing sweet");
+        await card.GetByLabel("Drink Notes").EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
+        await Browser.SaveStepAsync(host, "drinks-11-the-hosts-see-it");
+
+        // Nobody who lives there ticked 21+, and Sam did: for the dinner Sam comes to, that is enough.
+        var sheet = host.GetByRole(AriaRole.Dialog);
+        await host.GotoAsync($"/cook/{recipe}?meal={meal}");
+        await host.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).ClickAsync();
+        await Assertions.Expect(sheet.GetByText("With Seeded Lemon Chicken, for Alex and Sam.")).ToBeVisibleAsync();
+        await Assertions.Expect(Drink(sheet, "Dry Riesling")).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(host, "drinks-12-for-alex-and-the-guest");
+
+        // From the library the recipe is for the family alone.
+        await host.GotoAsync($"/cook/{recipe}");
+        await host.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).ClickAsync();
+        await Assertions.Expect(sheet.GetByText("With Seeded Lemon Chicken, for Alex.")).ToBeVisibleAsync();
+        await Assertions.Expect(sheet.GetByText("Nobody at this table has 21+ ticked")).ToBeVisibleAsync();
+        (await alex.DeleteAsync($"/api/guests/{guest}", Ct)).EnsureSuccessStatusCode();
+    }
+
+    /// <summary>Each question counts toward somebody's Claude plan, so there is one for each time they ask, and none is left running for nobody.</summary>
+    [Fact]
+    public async Task Claude_is_asked_once_and_no_longer_when_the_sheet_is_closed()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        (await DrinkTests.StockAsync(alex, "Take your time")).EnsureSuccessStatusCode();   // the stand-in then thinks for half a minute
+        var (recipe, _) = await DrinkTests.DinnerAsync(alex, seeded.PlanId, 0);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var asked = 0;
+        page.Request += (_, request) => { if (request.Url.EndsWith("/pairings/suggest")) Interlocked.Increment(ref asked); };
+        var sheet = page.GetByRole(AriaRole.Dialog);
+
+        await page.GotoAsync($"/cook/{recipe}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).ClickAsync();
+        await Assertions.Expect(sheet.GetByText("Choosing drinks for Seeded Lemon Chicken…")).ToBeVisibleAsync();
+        await page.WaitForTimeoutAsync(500);
+        Assert.Equal(1, asked);
+        await Browser.SaveStepAsync(page, "drinks-15-choosing");
+
+        var takenBack = new TaskCompletionSource();
+        page.RequestFailed += (_, request) => { if (request.Url.EndsWith("/pairings/suggest")) takenBack.TrySetResult(); };
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
+        await takenBack.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await Assertions.Expect(sheet).ToHaveCountAsync(0);
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
+    public async Task When_Claude_cant_suggest_drinks_the_sheet_says_so_and_tries_again()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        (await DrinkTests.StockAsync(alex, "Pretend to fail")).EnsureSuccessStatusCode();   // the stand-in then answers as a `claude` that nobody signed in to
+        var (recipe, _) = await DrinkTests.DinnerAsync(alex, seeded.PlanId, 0);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var sheet = page.GetByRole(AriaRole.Dialog);
+
+        await page.GotoAsync($"/cook/{recipe}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).ClickAsync();
+        await Assertions.Expect(sheet.GetByRole(AriaRole.Alert)).ToHaveTextAsync(
+            "Claude couldn’t suggest drinks just now. Make sure this computer’s claude command is signed in, and try again.");
+        await Browser.SaveStepAsync(page, "drinks-13-claude-could-not");
+
+        foreach (var item in (await alex.GetFromJsonAsync<JsonElement>("/api/bar", Ct)).EnumerateArray())
+            (await alex.DeleteAsync($"/api/bar/{item.GetProperty("id").GetGuid()}", Ct)).EnsureSuccessStatusCode();
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Try Again" }).ClickAsync();
+        await Assertions.Expect(Drink(sheet, "Ginger Lime Fizz")).ToBeVisibleAsync();
+        await Assertions.Expect(sheet.GetByText("Your home bar is empty.")).ToBeVisibleAsync();
+        await Assertions.Expect(sheet.GetByRole(AriaRole.Alert)).ToHaveCountAsync(0);
+        await Browser.SaveStepAsync(page, "drinks-14-empty-bar");
+    }
+
+    /// <summary>One shelf of the Home Bar page, by the name over it.</summary>
+    private static ILocator Shelf(IPage page, string name) =>
+        page.Locator("section").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = name, Exact = true }) });
+
+    /// <summary>One of the three groups of the "Pair a Drink" sheet.</summary>
+    private static ILocator Group(ILocator sheet, string name) => sheet.GetByRole(AriaRole.Region, new() { Name = name, Exact = true });
+
+    private static ILocator Drink(ILocator within, string name) => within.GetByRole(AriaRole.Article, new() { Name = name, Exact = true });
+}

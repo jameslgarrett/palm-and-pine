@@ -7,6 +7,7 @@ import { fmtMins } from '../time'
 import { PrintActions } from '../PrintActions'
 import { CookedDays } from '../CookedDays'
 import { CookOnHomeView } from '../CookOnHomeView'
+import { ToDrink } from '../ToDrink'
 import { Icon } from '../Icon'
 import { Group, Note, Segmented } from '../ui'
 import { zoneLabel } from '../zones'
@@ -173,6 +174,7 @@ export default function CookMode() {
             View Original Recipe<Icon name="open" />
           </a>
         )}
+        <ToDrink recipeId={r.id} recipeName={r.name} mealId={mealId} />
         <CookedDays recipeId={r.id} />
         <CookOnHomeView recipeId={r.id} name={r.name} />
       </div>

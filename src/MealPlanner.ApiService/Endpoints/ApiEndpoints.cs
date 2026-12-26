@@ -22,7 +22,9 @@ public static class ApiEndpoints
     public sealed record NeededItemDto(string Name, string? Category, string Source, string? RawCapture);
     public sealed record GenerateDto(string? WeekStart, string? Instructions);
     public sealed record RefineDto(string Feedback);
-    public sealed record MemberDto(string Name, string? Email, string[] Likes, string[] Dislikes, string[] DietaryRestrictions);
+    /// <param name="IsOfDrinkingAge">21 or older. Left out, it stays as it is, and so do the notes.</param>
+    public sealed record MemberDto(string Name, string? Email, string[] Likes, string[] Dislikes, string[] DietaryRestrictions,
+        bool? IsOfDrinkingAge = null, string? DrinkNotes = null);
     public sealed record AwayDto(string Date);
     public sealed record CookedDto(bool Cooked);
     public sealed record PhotoDto(string? Photo);
@@ -648,7 +650,7 @@ public static class ApiEndpoints
             var invited = await db.Invitations.Where(i => i.ExpiresAt > DateTimeOffset.UtcNow).ToDictionaryAsync(i => i.MemberId, i => i.ExpiresAt);
             return members.Select(m => new
             {
-                m.Id, m.Name, m.Email, m.Likes, m.Dislikes, m.DietaryRestrictions,
+                m.Id, m.Name, m.Email, m.Likes, m.Dislikes, m.DietaryRestrictions, m.IsOfDrinkingAge, m.DrinkNotes,
                 awayDays = m.AwayDays.Select(a => a.Date).OrderBy(d => d),
                 signInEmail = m.IdentityUserId is { } account ? emails.GetValueOrDefault(account) : null,   // null: can't sign in
                 invitedUntil = invited.TryGetValue(m.Id, out var until) ? until : (DateTimeOffset?)null,
@@ -662,6 +664,7 @@ public static class ApiEndpoints
             {
                 TenantId = tid, Name = dto.Name, Email = dto.Email,
                 Likes = [.. dto.Likes], Dislikes = [.. dto.Dislikes], DietaryRestrictions = [.. dto.DietaryRestrictions],
+                IsOfDrinkingAge = dto.IsOfDrinkingAge ?? false, DrinkNotes = GuestWords.Tidy(dto.DrinkNotes, GuestWords.MaxNotesLength),
             };
             db.Members.Add(m);
             await db.SaveChangesAsync();
@@ -674,6 +677,8 @@ public static class ApiEndpoints
             if (m is null) return Results.NotFound();
             m.Name = dto.Name; m.Email = dto.Email;
             m.Likes = [.. dto.Likes]; m.Dislikes = [.. dto.Dislikes]; m.DietaryRestrictions = [.. dto.DietaryRestrictions];
+            m.IsOfDrinkingAge = dto.IsOfDrinkingAge ?? m.IsOfDrinkingAge;
+            m.DrinkNotes = dto.DrinkNotes is { } notes ? GuestWords.Tidy(notes, GuestWords.MaxNotesLength) : m.DrinkNotes;
             await db.SaveChangesAsync();
             return Results.Ok();
         });

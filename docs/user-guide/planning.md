@@ -12,7 +12,8 @@ who is away, who [comes for dinner](household.md#guests), which [evenings are bu
 also gives the preparation and cooking times. The link is kept with the recipe.
 
 While it plans, Claude can search and read the web, and nothing else. It can't open files, run commands or use anything you
-connected to your own Claude, whatever a web page or a guest's note says.
+connected to your own Claude, whatever a web page or a guest's note says. To [pair a drink](recipes.md#pair-a-drink) it can't even
+do that.
 
 This takes a few minutes. A panel shows what Claude is doing. You can close it, leave the page or reload, and the work
 goes on. With [notifications](household.md#notifications) on, your phone tells you when it is done. One plan at a time can be made

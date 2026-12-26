@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226190409_Guests";
+    public override string LastMigrationId => "20261226191621_Drinks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -47,6 +47,34 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("ApplianceCatalog");
+            });
+
+        modelBuilder.Entity("MealPlanner.Domain.Entities.BarItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
+                b.Property<int>("Shelf")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("BarItems");
             });
 
         modelBuilder.Entity("MealPlanner.Domain.Entities.ClaudeKey", b =>
@@ -121,6 +149,50 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("CookedDays");
             });
 
+        modelBuilder.Entity("MealPlanner.Domain.Entities.DrinkPairing", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.PrimitiveCollection<List<string>>("Ingredients")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Method")
+                    .HasColumnType("text");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Why")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RecipeId");
+
+                b.ToTable("DrinkPairings");
+            });
+
         modelBuilder.Entity("MealPlanner.Domain.Entities.Guest", b =>
             {
                 b.Property<Guid>("Id")
@@ -138,8 +210,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text[]");
 
+                b.Property<string>("DrinkNotes")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
                 b.Property<string>("IdentityUserId")
                     .HasColumnType("text");
+
+                b.Property<bool>("IsOfDrinkingAge")
+                    .HasColumnType("boolean");
 
                 b.PrimitiveCollection<List<string>>("Likes")
                     .IsRequired()
@@ -334,11 +414,19 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text[]");
 
+                b.Property<string>("DrinkNotes")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
                 b.Property<string>("Email")
                     .HasColumnType("text");
 
                 b.Property<string>("IdentityUserId")
                     .HasColumnType("text");
+
+                b.Property<bool>("IsOfDrinkingAge")
+                    .HasColumnType("boolean");
 
                 b.Property<bool>("IsPrimary")
                     .HasColumnType("boolean");
@@ -1204,6 +1292,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("MealPlanner.Domain.Entities.CookedDay", b =>
+            {
+                b.HasOne("MealPlanner.Domain.Entities.Recipe", "Recipe")
+                    .WithMany()
+                    .HasForeignKey("RecipeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Recipe");
+            });
+
+        modelBuilder.Entity("MealPlanner.Domain.Entities.DrinkPairing", b =>
             {
                 b.HasOne("MealPlanner.Domain.Entities.Recipe", "Recipe")
                     .WithMany()

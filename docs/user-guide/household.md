@@ -49,11 +49,15 @@ changes. If a calendar can't be read, planning goes on without it, and the reaso
 
 ## Family members
 
-<img src="images/family-members.jpg" width="260" alt="A family member with likes, dislikes, restrictions and away days, and below them the link to Guests">
+<img src="images/family-members.jpg" width="260" alt="A family member with likes, dislikes and dietary restrictions, 21+ ticked, drink notes and away days">
 
 Give each person their likes, dislikes and dietary restrictions. They count only on days that person is home. Add an **Away
 Day** for each date someone is gone. **Meals** then shows who is away, planning leaves out their preferences, and
 the [grocery list](groceries.md#how-much-is-bought) buys less.
+
+**21+** and **Drink Notes** are for [pairing a drink](recipes.md#pair-a-drink) with a recipe, not for planning meals. Wine,
+beer and cocktails are suggested only for a table where somebody has **21+** ticked, and nobody has until you tick it. **Drink
+Notes** are that person's taste, such as "Dry whites, no rum".
 
 Each person has their own save button. Under each name you see whether that person can sign in, and with which email.
 
@@ -90,7 +94,7 @@ removed, because then nobody could invite anyone.
 **Guests** (`/guests`), at the bottom of **Household**, is for the people you have over for dinner. Type a name and tap **Add**.
 Under **Coming for Dinner**, choose each evening they come and tap **Add Evening**.
 
-<img src="images/guests.jpg" width="260" alt="Sam's card on the Guests page: Saturday under Coming for Dinner, fields for likes, dislikes and dietary restrictions, and a link to send">
+<img src="images/guests.jpg" width="260" alt="Sam's card on the Guests page: Saturday under Coming for Dinner, fields for likes, dislikes, dietary restrictions and drinks, and a link to send">
 
 On those evenings, dinner is for everyone at the table:
 
@@ -99,20 +103,24 @@ On those evenings, dinner is for everyone at the table:
 - **This Week** names the guests on that day, and above **Plan This Week for Me** before the week is planned.
 - The [grocery list](groceries.md#how-much-is-bought) buys for them, and the recipe [shows the same amounts](recipes.md#cook-it).
   Guests eat the dinner only: its leftovers are counted for the people who live there.
+- When you [pair a drink](recipes.md#pair-a-drink) with that dinner, it is for them too: a guest's **21+** and **Drink Notes**
+  count like a family member's.
 
 A week that is already planned keeps its meals when you add or remove a guest. Only the amounts change. To have the dinner
 chosen for them, ask under **Tweak This Plan** or plan the week again.
 
 ### Let a guest say what they eat
 
-You can type a guest's likes, dislikes and dietary restrictions yourself. Each guest has their own save button. Or let them do it:
+You can type a guest's likes, dislikes, dietary restrictions and drinks yourself. Each guest has their own save button. Or let
+them do it:
 
 1. Tap **Invite with a Link** on their card, then **Share** or **Copy Link**, and send it to them.
 2. They open it, which shows the page **You're Invited to Dinner** (`/guest`) with the evenings you expect them. They need no
    account and no app.
-3. They fill in what they eat and tap **Save**. It is on their card the next time you open **Guests**.
+3. They fill in what they eat. Under **What You Drink** they can tick **21+** and say what they like to drink. Then they tap
+   **Save**. It is on their card the next time you open **Guests**.
 
-<img src="images/guest-invitation.jpg" width="260" alt="The page behind a guest's link: the evening they are invited, and what they like, dislike and can't eat">
+<img src="images/guest-invitation.jpg" width="260" alt="The page behind a guest's link: the evening they are invited, what they like, dislike and can't eat, and what they drink">
 
 The link shows a guest their own invitation and nothing else: your household's name, their evenings, and what is saved about
 what they eat. It works for 30 days, as often as they like. The app shows it only right after you make it. If it got lost, tap
@@ -126,9 +134,9 @@ your home, open the app at its [remote address](../remote-access.md) first.
 Someone who plans their own meals with Palm & Pine has already said what they eat, as a family member at home. On the page
 behind their link they tap **I Have a Palm & Pine Account**, sign in, and tap **Use My Own Profile**. From then on:
 
-- Dinner follows the likes, dislikes and dietary restrictions they keep at home, as they are on the day you plan. What you
-  typed in for them is kept, but doesn't count. As long as their account says nothing about what they eat, what you typed in still
-  counts.
+- Dinner follows the likes, dislikes and dietary restrictions they keep at home, as they are on the day you plan. Drinks follow
+  the **21+** and **Drink Notes** they keep there. What you typed in for them is kept, but doesn't count. As long as their account
+  says nothing about what they eat, what you typed in still counts, also for drinks.
 - Their card says **Brings their own profile** and shows these preferences. It doesn't say which account it is, and they see
   nothing more of your household than before.
 - Only they can connect their account, and only they can undo it: with **Stop Using My Profile** behind their link, or at any time
@@ -136,6 +144,22 @@ behind their link they tap **I Have a Palm & Pine Account**, sign in, and tap **
   household can't be its guest.
 
 **Remove** deletes a guest with their evenings, and stops their link.
+
+## Home bar
+
+<img src="images/home-bar.jpg" width="260" alt="Home Bar: a field for what you have, and below it a gin, Campari, a beer, tonic water and limes, each on its own shelf">
+
+**Home Bar** (`/bar`), under **Drinks** at the bottom of **Household**, lists everything you have to pour or mix with: bottles,
+mixers, fruit and garnishes. Type one thing or a whole list, with commas or on lines of their own, and tap **Add**. What is
+there already isn't added twice.
+
+The app puts each thing on a shelf by its name: **Spirits**, **Liqueurs & Vermouth**, **Wine**, **Beer & Cider**, **Mixers**,
+**Fruit & Garnishes** or **Other**. If it chose the wrong one, tap the arrows next to the name and pick another. The **×** takes
+something off the list, for when a bottle is empty.
+
+When you [pair a drink](recipes.md#pair-a-drink) with a recipe, the suggestions start from this list. Be as exact as you like:
+"Gin" is enough, and "London Dry Gin" lets Claude choose drinks that suit that one. The bar belongs to the household, so everyone
+who can sign in sees and changes the same one. It holds up to 150 things.
 
 ## Your profile
 
@@ -145,7 +169,7 @@ behind their link they tap **I Have a Palm & Pine Account**, sign in, and tap **
 After changing the email you have to sign in again within an hour, with the new one.
 
 If other households use your profile because you [come there for dinner](#a-guest-who-has-palm--pine-too), **Dinner Guest At** lists
-them. Tap **Stop** next to one, and it no longer sees what you like, dislike and can't eat.
+them. Tap **Stop** next to one, and it no longer sees what you like, dislike and can't eat, or what you drink.
 
 To change your password, fill in your current one and the new one twice, and tap **Change Password**. You stay signed in on this
 device. Your other devices are signed out within an hour, and a [shortcut](../apple-shortcut.md) that signs in with the old

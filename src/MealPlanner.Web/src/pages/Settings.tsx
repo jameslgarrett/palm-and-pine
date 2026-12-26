@@ -116,6 +116,14 @@ export default function Settings() {
           <Icon name="right" className="size-4 text-secondary" />
         </Link>
       </Group>
+
+      <Group title="Drinks" footer="Everything you have to pour or mix with. Pair a drink with a recipe, and the suggestions start from here.">
+        <Link to="/bar" className="flex min-h-13 items-center gap-3 px-4 py-2">
+          <Icon name="glass" className="size-6 text-tint" />
+          <span className="flex-1">Home Bar</span>
+          <Icon name="right" className="size-4 text-secondary" />
+        </Link>
+      </Group>
     </Page>
   )
 }

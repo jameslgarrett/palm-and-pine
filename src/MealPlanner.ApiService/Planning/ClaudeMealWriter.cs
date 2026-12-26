@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 
 namespace MealPlanner.ApiService.Planning;
@@ -85,33 +84,8 @@ public sealed class ClaudeMealWriter(IOptions<ClaudeCliOptions> options) : IMeal
                ?? throw new InvalidOperationException("Could not parse plan from claude output.");
     }
 
-    private static ProcessStartInfo BuildPsi(ClaudeCliOptions opt, string prompt, bool stream)
-    {
-        Directory.CreateDirectory(opt.WorkingDirectory);
-        var psi = new ProcessStartInfo
-        {
-            FileName = opt.ExecutablePath,
-            WorkingDirectory = opt.WorkingDirectory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        psi.ArgumentList.Add("-p");
-        psi.ArgumentList.Add(prompt);
-        psi.ArgumentList.Add("--output-format");
-        psi.ArgumentList.Add(stream ? "stream-json" : "json");
-        if (stream) { psi.ArgumentList.Add("--verbose"); psi.ArgumentList.Add("--include-partial-messages"); }
-        psi.ArgumentList.Add("--json-schema");
-        psi.ArgumentList.Add(PlanSchema);
-        // It reads web pages and what guests typed, so it has only the tools it needs. Allowing some takes away no others: without
-        // this, it could also use whatever the owner of this computer allows Claude for their own work, and their connectors.
-        psi.ArgumentList.Add("--tools");
-        psi.ArgumentList.Add(Regex.Replace(opt.AllowedTools, @"\([^)]*\)", ""));   // names only, without what each is allowed for
-        psi.ArgumentList.Add("--strict-mcp-config");
-        if (!string.IsNullOrWhiteSpace(opt.AllowedTools)) { psi.ArgumentList.Add("--allowedTools"); psi.ArgumentList.Add(opt.AllowedTools); }
-        if (!string.IsNullOrWhiteSpace(opt.Model)) { psi.ArgumentList.Add("--model"); psi.ArgumentList.Add(opt.Model); }
-        return psi;
-    }
+    private static ProcessStartInfo BuildPsi(ClaudeCliOptions opt, string prompt, bool stream) =>
+        ClaudeCli.Command(opt, prompt, PlanSchema, opt.AllowedTools, stream);
 
     /// <summary>Streams stream-json events, emitting human-friendly progress, and returns the final structured_output.</summary>
     private async Task<JsonElement> RunClaudeStreamingAsync(ClaudeCliOptions opt, string prompt, Func<string, Task>? report, CancellationToken ct)
@@ -231,36 +205,8 @@ public sealed class ClaudeMealWriter(IOptions<ClaudeCliOptions> options) : IMeal
         return count;
     }
 
-    private async Task<JsonElement> RunClaudeAsync(ClaudeCliOptions opt, string prompt, CancellationToken ct)
-    {
-        using var proc = Process.Start(BuildPsi(opt, prompt, stream: false)) ?? throw new InvalidOperationException("Failed to start claude CLI.");
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(opt.TimeoutSeconds));
-
-        var stdoutTask = proc.StandardOutput.ReadToEndAsync(timeoutCts.Token);
-        var stderrTask = proc.StandardError.ReadToEndAsync(timeoutCts.Token);
-        try
-        {
-            await proc.WaitForExitAsync(timeoutCts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            try { proc.Kill(entireProcessTree: true); } catch { /* ignore */ }
-            throw new TimeoutException($"claude CLI timed out after {opt.TimeoutSeconds}s.");
-        }
-
-        var stdout = await stdoutTask;
-        if (proc.ExitCode != 0)
-            throw new InvalidOperationException($"claude exited {proc.ExitCode}: {await stderrTask}");
-
-        using var doc = JsonDocument.Parse(stdout);
-        var root = doc.RootElement;
-        if (root.TryGetProperty("is_error", out var err) && err.ValueKind == JsonValueKind.True)
-            throw new InvalidOperationException($"claude reported an error: {root.GetProperty("result").GetString()}");
-        if (!root.TryGetProperty("structured_output", out var so))
-            throw new InvalidOperationException("claude response had no structured_output.");
-        return so.Clone();
-    }
+    private static Task<JsonElement> RunClaudeAsync(ClaudeCliOptions opt, string prompt, CancellationToken ct) =>
+        ClaudeCli.AskAsync(opt, prompt, PlanSchema, opt.AllowedTools, TimeSpan.FromSeconds(opt.TimeoutSeconds), ct);
 }
 
 public static class ClaudeMealWriterExtensions
