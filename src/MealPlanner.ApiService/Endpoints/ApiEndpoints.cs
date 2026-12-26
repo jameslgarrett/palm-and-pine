@@ -31,7 +31,8 @@ public static class ApiEndpoints
     public sealed record ApplianceDto(string Name);
     public sealed record ProfileDto(bool LowCarb, bool IncludeLunch, bool IncludeBreakfast,
         bool StoreBrandByDefault, string[] Dislikes, string[] Appliances, string? Notes, string? SalesAdUrl, string[] PantryStaples);
-    public sealed record MeUpdateDto(string? FirstName, string? LastName, string? Email);
+    /// <param name="IsOfDrinkingAge">21 or older, for their own card under Family Members. Left out, it stays as it is, and so do the notes.</param>
+    public sealed record MeUpdateDto(string? FirstName, string? LastName, string? Email, bool? IsOfDrinkingAge = null, string? DrinkNotes = null);
     public sealed record DiningOutDto(string Date, bool DiningOut);
     public sealed record SwapDto(Guid RecipeId);
     public sealed record ManualPlanDto(string WeekStart, ManualEntryDto[] Entries);
@@ -52,6 +53,12 @@ public static class ApiEndpoints
         var uid = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
         return uid is null ? null : await db.Members.FirstOrDefaultAsync(m => m.IdentityUserId == uid);
     }
+
+    /// <summary>
+    /// What Your Profile shows of the signed-in person's own card: whether they are 21, and their drink notes. It is the card
+    /// in this household, the one Family Members shows. Null: no household, so no card.
+    /// </summary>
+    private static object? OwnDrinks(HouseholdMember? card) => card is null ? null : new { card.IsOfDrinkingAge, card.DrinkNotes };
 
     // Ordering opens ~a week before the cooking week — past/current/next week only (prevents far-ahead orders → food waste).
     private static bool IsOrderable(DateOnly weekStart) =>
@@ -169,10 +176,11 @@ public static class ApiEndpoints
         var account = app.MapGroup("/api").RequireAuthorization();
         var api = app.MapGroup("/api").RequireHousehold();
 
-        account.MapGet("/me", async (ITenantContext tenant, HttpContext ctx, UserManager<AppUser> users) =>
+        account.MapGet("/me", async (ITenantContext tenant, HttpContext ctx, UserManager<AppUser> users, AppDbContext db) =>
         {
             var userId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
             var user = userId is null ? null : await users.FindByIdAsync(userId);
+            var card = await CurrentMemberAsync(ctx, db);
             return Results.Ok(new
             {
                 tenantId = tenant.TenantId,
@@ -182,11 +190,12 @@ public static class ApiEndpoints
                 isAdmin = user?.IsAdmin ?? false,
                 firstName = user?.FirstName,
                 lastName = user?.LastName,
+                drinks = OwnDrinks(card),
             });
         });
 
-        // Update the signed-in user's own profile: name + email.
-        account.MapPut("/me", async (HttpContext ctx, UserManager<AppUser> users, MeUpdateDto dto) =>
+        // Update the signed-in user's own profile: name + email, and what they drink.
+        account.MapPut("/me", async (HttpContext ctx, UserManager<AppUser> users, AppDbContext db, MeUpdateDto dto) =>
         {
             var userId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (userId is null) return Results.Unauthorized();
@@ -198,6 +207,15 @@ public static class ApiEndpoints
             var updateResult = await users.UpdateAsync(user);
             if (!updateResult.Succeeded) return Results.BadRequest(updateResult.Errors.Select(e => e.Description));
 
+            // Kept in one place: their own card, where the rest of the household sees it and the drinks are chosen from.
+            var card = await CurrentMemberAsync(ctx, db);
+            if (card is not null && (dto.IsOfDrinkingAge is not null || dto.DrinkNotes is not null))
+            {
+                card.IsOfDrinkingAge = dto.IsOfDrinkingAge ?? card.IsOfDrinkingAge;
+                card.DrinkNotes = dto.DrinkNotes is { } notes ? GuestWords.Tidy(notes, GuestWords.MaxNotesLength) : card.DrinkNotes;
+                await db.SaveChangesAsync();
+            }
+
             var newEmail = dto.Email?.Trim();
             if (!string.IsNullOrWhiteSpace(newEmail) && !string.Equals(newEmail, user.Email, StringComparison.OrdinalIgnoreCase))
             {
@@ -206,7 +224,7 @@ public static class ApiEndpoints
                 await users.SetUserNameAsync(user, newEmail);   // username == email in this app
                 await users.UpdateAsync(user);
             }
-            return Results.Ok(new { user.FirstName, user.LastName, user.Email });
+            return Results.Ok(new { user.FirstName, user.LastName, user.Email, drinks = OwnDrinks(card) });
         });
 
         account.MapPut("/me/photo", async (HttpContext ctx, UserManager<AppUser> users, PhotoDto dto) =>

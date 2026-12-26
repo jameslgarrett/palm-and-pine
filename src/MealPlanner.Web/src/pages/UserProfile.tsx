@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth'
-import { api } from '../api'
+import { api, type Drinks } from '../api'
+import { DrinkFields } from '../preferences'
 import { Spinner } from '../Spinner'
 import { Group, Page } from '../ui'
 import NotificationSettings from '../NotificationSettings'
@@ -18,6 +19,7 @@ export default function UserProfile() {
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
+  const [drinks, setDrinks] = useState<Drinks | null>(null) // on their card under Family Members. Null: no household, so no card
   const [loaded, setLoaded] = useState(false) // saving before that would erase the name
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
@@ -26,6 +28,7 @@ export default function UserProfile() {
   useEffect(() => {
     api.me().then((m) => {
       setFirstName(m.firstName ?? ''); setLastName(m.lastName ?? ''); setEmail(m.email ?? '')
+      setDrinks(m.drinks)
       setLoaded(true)
     }).catch(() => setErr('Could not load your profile. Reload this page to try again.'))
   }, [])
@@ -41,7 +44,7 @@ export default function UserProfile() {
   async function save() {
     setSaving(true); setMsg(''); setErr('')
     try {
-      await api.updateMe(firstName.trim(), lastName.trim(), email.trim())
+      setDrinks((await api.updateMe(firstName.trim(), lastName.trim(), email.trim(), drinks)).drinks) // as it was saved: tidied, and no longer than fits
       await auth.refresh()
       setMsg('Saved'); setTimeout(() => setMsg(''), 2500)
     } catch {
@@ -69,6 +72,13 @@ export default function UserProfile() {
         <Row label="Last Name"><input value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>
         <Row label="Email"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>
       </Group>
+
+      {drinks && (
+        <Group title="What You Drink" footer="The same as on your card under Family Members, where everyone in the household sees it.">
+          <DrinkFields who="you" ofAge={drinks.isOfDrinkingAge} onOfAge={(isOfDrinkingAge) => setDrinks({ ...drinks, isOfDrinkingAge })}
+            notes={drinks.drinkNotes} onNotes={(drinkNotes) => setDrinks({ ...drinks, drinkNotes })} />
+        </Group>
+      )}
 
       <div className="space-y-2">
         <button type="button" onClick={save} disabled={saving || !loaded} className="btn min-h-13 w-full bg-tint-fill text-white">{saving && <Spinner />}{saving ? 'Saving…' : 'Save Profile'}</button>

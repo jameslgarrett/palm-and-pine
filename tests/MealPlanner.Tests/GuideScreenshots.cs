@@ -191,6 +191,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await CaptureDrinksAsync(page);
 
         await OpenAsync(page, "/me", "Your Profile");
+        await Assertions.Expect(page.GetByLabel("Drink Notes")).ToHaveValueAsync("Dry whites, no rum");   // what the card under Family Members says
         await SaveAsync(page, "profile");
         await CaptureNotificationsAsync(page);
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Change Password" }));
