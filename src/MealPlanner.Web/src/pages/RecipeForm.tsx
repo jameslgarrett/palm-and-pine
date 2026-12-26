@@ -195,7 +195,7 @@ export default function RecipeForm() {
           <AddButton onClick={addIngredient}>Add Ingredient</AddButton>
         </Group>
 
-        <Group title="Steps" footer="Minutes are optional. Cook mode shows them next to the step.">
+        <Group title="Steps" footer="Minutes are optional. While you cook, the step has a timer for them, or for the times in its text.">
           {form.steps.map((s, n) => (
             <div key={s.key} className="grid grid-cols-[1fr_auto] gap-2 px-4 py-3">
               <textarea value={s.text} onChange={(e) => changeStep(s.key, { text: e.target.value })} rows={2} maxLength={4000}

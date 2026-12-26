@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, type Ingredient, type MealBatch, type Recipe } from '../api'
 import { FoodImage } from '../foodImage'
 import { scaleAmount, timesLabel } from '../scaleAmount'
-import { fmtMins } from '../time'
+import { fmtMins, timesIn } from '../time'
+import { Timers } from '../Timers'
+import { isSame, useTimers } from '../cookingTimers'
 import { PrintActions } from '../PrintActions'
 import { CookedDays } from '../CookedDays'
 import { CookOnHomeView } from '../CookOnHomeView'
@@ -26,6 +28,7 @@ export default function CookMode() {
   const [batch, setBatch] = useState<MealBatch | null>(null)
   const [chosenScale, setScale] = useState<number | null>(null)
   const [jsonLd, setJsonLd] = useState('')
+  const { timers, start, stop } = useTimers()
 
   useEffect(() => {
     if (!id) return
@@ -81,6 +84,7 @@ export default function CookMode() {
 
   if (idx > 0) {
     const step = steps[idx - 1]
+    const times = step ? timesIn(step).map((minutes) => ({ recipeId: r.id, step: idx, minutes })).filter((t) => !timers.some((other) => isSame(t, other))) : []
     return (
       <>
         {data}
@@ -97,8 +101,17 @@ export default function CookMode() {
           </div>
           <section aria-live="polite" className="flex-1 py-4 wide:min-h-72 short:py-1">
             <p className="text-[1.75rem] leading-snug font-semibold text-pretty short:text-[1.5rem]">{step?.text}</p>
-            {step?.timerMinutes ? <p className="mt-3 inline-flex items-center gap-1.5 font-medium text-orange"><Icon name="timer" />{step.timerMinutes} min</p> : null}
+            {times.length > 0 && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {times.map(({ minutes }) => (
+                  <button key={minutes} type="button" onClick={() => start({ recipeId: r.id, recipe: r.name, step: idx, minutes })} className="btn bg-fill text-orange">
+                    <Icon name="timer" />Start {fmtMins(minutes)} Timer
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
+          <Timers recipeId={r.id} timers={timers} onStop={stop} />
           <div className="grid grid-cols-2 gap-3">
             <button type="button" onClick={() => setIdx(idx - 1)} className="btn min-h-13 bg-fill">Back</button>
             <button type="button" onClick={() => setIdx(idx >= total - 1 ? 0 : idx + 1)} className="btn min-h-13 bg-tint-fill text-white">{idx >= total - 1 ? 'Done' : 'Next'}</button>
@@ -136,6 +149,8 @@ export default function CookMode() {
           </div>
         </div>
       </header>
+
+      <Timers recipeId={r.id} timers={timers} onStop={stop} />
 
       <div ref={ingredientsRef} className="scroll-mt-4 space-y-5 wide:scroll-mt-20 print:hidden">
         <div className="flex items-center justify-between gap-3">

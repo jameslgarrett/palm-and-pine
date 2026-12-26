@@ -110,6 +110,83 @@ public sealed class CookingWebTests(MealPlannerApp app)
         await Assertions.Expect(page.GetByText("Next 14 Days")).ToBeHiddenAsync();
     }
 
+    /// <summary>The browser's clock is moved on by hand, and the page counts its tones and whether it holds the screen on.</summary>
+    [Fact]
+    public async Task Timers_count_down_and_ring_while_a_recipe_is_open()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var chicken = await RecipeEditingTests.AddAsync(alex, new("Timed Chicken")
+        {
+            Steps = [new("Roast 25-30 minutes, then rest it for 1/2 hour."), new("Stir every 5 minutes."), new("Fry the skin.", 4), new("Braise 1 1/2 hours.")],
+        });
+        var rice = await RecipeEditingTests.AddAsync(alex, new("Timed Rice") { Steps = [new("Steam 12 minutes.")] });
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await page.Context.AddInitScriptAsync("""
+            window.tones = 0; window.held = 0
+            const start = OscillatorNode.prototype.start
+            OscillatorNode.prototype.start = function (...at) { window.tones++; return start.apply(this, at) }
+            navigator.wakeLock.request = async () => { window.held++; return { release: async () => { window.held-- } } }
+            """);
+        await page.Clock.InstallAsync();
+        var (next, timers) = (page.GetByRole(AriaRole.Button, new() { Name = "Next" }), page.GetByRole(AriaRole.Region, new() { Name = "Timers" }));
+        var starts = page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Start .* Timer$") });
+        ILocator Left(string of) => timers.GetByRole(AriaRole.Listitem).Filter(new() { HasText = of }).GetByRole(AriaRole.Timer);
+
+        // A step offers a timer for each time its text names, or for the minutes saved with it.
+        await page.GotoAsync($"/cook/{chicken}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Start Cooking" }).ClickAsync();
+        await Assertions.Expect(starts).ToHaveTextAsync(["Start 25 min Timer", "Start 30 min Timer"]);
+        await Browser.SaveStepAsync(page, "timer-1-step-with-two-times");
+        await starts.First.ClickAsync();
+        await Assertions.Expect(starts).ToHaveTextAsync(["Start 30 min Timer"]);
+        await next.ClickAsync();
+        await Assertions.Expect(starts).ToHaveCountAsync(0);
+        await next.ClickAsync();
+        await Assertions.Expect(starts).ToHaveTextAsync(["Start 4 min Timer"]);
+        await starts.ClickAsync();
+        await next.ClickAsync();
+        await Assertions.Expect(starts).ToHaveTextAsync(["Start 1h 30m Timer"]);
+
+        // Both go on while other steps, the ingredients and another recipe are on screen, and when the page is loaded anew.
+        await page.Clock.FastForwardAsync("01:30");
+        await Assertions.Expect(Left("Step 1")).ToHaveTextAsync(new Regex(@"^23:(30|2\d)$"));
+        await Assertions.Expect(Left("Step 3")).ToHaveTextAsync(new Regex(@"^2:(30|2\d)$"));
+        Assert.True(await page.EvaluateAsync<bool>("window.held === 1 && window.tones === 0"));
+        Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= innerWidth"), "The timers make the page wider than the screen.");
+        await Browser.SaveStepAsync(page, "timer-2-two-are-running");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Close steps" }).ClickAsync();
+        await Assertions.Expect(Left("Step 1")).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(page, "timer-3-with-the-ingredients");
+        await page.GotoAsync($"/cook/{rice}");
+        await Assertions.Expect(Left("Step 3 of Timed Chicken")).ToHaveTextAsync(new Regex(@"^2:[0-2]\d$"));
+        await page.GetByRole(AriaRole.Button, new() { Name = "Start Cooking" }).ClickAsync();
+
+        // The first one is over. It rings until somebody stops it, and the other goes on.
+        await page.Clock.FastForwardAsync("02:31");
+        await Assertions.Expect(timers.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Step 3 of Timed Chicken is Done");
+        Assert.True(await page.EvaluateAsync<int>("window.tones") >= 3);
+        await Browser.SaveStepAsync(page, "timer-4-done");
+        await timers.GetByRole(AriaRole.Button, new() { Name = "Stop the 4 min timer of step 3 of Timed Chicken" }).ClickAsync();
+        await Assertions.Expect(timers.GetByRole(AriaRole.Listitem)).ToHaveCountAsync(1);
+        var tones = await page.EvaluateAsync<int>("window.tones");
+        await page.Clock.RunForAsync("00:10");
+        Assert.Equal(tones, await page.EvaluateAsync<int>("window.tones"));
+
+        // Whoever comes back later sees how long ago it was. It is quiet by then, and the screen may turn off.
+        await page.GotoAsync("/");
+        await page.Clock.FastForwardAsync("28:00");
+        await page.GotoAsync($"/cook/{chicken}");
+        await Assertions.Expect(timers).ToContainTextAsync(new Regex(@"25 min, done \d min ago"));
+        Assert.True(await page.EvaluateAsync<bool>("window.held === 0 && window.tones === 0"));
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await Browser.SaveStepAsync(page, "timer-5-done-a-while-ago-dark");
+        await timers.GetByRole(AriaRole.Button, new() { Name = "Stop the 25 min timer of step 1" }).ClickAsync();
+        await Assertions.Expect(timers).ToHaveCountAsync(0);
+    }
+
     /// <summary>With a photo as a phone makes it: large, on its side, and with data about the camera in it.</summary>
     [Fact]
     public async Task A_recipe_gets_a_photo_of_your_own()

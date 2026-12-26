@@ -41,7 +41,7 @@ export function signOut() {
 /** The server no longer accepts this sign-in. */
 export function endSignIn() {
   // The refresh token goes first, so that a tab that is renewing right now sees that it must not save.
-  for (const key of ['refreshToken', 'tokenExpires', 'token']) localStorage.removeItem(key)
+  for (const key of ['refreshToken', 'tokenExpires', 'token', 'timers']) localStorage.removeItem(key)
   signInEvents.dispatchEvent(new Event('ended'))
 }
 
