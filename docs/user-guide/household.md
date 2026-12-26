@@ -186,7 +186,7 @@ The app sends no email, so a [master admin](#master-admin) helps:
 
 1. The admin opens **Master Admin** (`/admin`), types your email under **Forgotten Password** and taps **Make Link**.
 2. They send you the link. It works once, for a day, and a newer one replaces it.
-3. You open it, choose a new password and are signed in. Your other devices are signed out within an hour.
+3. You open it (`/new-password`), choose a new password and are signed in. Your other devices are signed out within an hour.
 
 **Send the link only to the person it is for.** Whoever opens it can use their account. Like an invitation, it opens at home, or
 wherever the app has an [address](../remote-access.md).
