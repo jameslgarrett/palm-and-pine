@@ -46,4 +46,39 @@ public sealed class CookingWebTests(MealPlannerApp app)
         await Assertions.Expect(page.GetByText("Serves 2")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("For Monday dinner")).ToBeHiddenAsync();
     }
+
+    [Fact]
+    public async Task A_recipe_shows_when_it_was_cooked_and_takes_corrections()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var recipe = await RecipeEditingTests.AddAsync(alex, new("Sunday Soup") { Steps = [new("Simmer it.")] });
+        var lastWeek = seeded.WeekStart.AddDays(-7);
+        await ApiTests.CreatePlanAsync(alex, lastWeek, (0, recipe), (2, recipe), (4, recipe), (6, recipe));
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+
+        await page.GotoAsync("/recipes");
+        await Assertions.Expect(page.GetByText($"Cooked 4× · last {lastWeek.AddDays(6):M/d/yyyy}")).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(page, "cooked-1-recipes");
+
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new("Sunday Soup") }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Cooked 4 Times" })).ToBeVisibleAsync();
+        await Assertions.Expect(Day(0)).ToBeHiddenAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Show All" }).ClickAsync();
+        await Assertions.Expect(Day(0)).ToBeVisibleAsync();
+        await Day(6).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Cooked 3 Times" })).ToBeVisibleAsync();
+
+        await page.GetByLabel("Day you cooked it").FillAsync($"{lastWeek.AddDays(5):yyyy-MM-dd}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "We Cooked It" }).ClickAsync();
+        await Assertions.Expect(Day(5)).ToBeVisibleAsync();
+        await Browser.SaveWholePageAsync(page, "cooked-2-corrected");
+
+        await page.GotoAsync("/recipes");
+        await Assertions.Expect(page.GetByText($"Cooked 4× · last {lastWeek.AddDays(5):M/d/yyyy}")).ToBeVisibleAsync();
+
+        ILocator Day(int day) => page.GetByRole(AriaRole.Button, new() { NameRegex = new($"^Not cooked on {lastWeek.AddDays(day):dddd, MMM d}(, |$)") });
+    }
 }

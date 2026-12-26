@@ -2,7 +2,7 @@ using MealPlanner.Domain.Seeding;
 
 namespace MealPlanner.Tests;
 
-/// <summary>How much is cooked and bought for the people who are home, from the plan to the grocery list.</summary>
+/// <summary>How much is cooked and bought for the people who are home, from the plan to the grocery list, and what was cooked.</summary>
 public sealed class CookingTests(MealPlannerApp app)
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
@@ -69,6 +69,65 @@ public sealed class CookingTests(MealPlannerApp app)
 
         Assert.Equal(HttpStatusCode.OK, (await them.GetAsync($"/api/meals/{meal}/batch", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await me.GetAsync($"/api/meals/{meal}/batch", Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Past_meals_count_as_cooked_and_can_be_corrected()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var (soup, curry) = (await RecipeAsync("Soup"), await RecipeAsync("Curry"));
+        var lastWeek = seeded.WeekStart.AddDays(-7);
+        await ApiTests.CreatePlanAsync(alex, lastWeek, (0, soup), (1, curry), (2, soup));
+        await ApiTests.CreatePlanAsync(alex, seeded.WeekStart.AddDays(7), (0, soup));   // still to come
+
+        Assert.Equal((2, lastWeek.AddDays(2)), await CookedAsync("Soup"));
+        Assert.Equal((1, lastWeek.AddDays(1)), await CookedAsync("Curry"));
+
+        Assert.Equal([lastWeek], await SayAsync(soup, lastWeek.AddDays(2), cooked: false));
+        Assert.Equal([lastWeek.AddDays(3), lastWeek], await SayAsync(soup, lastWeek.AddDays(3), cooked: true));
+        Assert.Equal((2, lastWeek.AddDays(3)), await CookedAsync("Soup"));
+
+        // The filter asks for any day it was cooked, not only the last one.
+        Assert.Equal(["Curry", "Soup"], await NamesAsync(lastWeek, lastWeek.AddDays(1)));
+        Assert.Equal(["Soup"], await NamesAsync(lastWeek.AddDays(2), lastWeek.AddDays(6)));
+        Assert.Equal(["Soup"], await NamesAsync(lastWeek, lastWeek));
+
+        var tomorrow = await alex.PutAsJsonAsync($"/api/recipes/{soup}/cooked/{DateTime.UtcNow.AddDays(1):yyyy-MM-dd}", new { cooked = true }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, tomorrow.StatusCode);
+
+        // Deleting the recipe takes its days with it.
+        (await alex.DeleteAsync($"/api/recipes/{soup}?removeMeals=true", Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await alex.GetAsync($"/api/recipes/{soup}/cooked", Ct)).StatusCode);
+
+        Task<Guid> RecipeAsync(string name) => RecipeEditingTests.AddAsync(alex, new(name) { Steps = [new("Cook it.")] });
+        async Task<(int, DateOnly?)> CookedAsync(string name)
+        {
+            var recipe = Assert.Single((await alex.GetFromJsonAsync<JsonElement>($"/api/recipes?query={name}", Ct)).EnumerateArray());
+            return (recipe.GetProperty("timesCooked").GetInt32(), DateOnly.Parse(recipe.GetProperty("lastCooked").GetString()!));
+        }
+        async Task<DateOnly[]?> SayAsync(Guid recipe, DateOnly day, bool cooked)
+        {
+            var answer = await alex.PutAsJsonAsync($"/api/recipes/{recipe}/cooked/{day:yyyy-MM-dd}", new { cooked }, Ct);
+            return await answer.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<DateOnly[]>(Ct);
+        }
+        async Task<string?[]> NamesAsync(DateOnly from, DateOnly to) =>
+            [.. (await alex.GetFromJsonAsync<JsonElement>($"/api/recipes?cookedFrom={from:yyyy-MM-dd}&cookedTo={to:yyyy-MM-dd}", Ct))
+                .EnumerateArray().Select(r => r.GetProperty("name").GetString())];
+    }
+
+    [Fact]
+    public async Task Another_households_cooking_cant_be_seen_or_changed()
+    {
+        var (theirs, mine) = (await app.SeedAsync(Scenario.PlannedWeek), await app.SeedAsync(Scenario.PlannedWeek));
+        using var them = await app.SignInAsync(theirs.Email, theirs.Password);
+        using var me = await app.SignInAsync(mine.Email, mine.Password);
+        var recipe = await RecipeEditingTests.AddAsync(them, new("Family Secret") { Steps = [new("Cook it.")] });
+
+        Assert.Equal(HttpStatusCode.NotFound, (await me.GetAsync($"/api/recipes/{recipe}/cooked", Ct)).StatusCode);
+        var said = await me.PutAsJsonAsync($"/api/recipes/{recipe}/cooked/{mine.WeekStart.AddDays(-1):yyyy-MM-dd}", new { cooked = true }, Ct);
+        Assert.Equal(HttpStatusCode.NotFound, said.StatusCode);
+        Assert.Empty((await them.GetFromJsonAsync<DateOnly[]>($"/api/recipes/{recipe}/cooked", Ct))!);
     }
 
     internal static Guid Meal(JsonElement plan, string slot) =>

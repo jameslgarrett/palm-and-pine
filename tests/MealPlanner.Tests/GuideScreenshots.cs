@@ -246,6 +246,8 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
             Servings = 2, PrepMinutes = 15, CookMinutes = 30, Steps = [new("Simmer everything until the lentils are soft.")],
             Ingredients = [new("Lentils", "1 cup", "PantryDry"), new("Vegetable broth", "4 cups", "PantryDry"), new("Carrots", "2", "Produce"), new("Onion", "1", "Produce")],
         });
+        await ApiTests.CreatePlanAsync(alex, monday.AddDays(-21), (3, "Dinner", stew));
+        await ApiTests.CreatePlanAsync(alex, monday.AddDays(-14), (1, "Dinner", stew));
         await ApiTests.CreatePlanAsync(alex, monday, (0, "Dinner", stew), (1, "Lunch", stew));
         await app.ExecuteSqlAsync("""UPDATE "MealPlanEntries" SET "IsLeftover" = true WHERE "RecipeId" = $1 AND "Date" = $2""", stew, monday.AddDays(1));
 
@@ -255,6 +257,8 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByText("For Monday dinner").WaitForAsync();
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Ingredients" }));
         await SaveAsync(page, "planned-amounts");
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Cooked 2 Times" }));
+        await SaveAsync(page, "cooked-days");
         await page.Context.CloseAsync();
     }
 

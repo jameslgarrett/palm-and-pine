@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
 
@@ -12,7 +13,7 @@ public static class RecipeTools
     public sealed record RecipeIngredientInput(string Name, string? Amount, string Category);
 
     [McpServerTool(Name = "search_recipes"), Description("Search the saved recipe library by name or tag. ALWAYS try this before searching the web — saved recipes are instant.")]
-    public static async Task<object> SearchRecipes(AppDbContext db,
+    public static async Task<object> SearchRecipes(AppDbContext db, IConfiguration settings,
         [Description("Text to match in the recipe name (optional)")] string? query = null,
         [Description("Tag to filter by, e.g. 'crockpot' (optional)")] string? tag = null)
     {
@@ -22,9 +23,15 @@ public static class RecipeTools
         if (!string.IsNullOrWhiteSpace(tag))
             q = q.Where(r => r.Tags.Contains(tag));
 
-        return await q.OrderByDescending(r => r.LastCookedAt)
-            .Select(r => new { id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, tags = r.Tags, r.TimesCooked })
-            .Take(50).ToListAsync();
+        var cooked = await db.CookedDaysAsync(KitchenClock.Today(settings[KitchenClock.Setting]));
+        return (await q.OrderBy(r => r.Name)
+                .Select(r => new { r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.Tags }).ToListAsync())
+            .Select(r => new
+            {
+                id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, tags = r.Tags,
+                timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
+            })
+            .OrderByDescending(r => r.lastCooked).Take(50);
     }
 
     [McpServerTool(Name = "get_recipe"), Description("Get a saved recipe's full ingredients and steps by id.")]

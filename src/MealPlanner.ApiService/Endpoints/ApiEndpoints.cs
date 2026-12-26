@@ -6,6 +6,7 @@ using MealPlanner.ApiService.Shopping;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 using MealPlanner.Domain.Seeding;
 using MealPlanner.Domain.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -22,6 +23,7 @@ public static class ApiEndpoints
     public sealed record RefineDto(string Feedback);
     public sealed record MemberDto(string Name, string? Email, string[] Likes, string[] Dislikes, string[] DietaryRestrictions);
     public sealed record AwayDto(string Date);
+    public sealed record CookedDto(bool Cooked);
     public sealed record PhotoDto(string? Photo);
     public sealed record ApplianceDto(string Name);
     public sealed record ProfileDto(bool LowCarb, bool IncludeLunch, bool IncludeBreakfast,
@@ -292,8 +294,8 @@ public static class ApiEndpoints
             Results.Ok(await db.Staples.AsNoTracking().Where(s => s.IsActive)
                 .OrderBy(s => s.Category).ThenBy(s => s.Name).ToListAsync()));
 
-        // Recipe library — browse/search/filter by name, tag, primary protein, total time (prep + cook), last-cooked range, favorited-by.
-        api.MapGet("/recipes", async (AppDbContext db, string? query, string? tag, string? protein,
+        // Recipe library — browse/search/filter by name, tag, primary protein, total time (prep + cook), days it was cooked, favorited-by.
+        api.MapGet("/recipes", async (AppDbContext db, IConfiguration cfg, string? query, string? tag, string? protein,
             int? maxMinutes, DateOnly? cookedFrom, DateOnly? cookedTo, Guid? favoritedBy) =>
         {
             // Leftovers are plan entries now, not library recipes — never show legacy "(Leftovers)" rows.
@@ -302,16 +304,43 @@ public static class ApiEndpoints
             if (!string.IsNullOrWhiteSpace(tag)) q = q.Where(r => r.Tags.Contains(tag));
             if (!string.IsNullOrWhiteSpace(protein)) q = q.Where(r => r.PrimaryProtein == protein);
             if (maxMinutes is { } mm and > 0) q = q.Where(r => r.PrepMinutes + r.CookMinutes > 0 && r.PrepMinutes + r.CookMinutes <= mm);
-            if (cookedFrom is { } cf) q = q.Where(r => r.LastCookedAt != null && r.LastCookedAt >= new DateTimeOffset(cf.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
-            if (cookedTo is { } cto) q = q.Where(r => r.LastCookedAt != null && r.LastCookedAt < new DateTimeOffset(cto.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
+            var cooked = await db.CookedDaysAsync(KitchenClock.Today(cfg[KitchenClock.Setting]));
+            if (cookedFrom is not null || cookedTo is not null)
+            {
+                var between = cooked.Where(r => r.Any(day => day >= (cookedFrom ?? day) && day <= (cookedTo ?? day))).Select(r => r.Key).ToList();
+                q = q.Where(r => between.Contains(r.Id));
+            }
             if (favoritedBy is { } fb) q = q.Where(r => db.RecipeFavorites.Any(f => f.RecipeId == r.Id && f.MemberId == fb));
-            return Results.Ok(await q.OrderBy(r => r.Name)
+            return Results.Ok((await q.OrderBy(r => r.Name)
                 .Select(r => new
                 {
-                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.TimesCooked, r.LastCookedAt, r.SourceUrl, r.ImageUrl,
+                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl,
                     favoritedBy = db.RecipeFavorites.Where(f => f.RecipeId == r.Id).Select(f => f.Member!.Name).ToList(),
                 })
-                .ToListAsync());
+                .ToListAsync())
+                .Select(r => new
+                {
+                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.favoritedBy,
+                    timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
+                }));
+        });
+
+        // The days a recipe was cooked, the latest first.
+        api.MapGet("/recipes/{id:guid}/cooked", async (AppDbContext db, IConfiguration cfg, Guid id, CancellationToken ct) =>
+            await db.Recipes.AnyAsync(r => r.Id == id, ct)
+                ? Results.Ok((await db.CookedDaysAsync(KitchenClock.Today(cfg[KitchenClock.Setting]), id, ct))[id]) : Results.NotFound());
+
+        // Say that it was cooked on a day it wasn't planned for, or wasn't on one it was.
+        api.MapPut("/recipes/{id:guid}/cooked/{date}", async (AppDbContext db, IConfiguration cfg, Guid id, DateOnly date, CookedDto dto, CancellationToken ct) =>
+        {
+            var today = KitchenClock.Today(cfg[KitchenClock.Setting]);
+            if (date > today) return Results.BadRequest("That day is still to come.");
+            if (!await db.Recipes.AnyAsync(r => r.Id == id, ct)) return Results.NotFound();
+            var said = await db.CookedDays.FirstOrDefaultAsync(c => c.RecipeId == id && c.Date == date, ct);
+            if (said is null) db.CookedDays.Add(said = new() { RecipeId = id, Date = date });
+            said.WasCooked = dto.Cooked;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok((await db.CookedDaysAsync(today, id, ct))[id]);
         });
 
         // Recipe ids the current user's member has favorited (to render filled hearts).

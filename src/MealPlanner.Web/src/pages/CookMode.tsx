@@ -5,6 +5,7 @@ import { FoodImage } from '../foodImage'
 import { scaleAmount, timesLabel } from '../scaleAmount'
 import { fmtMins } from '../time'
 import { PrintActions } from '../PrintActions'
+import { CookedDays } from '../CookedDays'
 import { CookOnHomeView } from '../CookOnHomeView'
 import { Icon } from '../Icon'
 import { Group, Note, Segmented } from '../ui'
@@ -172,6 +173,7 @@ export default function CookMode() {
             View Original Recipe<Icon name="open" />
           </a>
         )}
+        <CookedDays recipeId={r.id} />
         <CookOnHomeView recipeId={r.id} name={r.name} />
       </div>
       {paper}

@@ -151,7 +151,7 @@ export type Tenant = { id: string; name: string; subdomain: string; isActive: bo
 export type RecipeSummary = {
   id: string; name: string; prepMinutes: number; cookMinutes: number; isLowCarb: boolean
   tags: string[]; timesCooked: number; sourceUrl?: string | null
-  imageUrl?: string | null; primaryProtein?: string | null; lastCookedAt?: string | null
+  imageUrl?: string | null; primaryProtein?: string | null; lastCooked?: string | null
   favoritedBy?: string[]
 }
 export type RecipeFilters = { query?: string; tag?: string; protein?: string; maxMinutes?: number; cookedFrom?: string; cookedTo?: string; favoritedBy?: string }
@@ -244,6 +244,9 @@ export const api = {
   recipeMeals: (id: string) => http<RecipeMeal[]>(`/recipes/${id}/meals`),
   deleteRecipe: (id: string, removeMeals: boolean) => http(`/recipes/${id}?removeMeals=${removeMeals}`, { method: 'DELETE' }),
   recipeJsonLd: (id: string) => http<object>(`/recipes/${id}/jsonld`),
+  cookedDays: (id: string) => http<string[]>(`/recipes/${id}/cooked`),
+  sayCooked: (id: string, date: string, cooked: boolean) =>
+    http<string[]>(`/recipes/${id}/cooked/${date}`, { method: 'PUT', body: JSON.stringify({ cooked }) }),
   mealBatch: (mealId: string) => http<MealBatch>(`/meals/${mealId}/batch`),
   kitchenLink: () => http<KitchenLink>('/kitchen-link'),
   createKitchenLink: () => http<KitchenLink>('/kitchen-link', { method: 'POST' }),   // also replaces an existing link
