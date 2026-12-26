@@ -36,9 +36,26 @@ times, servings, ingredients and steps. Check it, change what you like, and tap 
 - An earlier version saved some proteins wrong, such as pork for hamburgers. They are corrected once, when this version starts
   for the first time. Where you had picked another protein yourself, yours stays.
 - Enter after an ingredient's name starts the next ingredient.
-- You can't add a photo of your own. A recipe without a picture shows a food symbol that fits its name.
+- A recipe without a picture shows a food symbol that fits its name, or [a photo of your own](#use-your-own-photo).
 
 You can also ask [Claude Desktop](claude-desktop.md) to save a recipe.
+
+## Use your own photo
+
+<img src="images/own-photo.jpg" width="260" alt="A recipe's form with an own photo at the top, and Change Photo and Remove Photo below it"> <img src="images/own-photo-recipe.jpg" width="260" alt="The recipe with the own photo as its picture">
+
+When you add or change a recipe, tap **Add a Photo** at the top of the form. If the recipe has a picture from its web page, the
+button says **Use Your Own Photo**. Take a photo, or choose one that you have. On a computer you can also drop it there. Then tap
+**Save Recipe**.
+
+Your photo shows wherever the recipe does, also on the [kitchen display](kitchen-display.md). **Remove Photo** brings back the
+picture from the web page, if there was one.
+
+- **Where and when you took it isn't kept.** Phones often save that inside a photo. The app makes a smaller copy before it sends
+  the photo, and leaves it out.
+- **It is saved with the recipe,** in the app's own database, so it is in every [backup](backups.md) too.
+- **Its address can't be guessed.** Anyone who has the address of the photo can open it without signing in, because kitchen
+  screens have to. The address stops working when you change or remove the photo.
 
 ## Change or delete a recipe
 

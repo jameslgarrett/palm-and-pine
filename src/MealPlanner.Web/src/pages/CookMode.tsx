@@ -114,7 +114,7 @@ export default function CookMode() {
       {data}
       {/* Modeled on HomeView's own recipe screen: full photo, title at the bottom, two large buttons. */}
       <header className="relative -mx-4 h-[min(68svh,32rem)] overflow-hidden sm:mx-0 sm:mt-4 sm:rounded-[2rem] wide:mt-0 short:h-svh short:sm:mt-0 print:mx-0 print:h-64">
-        <FoodImage name={r.name} imageUrl={r.imageUrl} className="h-full" emojiClass="text-[9rem]" />
+        <FoodImage recipe={r} className="h-full" emojiClass="text-[9rem]" />
         <div className="absolute inset-x-4 top-4 flex justify-between print:hidden">
           <button type="button" onClick={close} aria-label="Back" className="icon-btn glass-photo"><Icon name="left" /></button>
           <span className="flex gap-2">

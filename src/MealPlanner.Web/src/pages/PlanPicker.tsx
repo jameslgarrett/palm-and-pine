@@ -114,7 +114,7 @@ export default function PlanPicker() {
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         {items.map((r) => (
           <button key={r.id} type="button" onClick={() => assign(r)} className="card relative flex flex-col overflow-hidden text-left">
-            <FoodImage name={r.name} imageUrl={r.imageUrl} className="h-32" emojiClass="text-6xl" />
+            <FoodImage recipe={r} className="h-32" emojiClass="text-6xl" />
             <span className="icon-btn glass absolute top-2 right-2 size-9 text-tint"><Icon name="plus" /></span>
             <div className="p-3">
               <div className="text-subhead font-semibold">{r.name}</div>

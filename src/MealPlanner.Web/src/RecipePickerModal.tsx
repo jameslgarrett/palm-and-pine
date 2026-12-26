@@ -56,7 +56,7 @@ export function RecipePickerModal({ title, onPick, onClose }: {
       <div className="grid auto-rows-max grid-cols-2 gap-3 overflow-y-auto px-4 pb-5 short:overflow-visible">
         {shown.map((r) => (
           <button key={r.id} type="button" onClick={() => onPick(r.id, r.name)} className="card flex flex-col overflow-hidden text-left">
-            <FoodImage name={r.name} imageUrl={r.imageUrl} className="h-24" emojiClass="text-4xl" />
+            <FoodImage recipe={r} className="h-24" emojiClass="text-4xl" />
             <div className="p-3">
               <div className="text-subhead font-semibold">{r.name}</div>
               <div className="text-footnote text-secondary">{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}</div>

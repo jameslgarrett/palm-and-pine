@@ -147,7 +147,7 @@ export default function Recipes() {
                 <Icon name="heart" filled={fav} />
               </button>
               <Link to={`/cook/${r.id}`} className="block">
-                <FoodImage name={r.name} imageUrl={r.imageUrl} className="h-36" emojiClass="text-6xl" />
+                <FoodImage recipe={r} className="h-36" emojiClass="text-6xl" />
                 <div className="space-y-0.5 p-3 text-footnote text-secondary">
                   <div className="text-body font-semibold text-label">{r.name}</div>
                   <div>{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}</div>

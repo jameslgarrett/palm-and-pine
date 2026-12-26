@@ -319,13 +319,13 @@ public static class ApiEndpoints
             return Results.Ok((await q.OrderBy(r => r.Name)
                 .Select(r => new
                 {
-                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl,
+                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl,
                     favoritedBy = db.RecipeFavorites.Where(f => f.RecipeId == r.Id).Select(f => f.Member!.Name).ToList(),
                 })
                 .ToListAsync())
                 .Select(r => new
                 {
-                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.favoritedBy,
+                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.favoritedBy,
                     timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
                 }));
         });
@@ -386,7 +386,7 @@ public static class ApiEndpoints
         // With ?force=true, also delete the plans that reference the deleted ones.
         api.MapDelete("/recipes/without-image", async (AppDbContext db, bool? force) =>
         {
-            var imageless = await db.Recipes.Where(r => r.ImageUrl == null && r.Origin != RecipeOrigin.Custom).Select(r => r.Id).ToListAsync();
+            var imageless = await db.Recipes.Where(r => r.ImageUrl == null && r.PhotoUrl == null && r.Origin != RecipeOrigin.Custom).Select(r => r.Id).ToListAsync();
             var plansDeleted = 0;
             if (force == true)
             {
@@ -456,10 +456,10 @@ public static class ApiEndpoints
                 : Results.NotFound());
 
         // schema.org Recipe data, which cook mode adds to its page so Safari can recognize the recipe.
-        api.MapGet("/recipes/{id:guid}/jsonld", async (AppDbContext db, Guid id) =>
+        api.MapGet("/recipes/{id:guid}/jsonld", async (AppDbContext db, HttpRequest request, Guid id) =>
             await db.Recipes.AsNoTracking().Include(r => r.Ingredients).Include(r => r.Steps)
                 .FirstOrDefaultAsync(r => r.Id == id) is { } r
-                ? Results.Content(RecipeJsonLd.Build(r), "application/ld+json") : Results.NotFound());
+                ? Results.Content(RecipeJsonLd.Build(r.WithOwnPhoto(request)), "application/ld+json") : Results.NotFound());
 
         // Meal history — filter by week (from) / recipe name; backs "review past meals + cook again".
         api.MapGet("/history", async (AppDbContext db, DateOnly? from, string? recipe) =>

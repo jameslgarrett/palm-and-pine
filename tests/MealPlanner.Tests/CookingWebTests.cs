@@ -1,9 +1,10 @@
+using System.Text.RegularExpressions;
 using MealPlanner.Domain.Seeding;
 using Microsoft.Playwright;
 
 namespace MealPlanner.Tests;
 
-/// <summary>What to cook, how much and on which evening, in a real browser.</summary>
+/// <summary>What to cook, how much, on which evening and what it looked like, in a real browser.</summary>
 public sealed class CookingWebTests(MealPlannerApp app)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -107,5 +108,89 @@ public sealed class CookingWebTests(MealPlannerApp app)
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Remove Choir" }).ClickAsync();
         await Assertions.Expect(page.GetByText("Next 14 Days")).ToBeHiddenAsync();
+    }
+
+    /// <summary>With a photo as a phone makes it: large, on its side, and with data about the camera in it.</summary>
+    [Fact]
+    public async Task A_recipe_gets_a_photo_of_your_own()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var photo = new FilePayload { Name = "dinner.jpg", MimeType = "image/jpeg", Buffer = await PretendPhoto.TakeAsync(browser) };
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var file = page.GetByLabel("Photo file");
+        var problem = page.GetByRole(AriaRole.Alert);
+        var save = page.GetByRole(AriaRole.Button, new() { Name = "Save Recipe" });
+
+        await page.GotoAsync("/recipes/new");
+        await page.GetByLabel("Name", new() { Exact = true }).FillAsync("Grandma's Lemon Chicken");
+        await file.SetInputFilesAsync(new FilePayload { Name = "notes.jpg", MimeType = "image/jpeg", Buffer = "Not a photo"u8.ToArray() });
+        await Assertions.Expect(problem).ToHaveTextAsync("This file could not be read as a photo. Try another one.");
+        await file.SetInputFilesAsync(photo);
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Remove Photo" })).ToBeVisibleAsync();
+        await Assertions.Expect(problem).ToHaveCountAsync(0);
+        await Browser.SaveStepAsync(page, "photo-1-chosen");
+
+        // The recipe arrives and its photo doesn't. Saving again must not add the recipe a second time.
+        await page.RouteAsync("**/api/recipes/*/photo", route => route.AbortAsync());
+        await save.ClickAsync();
+        await Assertions.Expect(problem).ToContainTextAsync("The recipe is saved, but not the change to its photo.");
+        await problem.ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "photo-2-not-sent-yet");
+        await page.UnrouteAsync("**/api/recipes/*/photo");
+        await save.ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Grandma's Lemon Chicken" })).ToBeVisibleAsync();
+        var picture = page.Locator("header img");
+        await Assertions.Expect(picture).ToHaveJSPropertyAsync("complete", true);
+        await Browser.SaveStepAsync(page, "photo-3-saved");
+        var recipes = await alex.GetFromJsonAsync<JsonElement>("/api/recipes?query=Grandma", Ct);
+        var saved = Assert.Single(recipes.EnumerateArray().ToArray());
+
+        // Upright, smaller, and nothing of the camera's is left in it.
+        Assert.Equal("1067 × 1600", await picture.EvaluateAsync<string>("i => `${i.naturalWidth} × ${i.naturalHeight}`"));
+        Assert.Equal(["blue", "brown"], await picture.EvaluateAsync<string[]>("""
+            i => {
+              const c = Object.assign(document.createElement('canvas'), { width: i.naturalWidth, height: i.naturalHeight }), p = c.getContext('2d')
+              p.drawImage(i, 0, 0)
+              return [20, i.naturalHeight - 20].map((y) => { const [r, , b] = p.getImageData(500, y, 1, 1).data; return b > r ? 'blue' : 'brown' })
+            }
+            """));
+        var kept = await alex.GetByteArrayAsync(saved.GetProperty("photoUrl").GetString(), Ct);
+        Assert.InRange(kept.Length, 10_000, 1_000_000);
+        Assert.Contains(PretendPhoto.Camera, System.Text.Encoding.Latin1.GetString(photo.Buffer));
+        Assert.DoesNotContain(PretendPhoto.Camera, System.Text.Encoding.Latin1.GetString(kept));
+        Assert.DoesNotContain("Exif", System.Text.Encoding.Latin1.GetString(kept));
+
+        // Dropped on a recipe that has a picture from its web page. Without the photo, that one shows again.
+        var fromPage = app.RecipeSite.Url("photo.svg");
+        var other = await RecipeEditingTests.AddAsync(alex, RecipeEditingTests.Recipe("Lemon Chicken from a Page") with { ImageUrl = fromPage });
+        await page.GotoAsync($"/recipes/edit/{other}");
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Use Your Own Photo" })).ToBeVisibleAsync();
+        var dropped = await page.EvaluateHandleAsync("""
+            photo => {
+              const files = new DataTransfer()
+              files.items.add(new File([Uint8Array.from(atob(photo), (c) => c.charCodeAt(0))], 'dinner.jpg', { type: 'image/jpeg' }))
+              return files
+            }
+            """, Convert.ToBase64String(photo.Buffer));
+        await page.GetByRole(AriaRole.Region, new() { Name = "Photo" }).DispatchEventAsync("drop", new { dataTransfer = dropped });
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Change Photo" })).ToBeVisibleAsync();
+        await save.ClickAsync();
+        await Assertions.Expect(picture).ToHaveAttributeAsync("src", new Regex("^/api/photos/"));
+        await page.GotoAsync("/recipes");
+        await Assertions.Expect(page.Locator("article img[src^='/api/photos/']")).ToHaveCountAsync(2);
+        await Browser.SaveStepAsync(page, "photo-4-recipes");
+
+        await page.GotoAsync($"/recipes/edit/{other}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove Photo" }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Region, new() { Name = "Photo" }).Locator("img")).ToHaveAttributeAsync("src", fromPage);
+        var asked = new TaskCompletionSource<string>();
+        page.Dialog += async (_, dialog) => { await dialog.DismissAsync(); asked.TrySetResult(dialog.Message); };
+        await page.GetByRole(AriaRole.Link, new() { Name = "Groceries" }).ClickAsync();
+        Assert.Equal("Leave without saving the photo?", await asked.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        await save.ClickAsync();
+        await Assertions.Expect(picture).ToHaveAttributeAsync("src", fromPage);
     }
 }

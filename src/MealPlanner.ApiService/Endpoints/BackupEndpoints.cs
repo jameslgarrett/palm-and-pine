@@ -9,7 +9,7 @@ namespace MealPlanner.ApiService.Endpoints;
 /// <summary>Backups of the whole database, for the master admin only: they hold every household and every account.</summary>
 public static class BackupEndpoints
 {
-    private const long LargestUpload = 1L << 30;   // 1 GB; photos of recipes are links, so even years of plans stay far below it
+    private const long LargestUpload = 1L << 30;   // 1 GB; a photo of a recipe takes about 0.3 MB, and years of plans take less than one photo each
 
     /// <param name="Missing">The Aspire parameters without a value. All four of them: Backblaze isn't set up.</param>
     /// <param name="Problem">Why Backblaze has no new backup, or why its list can't be read.</param>
