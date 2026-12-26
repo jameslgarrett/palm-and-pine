@@ -33,6 +33,11 @@ public static class PretendPhoto
         return [.. jpeg[..2], .. CameraData(), .. jpeg[2..]];
     }
 
+    /// <summary>
+    /// A file with the same parts and a picture of one made-up byte, for tests that look at what is kept and not at the photo.
+    /// </summary>
+    public static byte[] Small(byte picture) => [0xFF, 0xD8, .. CameraData(), 0xFF, 0xDA, 0, 2, picture, 0xFF, 0xD9];
+
     /// <summary>The block of data (Exif) a camera puts at the start of a JPEG.</summary>
     private static byte[] CameraData()
     {

@@ -1,3 +1,6 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
+
 namespace MealPlanner.Domain.Entities;
 
 /// <summary>
@@ -6,8 +9,17 @@ namespace MealPlanner.Domain.Entities;
 /// </summary>
 public sealed class RecipePhoto : TenantEntity
 {
+    public const int LargestFile = 5 << 20;   // 5 MB; the web app sends about a tenth of that
+    public const int TokenLength = 32;
+
     public Guid RecipeId { get; set; }
     public Recipe? Recipe { get; set; }
     public required string Token { get; set; }
     public required byte[] Jpeg { get; set; }
+
+    /// <summary>192 random bits, as 32 characters that can stand in an address.</summary>
+    public static string NewToken() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(24));
+
+    /// <summary>Where the API answers with the photo that has this token.</summary>
+    public static string AddressOf(string token) => $"/api/photos/{token}";
 }
