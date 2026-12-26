@@ -36,6 +36,9 @@
 | A voice or camera shortcut stopped adding items | It has to [sign in first](../apple-shortcut.md#first-in-both-shortcuts-sign-in), with your current password |
 | The phone can't open `http://<computer-name>.local:18115` | Use the same Wi-Fi as the computer, and allow Node through its firewall |
 | Claude Desktop can't reach Palm & Pine | Check that the app is running. If it is, your key was replaced or turned off: [connect it again](claude-desktop.md#connect-it) |
+| **Master Admin** has a red line under **Backblaze B2** | The last backup didn't arrive, and the line says why. After changing a [`b2-` value](backups.md#every-day-to-backblaze-b2), restart `apiservice` |
+| "This backup was made by a newer version" | [Update](backups.md#restore-one) this copy of the app, then restore it |
+| Nobody can sign in after a restore | Accounts are the ones [from the day of the backup](backups.md#restore-one). Use the email and password you had then |
 | A pinned kitchen page or calendar stopped working | The kitchen link was replaced or turned off. [Get the new one](kitchen-display.md) |
 
 ## Running the tests

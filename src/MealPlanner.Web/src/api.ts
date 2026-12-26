@@ -31,7 +31,7 @@ async function send(address: string, init?: RequestInit): Promise<Response> {
 /** The server answered, but not with what was asked for. When it can't be reached at all, fetch throws an error of its own. */
 export class HttpError extends Error {
   status: number
-  constructor(res: Response) { super(`${res.status} ${res.statusText}`); this.status = res.status }
+  constructor(res: Response, words?: string) { super(words ?? `${res.status} ${res.statusText}`); this.status = res.status }
 }
 
 async function http<T>(path: string, init?: RequestInit): Promise<T> {
@@ -69,6 +69,16 @@ async function download(path: string, fallback: string): Promise<void> {
   const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd)
   const name = m ? decodeURIComponent(m[1]) : fallback
   saveBlob(name, await res.blob())
+}
+
+/** Sends a file as it is. When the server refuses it, the error has the server's own words. */
+async function upload<T>(path: string, file: File): Promise<T> {
+  return explained<T>(await send(`/api${path}`, { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file }))
+}
+
+async function explained<T>(res: Response): Promise<T> {
+  if (!res.ok) throw new HttpError(res, (await res.json().catch(() => null))?.detail)
+  return await res.json()
 }
 
 // ---- auth helpers ----
@@ -180,6 +190,10 @@ export type Member = {
 export type InvitationLink = { token: string; expiresAt: string; lanHost: string | null }
 export type Invitation = { household: string; member: string; alreadyMember: boolean }
 export type MemberInput = { name: string; email?: string | null; likes: string[]; dislikes: string[]; dietaryRestrictions: string[] }
+// A backup in Backblaze. `fromHere`: made by this copy of the app, not by another one that uses the same bucket.
+export type StoredBackup = { name: string; madeAt: string; bytes: number; fromHere: boolean }
+export type Backblaze = { isSetUp: boolean; missing: string[]; bucket: string; problem: string | null; backups: StoredBackup[] }
+export type BackupSummary = { madeAt: string; households: string[]; recipes: number; weeks: number }
 export type ApplianceItem = { id: string; name: string }
 // Someone in the household, for the person who is signed in. `claimedBy` is getting the item, `gotBy` has it in the cart.
 export type Shopper = { name: string; you: boolean }
@@ -283,4 +297,15 @@ export const api = {
   appliances: () => http<ApplianceItem[]>('/appliances'),
   addAppliance: (name: string) => http('/appliances', { method: 'POST', body: JSON.stringify({ name }) }),
   deleteAppliance: (id: string) => http(`/appliances/${id}`, { method: 'DELETE' }),
+  // Backups of everything, for the master admin. A restore replaces it all, sign-ins included.
+  downloadBackup: () => download('/backups/download', 'palm-and-pine.zip'),
+  checkBackupFile: (file: File) => upload<BackupSummary>('/backups/file/check', file),
+  // Unless told not to, both first save what is there now in Backblaze, and answer 502 when that isn't possible.
+  restoreBackupFile: (file: File, saveFirst: boolean) => upload<BackupSummary>(`/backups/file/restore?saveFirst=${saveFirst}`, file),
+  backblaze: () => http<Backblaze>('/backups'),
+  backUpNow: async () => explained<StoredBackup>(await send('/api/backups', { method: 'POST' })),
+  checkStoredBackup: async (name: string) => explained<BackupSummary>(await send(`/api/backups/${name}`)),
+  downloadStoredBackup: (name: string) => download(`/backups/${name}/download`, 'palm-and-pine.zip'),
+  restoreStoredBackup: async (name: string, saveFirst: boolean) =>
+    explained<BackupSummary>(await send(`/api/backups/${name}/restore?saveFirst=${saveFirst}`, { method: 'POST' })),
 }

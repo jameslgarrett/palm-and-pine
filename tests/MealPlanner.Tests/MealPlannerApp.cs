@@ -16,10 +16,10 @@ using NpgsqlTypes;
 namespace MealPlanner.Tests;
 
 /// <summary>
-/// Starts the real AppHost (Postgres, Redis, API, MCP server and web app) exactly as `aspire run` does, with three
+/// Starts the real AppHost (Postgres, Redis, API, MCP server and web app) exactly as `aspire run` does, with a few
 /// differences that keep it away from a copy you are using: an empty throwaway database, a free web port, and no way
-/// to call Claude or place an order. Planning runs a stand-in script that answers with a fixed plan, and recipe pages come
-/// from <see cref="RecipeSite"/>.
+/// to call Claude, place an order or reach a real Backblaze bucket. Planning runs a stand-in script that answers with a fixed
+/// plan, recipe pages come from <see cref="RecipeSite"/>, and backups go to a container that plays Backblaze.
 /// </summary>
 public sealed class MealPlannerApp : IAsyncLifetime
 {
@@ -43,6 +43,7 @@ public sealed class MealPlannerApp : IAsyncLifetime
     {
         await RecipeSite.StartAsync(FreePort());
         var webPort = FreePort();
+        var backblazePort = FreePort();
         WebUrl = $"http://localhost:{webPort}";
 
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MealPlanner_AppHost>(
@@ -51,6 +52,11 @@ public sealed class MealPlannerApp : IAsyncLifetime
                 "DEV_TUNNEL=",   // whatever this computer has saved, a test never opens a way in from outside
                 "SEED_COMMAND=true",
                 $"Parameters:starter-password={DemoPassword}",   // instead of one that Aspire makes up and saves
+                "BACKBLAZE=true",   // with all four of these, so a test never reads or fills the bucket this computer has saved
+                $"Parameters:b2-endpoint=http://localhost:{backblazePort}",
+                $"Parameters:b2-bucket={BackblazeBucket}",
+                "Parameters:b2-key-id=stand-in",
+                "Parameters:b2-application-key=stand-in-key",
             ],
             (options, _) => options.DisableDashboard = false);   // it collects the traces that TraceAsync reads
 
@@ -64,10 +70,20 @@ public sealed class MealPlannerApp : IAsyncLifetime
         foreach (var command in apiService.Annotations.OfType<RequiredCommandAnnotation>().ToList())
             apiService.Annotations.Remove(command);
 
+        // Plays Backblaze B2: another program that speaks the same language and checks the key, without anything that stays.
+        var backblaze = builder.AddContainer("backblaze-stand-in", "versity/versitygw", "v1.12.0")
+            .WithEnvironment("ROOT_ACCESS_KEY", "stand-in").WithEnvironment("ROOT_SECRET_KEY", "stand-in-key")
+            .WithEntrypoint("sh").WithArgs("-c", $"mkdir -p /data/{BackblazeBucket} && exec versitygw --health /health posix /data")
+            .WithHttpEndpoint(port: backblazePort, targetPort: 7070, isProxied: false)
+            .WithHttpHealthCheck("/health")
+            .WithInitialState(new() { ResourceType = "Container", Properties = [], IsHidden = true });   // not in the guide's pictures
+        builder.CreateResourceBuilder<IResourceWithWaitSupport>("apiservice").WaitFor(backblaze);
+
         builder.CreateResourceBuilder<IResourceWithEnvironment>("apiservice")
             .WithEnvironment("ClaudeCli__ExecutablePath", Path.Combine(Browser.RepositoryRoot, "tests", "MealPlanner.Tests", "claude-stand-in.sh"))
             .WithEnvironment("Ordering__Enabled", "false")
             .WithEnvironment("RecipePages__TestSite", RecipeSite.HostAndPort)   // the one private address it may read
+            .WithEnvironment("Backblaze__EncryptAtRest", "false")   // the one thing its stand-in can't do
             .WithEnvironment("Kitchen__TimeZone", "UTC");   // the same "today" as the sample plan and the test browser
 
         builder.Services.AddLogging(logging => logging
@@ -83,6 +99,8 @@ public sealed class MealPlannerApp : IAsyncLifetime
             await WaitUntilHealthyAsync(name);
         await ShareOutHouseholdsAsync();
     }
+
+    public const string BackblazeBucket = "family-backups";
 
     /// <summary>What the first account of a new database can open.</summary>
     public string[] StarterHouseholds { get; private set; } = [];
@@ -220,6 +238,23 @@ public sealed class MealPlannerApp : IAsyncLifetime
         var result = await App.ResourceCommands.ExecuteCommandAsync("apiservice", KnownResourceCommands.RestartCommand);
         if (!result.Success) throw new InvalidOperationException($"The API did not restart. {result.Message}");
         await WaitUntilHealthyAsync("apiservice");
+    }
+
+    /// <summary>Runs something while the container that plays Backblaze is switched off, as without an internet connection.</summary>
+    public async Task WithoutBackblazeAsync(Func<Task> work)
+    {
+        async Task DoAsync(string command)
+        {
+            var result = await App.ResourceCommands.ExecuteCommandAsync("backblaze-stand-in", command);
+            if (!result.Success) throw new InvalidOperationException($"The stand-in for Backblaze did not {command}. {result.Message}");
+        }
+        await DoAsync(KnownResourceCommands.StopCommand);
+        try { await work(); }
+        finally
+        {
+            await DoAsync(KnownResourceCommands.StartCommand);
+            await WaitUntilHealthyAsync("backblaze-stand-in");
+        }
     }
 
     /// <summary>The dashboard's address, with the token that signs in to it.</summary>

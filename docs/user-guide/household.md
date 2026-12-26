@@ -71,8 +71,8 @@ app has no way to reset a password you forgot.
 
 ## Master admin
 
-<img src="images/master-admin.jpg" width="260" alt="Master Admin with the appliance catalog and library maintenance">
+<img src="images/master-admin.jpg" width="260" alt="Master Admin with the appliance catalog and backups">
 
-Administrators also see **Master Admin** (`/admin`). It holds the list of appliances every household can choose from, and
-clean-up for recipes without a picture. Recipes that someone added or edited in the app are kept. **Force Delete, Including
+Administrators also see **Master Admin** (`/admin`). It holds the list of appliances every household can choose from,
+[backups](backups.md) of everything in the app, and clean-up for recipes without a picture. Recipes that someone added or edited in the app are kept. **Force Delete, Including
 Their Plans** also deletes the plans that use the removed recipes, and can't be undone.

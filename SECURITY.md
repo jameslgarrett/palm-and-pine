@@ -18,5 +18,8 @@ open the sign-in page. Before you give it a public address, know that:
 The [dev tunnel](docs/remote-access.md#option-c--dev-tunnel-quickest-for-trying-it-out) is a way around this: only the account that
 owns it can reach the app at all.
 
+A [backup](docs/user-guide/backups.md) holds every household and every account. Only an administrator can make, download or restore one.
+Keep the files private, and make the Backblaze bucket private.
+
 A new database has one account, `admin@home.local`. Aspire makes up its password on your computer, and it is nowhere in this
 repo.
