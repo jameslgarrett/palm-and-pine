@@ -32,6 +32,8 @@
 | Groceries has no **I'll get it** buttons | Only one person in the household can sign in. [Invite the other one](household.md#let-someone-sign-in) |
 | Groceries says **No connection** | Keep the page open. It [sends your changes](groceries.md#without-reception) when it can reach the app again |
 | The app doesn't open in the store | At home it works over your Wi-Fi. Elsewhere it needs [remote access](../remote-access.md) |
+| There is no **Turn On Notifications** button | The page says what is missing, such as an [`https://` address](household.md#notifications) |
+| Notifications stopped coming | Open **Your Profile** on that device. If it says they are off, turn them on again. If not, **Send a Test** gives the reason |
 | A dev tunnel's address doesn't let you in | Sign in there with the Microsoft or GitHub account that owns the tunnel. Your Palm & Pine sign-in comes after that |
 | A voice or camera shortcut stopped adding items | It has to [sign in first](../apple-shortcut.md#first-in-both-shortcuts-sign-in), with your current password |
 | The phone can't open `http://<computer-name>.local:18115` | Use the same Wi-Fi as the computer, and allow Node through its firewall |

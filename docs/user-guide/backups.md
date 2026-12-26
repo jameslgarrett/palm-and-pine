@@ -78,7 +78,9 @@ The app makes a backup every day while it runs. If the computer was asleep or sw
 every backup of the last 30 days, then the last one of each month, for a year. **Back Up Now** makes an extra one, for example
 before you change a lot.
 
-If a backup doesn't arrive, **Master Admin** says why in red, and the app tries again every hour. It never deletes an old backup
+If a backup doesn't arrive, **Master Admin** says why in red, and the app tries again every hour. When the second try fails too,
+master admins with [notifications](household.md#notifications) hear about it on their phone, and once a day after that. Nobody hears
+anything while the app isn't running, so look at the date of the last backup now and then. The app never deletes an old backup
 before today's has arrived, and never touches other files in the bucket.
 
 Two copies of the app can share a bucket. Each one only deletes its own backups. A

@@ -134,6 +134,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
 
         await OpenAsync(page, "/me", "Your Profile");
         await SaveAsync(page, "profile");
+        await CaptureNotificationsAsync(page);
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Change Password" }));
         await SaveAsync(page, "change-password");
         await OpenAsync(page, "/admin", "Master Admin");
@@ -272,6 +273,19 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByText("127.0.0.1", new() { Exact = true }).EvaluateAsync("e => e.textContent = 'calendar.google.com'");   // where people's calendars are
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Busy Evenings" }));
         await SaveAsync(page, "busy-evenings");
+    }
+
+    private async Task CaptureNotificationsAsync(IPage page)
+    {
+        using var phone = new PretendPhone(app.RecipeSite, "guide");
+        await page.Context.GrantPermissionsAsync(["notifications"]);
+        await AccountWebTests.PlayGoogleAsync(page, phone);
+        await OpenAsync(page, "/me", "Your Profile");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Turn On Notifications" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Send a Test" }).ClickAsync();
+        await page.GetByText("Sent. It should be here in a moment.").WaitForAsync();
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Notifications" }));
+        await SaveAsync(page, "notifications");
     }
 
     /// <summary>The kitchen pages at the size of an Apple HomeView, opened without signing in.</summary>

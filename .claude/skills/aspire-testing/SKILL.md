@@ -60,7 +60,7 @@ If the rule is a calculation or a single query, put the test in `tests/MealPlann
 Postgres alone, without the volume that holds a household's plans: keep it that way. Everything else needs the whole app:
 
 1. Put it in the class for its area: `AppHostTests` (resources and wiring), `ApiTests`, `RecipeEditingTests`,
-   `KitchenLinkTests`, `CookingTests`, `CalendarTests`, `McpTests`, `InvitationTests`, `PasswordTests`, `ShoppingTests`, `BackupTests`, or `WebTests`,
+   `KitchenLinkTests`, `CookingTests`, `CalendarTests`, `NotificationTests`, `McpTests`, `InvitationTests`, `PasswordTests`, `ShoppingTests`, `BackupTests`, or `WebTests`,
    `AccountWebTests`, `ShoppingWebTests`, `CookingWebTests` and `BackupWebTests` (a real browser). Take `MealPlannerApp app` in the constructor; one running copy serves every test.
 2. Get clients from the fixture, never from a fixed address:
    ```csharp

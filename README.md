@@ -131,12 +131,17 @@ a separate `AppIdentityDbContext` (own migrations-history table, same Postgres d
 apart from the tenant-filtered domain model. Endpoints under `/auth` (`MapIdentityApi`). The **tenant is
 derived from the signed-in user's memberships** (`HouseholdMember.IdentityUserId`); `X-Active-Tenant` lets a
 multi-household user switch between them. Everything under `/api` needs a sign-in, in development mode too, and an account
-without a household gets a 403 from everything but `/api/me`, `/api/my-tenants` and `/api/invitations`. An account becomes a
+without a household gets a 403 from everything but `/api/me`, `/api/my-tenants`, `/api/invitations` and `/api/notifications`. An account becomes a
 member only by accepting an invitation (`InvitationEndpoints.cs`). Two things work without that sign-in, each with a secret of
 its own: the [kitchen link](docs/homeview.md), which can only read, and the MCP server, which needs the
 [key a member made](docs/claude-desktop.md#your-key) for Claude Desktop. Nothing goes by a household's name alone.
 The access token lasts an hour and the web app renews it with the refresh token, which lasts 14 days (the framework's
 defaults). `signIn.ts` does that for every request and every tab.
+
+## Notifications
+
+`Notifier.cs` sends web push messages, encrypted for the device and signed with a key that each copy of the app makes for itself
+(`NotificationKeys`). `public/sw.js` shows them. Devices belong to an account and are in `AppIdentityDbContext`.
 
 ## Key conventions / gotchas
 

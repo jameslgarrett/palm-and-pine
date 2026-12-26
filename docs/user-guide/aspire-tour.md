@@ -264,6 +264,9 @@ using var trace = PlanningTrace.Start("plan a week", job.AskedBy);
 `AskedBy` is where the request was in its trace when it put the job in the queue. That is what ties the two together. The steps
 themselves are .NET's own `Activity`. The [shared defaults](#shared-defaults) send them to the dashboard.
 
+The last step is **send notifications**, when the one who asked has [turned them on](household.md#notifications). It says how many
+devices there were, and gets a red mark when none of them could be reached.
+
 Leaving something out can help as much. While Claude works, the app saves a progress note every second or so, and each one is
 three calls to Redis. They would bury the steps that matter, so we keep them out of the trace.
 

@@ -55,6 +55,9 @@ public sealed class PublicWebReader : IDisposable
         _untraced = Client(traced: false);
     }
 
+    /// <summary>For sending something to an address that is a secret. It can't lead into the home network either, and is in no trace.</summary>
+    public HttpClient SecretClient => _untraced;
+
     private HttpClient Client(bool traced)
     {
         // Not from IHttpClientFactory: its defaults add retries, and service discovery that knows our own services' names.

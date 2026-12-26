@@ -97,6 +97,29 @@ device. Your other devices are signed out within an hour, and a [shortcut](../ap
 password needs the new one. A [Claude Desktop key](claude-desktop.md#who-can-use-it) keeps working until you turn it off. The
 app has no way to reset a password you forgot.
 
+## Notifications
+
+<img src="images/notifications.jpg" width="260" alt="Notifications in Your Profile: this device is on, with buttons to send a test and to turn it off">
+
+Your phone can tell you something while the app is closed:
+
+- A week you asked for is planned or changed, or couldn't be.
+- Someone sent a week to the household for review.
+- For master admins: the [daily backup](backups.md#what-happens-from-then-on) keeps failing.
+
+Tapping it opens the right page. In **Your Profile** (`/me`), tap **Turn On Notifications** and allow them. That counts for this phone
+or computer only, so do the same on the others. **Send a Test** shows whether it works. Signing out turns them off for that device.
+
+**It needs an address that starts with `https://`.** Browsers allow notifications only there, and on the computer that runs the app.
+The address you use at home, `http://<computer-name>.local:18115`, isn't enough. [Remote access](../remote-access.md) gives you one
+that is.
+
+**On an iPhone or iPad** the app has to be on the Home Screen. Open the `https://` address in Safari, tap **Share**, then **Add to Home
+Screen**. Open Palm & Pine from there, sign in, and turn notifications on.
+
+A notification travels through the maker of your browser: Apple, Google, Mozilla or Microsoft. It is encrypted on the way, so they
+can see that there is one, but not what it says.
+
 ## Master admin
 
 <img src="images/master-admin.jpg" width="260" alt="Master Admin with the appliance catalog and backups">
