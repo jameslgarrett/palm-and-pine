@@ -78,7 +78,7 @@ async function upload<T>(path: string, file: File): Promise<T> {
 
 async function explained<T>(res: Response): Promise<T> {
   if (!res.ok) throw new HttpError(res, (await res.json().catch(() => null))?.detail)
-  return await res.json()
+  return res.status === 204 ? (undefined as T) : await res.json()
 }
 
 // ---- auth helpers ----
@@ -260,6 +260,11 @@ export const api = {
   claudeKey: () => http<ClaudeKey>('/claude-key'),
   createClaudeKey: () => http<ClaudeKey>('/claude-key', { method: 'POST' }),   // also replaces an existing key
   deleteClaudeKey: () => http('/claude-key', { method: 'DELETE' }),
+  notificationKey: () => http<{ publicKey: string }>('/notifications/key'),
+  addNotificationDevice: (device: { address: string; publicKey: string; secret: string; site: string }) =>
+    http<{ id: string }>('/notifications/devices', { method: 'POST', body: JSON.stringify(device) }),
+  notificationDevice: (id: string) => http<{ id: string }>(`/notifications/devices/${id}`),
+  testNotification: async (id: string) => explained<void>(await send(`/api/notifications/devices/${id}/test`, { method: 'POST' })),   // 502 says why not
   generate: (weekStart?: string, instructions?: string) =>
     http<{ generating: boolean; weekStart: string }>('/plans/generate', { method: 'POST', body: JSON.stringify({ weekStart, instructions }) }),
   generationStatus: () => http<{ generating: boolean; weekStart: string | null; progress: string[]; failed: boolean }>('/plans/generation-status'),

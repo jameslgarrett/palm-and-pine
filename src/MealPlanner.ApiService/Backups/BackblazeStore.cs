@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using System.Xml;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
@@ -99,7 +100,7 @@ public sealed partial class BackblazeStore(IOptions<BackblazeOptions> options) :
     private async Task<T> AskAsync<T>(Func<AmazonS3Client, Task<T>> ask)
     {
         try { return await ask(_client.Value); }
-        catch (Exception ex) when (ex is AmazonServiceException or AmazonClientException or HttpRequestException or IOException or UriFormatException or TimeoutException)
+        catch (Exception ex) when (ex is AmazonServiceException or AmazonClientException or HttpRequestException or IOException or UriFormatException or TimeoutException or XmlException)
         {
             throw new BackblazeException(Explain(ex), ex);
         }
@@ -112,6 +113,7 @@ public sealed partial class BackblazeStore(IOptions<BackblazeOptions> options) :
         AmazonServiceException { ErrorCode: "InvalidAccessKeyId" or "SignatureDoesNotMatch" } or AmazonServiceException { StatusCode: HttpStatusCode.Unauthorized } =>
             "Backblaze doesn’t accept the key. Check b2-key-id and b2-application-key.",
         AmazonServiceException { StatusCode: HttpStatusCode.Forbidden } => $"The key may not use the bucket “{Bucket}”. It needs access to read and write there.",
+        XmlException => "The answer didn’t come from Backblaze. Check b2-endpoint, and whether this network asks for a sign-in first.",
         AmazonServiceException { StatusCode: not 0 } refused => $"Backblaze refused: {refused.Message}",
         _ => "Backblaze can’t be reached. Check the internet connection and b2-endpoint.",
     };

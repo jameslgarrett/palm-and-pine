@@ -3,6 +3,7 @@ import { useAuth } from '../auth'
 import { api } from '../api'
 import { Spinner } from '../Spinner'
 import { Group, Page } from '../ui'
+import NotificationSettings from '../NotificationSettings'
 import ChangePassword from './ChangePassword'
 import { Avatar } from './ProfileMenu'
 
@@ -70,6 +71,8 @@ export default function UserProfile() {
         <p role="status" className="text-center text-subhead text-green">{msg}</p>
         {err && <p role="alert" className="text-center text-subhead text-red">{err}</p>}
       </div>
+
+      <NotificationSettings />
 
       <ChangePassword />
 

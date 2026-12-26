@@ -1,9 +1,10 @@
+using System.Collections.Concurrent;
 using Microsoft.Playwright;
 using static MealPlanner.Tests.WebTests;
 
 namespace MealPlanner.Tests;
 
-/// <summary>Changing a password and joining a household, in a real browser.</summary>
+/// <summary>Changing a password, joining a household and turning on notifications, in a real browser.</summary>
 public sealed class AccountWebTests(MealPlannerApp app)
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
@@ -109,6 +110,185 @@ public sealed class AccountWebTests(MealPlannerApp app)
         await Browser.SaveStepAsync(page, "password-3-old-one-refused");
         await Browser.SignInAsync(page, email, newPassword);
     }
+
+    /// <summary>
+    /// The browser's own part, in a real Chrome: what the page sends us, and what Chrome does with a message. Only the step
+    /// between them is played, because it goes through Google.
+    /// </summary>
+    [Fact]
+    public async Task A_device_gets_notifications_until_somebody_turns_them_off_or_signs_out()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        using var phone = new PretendPhone(app.RecipeSite, "chrome") { Site = "https://localhost" };
+        var email = await app.RegisterMemberAsync("demo", "home");
+        var page = await Browser.SignInAsync(browser, app, email, MealPlannerApp.NewAccountPassword);
+        await page.Context.GrantPermissionsAsync(["notifications"]);
+        await PlayGoogleAsync(page, phone);
+        await page.GotoAsync("/me");
+        var (turnOn, card) = (page.GetByRole(AriaRole.Button, new() { Name = "Turn On Notifications" }), page.GetByText("This Device", new() { Exact = true }));
+        await CenterAsync(turnOn);
+        await Browser.SaveStepAsync(page, "notifications-1-off");
+
+        await turnOn.ClickAsync();
+        await Assertions.Expect(card).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Send a Test" }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Status).Filter(new() { HasText = "Sent." })).ToBeVisibleAsync();
+        await CenterAsync(card);
+        await Browser.SaveStepAsync(page, "notifications-2-on");
+        var arrived = Assert.Single(await phone.NoticesAsync(1));
+
+        // Chrome gets it and shows it, and tapping it opens the page. Without a screen Chrome takes it away again at once, so this
+        // writes down what is shown, and taps by itself.
+        await using (var worker = await ServiceWorker.OfAsync(browser))
+        {
+            await worker.RunAsync("""
+                const show = registration.showNotification.bind(registration)
+                self.shown = new Promise((resolve, reject) => {
+                  registration.showNotification = (title, options) => show(title, options).then(() => resolve({ title, ...options }), reject)
+                })
+                """);
+            await DeliverAsync(page, app.WebUrl, arrived.ToString());
+            Assert.Equal("Notifications work|This device will tell you when there is something to look at.|test|/me", await worker.RunAsync("""
+                const { title, body, tag, data } = await self.shown
+                return [title, body, tag, data.page].join('|')
+                """));
+            Assert.Equal("closed, opened /me", await worker.RunAsync("""
+                const did = []
+                clients.openWindow = async (page) => { did.push('opened ' + page) }   // only a real tap may open one
+                const tap = new Event('notificationclick')
+                tap.notification = { ...(await self.shown), close: () => did.push('closed') }
+                tap.waitUntil = () => {}
+                self.dispatchEvent(tap)
+                return did.join(', ')
+                """));
+        }
+
+        await page.ReloadAsync();
+        await Assertions.Expect(card).ToBeVisibleAsync();   // it is remembered
+        await page.GetByRole(AriaRole.Button, new() { Name = "Turn Off", Exact = true }).ClickAsync();
+        await Assertions.Expect(turnOn).ToBeVisibleAsync();
+        Assert.Equal(0, await DevicesAsync());
+
+        await turnOn.ClickAsync();
+        await Assertions.Expect(card).ToBeVisibleAsync();
+        Assert.Equal(1, await DevicesAsync());
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign Out" }).ClickAsync();
+        await SignInButton(page).WaitForAsync();
+        for (var tries = 0; tries < 25 && await DevicesAsync() > 0; tries++) await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.Equal(0, await DevicesAsync());   // whoever signs in here next must not get this person's
+
+        // Changing a row to what it is already counts it.
+        Task<int> DevicesAsync() => app.ExecuteSqlAsync("""UPDATE "NotificationDevices" SET "Address" = "Address" WHERE "Address" = $1""", phone.Address);
+    }
+
+    [Fact]
+    public async Task A_notification_opens_the_household_it_is_about()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var email = await app.RegisterMemberAsync("demo", "home");
+        var page = await Browser.SignInAsync(browser, app, email, MealPlannerApp.NewAccountPassword);
+        Assert.Equal("demo", await StoredAsync(page, "activeTenant"));
+
+        await page.GotoAsync("/review?household=home");
+        await page.WaitForFunctionAsync("() => localStorage.getItem('activeTenant') === 'home'");
+        var another = await page.Context.NewPageAsync();   // the first one is loading again, with the other household
+        await another.GotoAsync("/review?household=somebody-elses");
+        await Assertions.Expect(AccountMenu(another)).ToHaveAttributeAsync("title", email);
+        Assert.Equal("home", await StoredAsync(another, "activeTenant"));
+    }
+
+    /// <summary>A phone at home has no https address, and an iPhone also wants the app on its Home Screen. It says which.</summary>
+    [Theory]
+    [InlineData("Object.defineProperty(window, 'isSecureContext', { value: false })", "Notifications need an address that starts with https://")]
+    [InlineData("delete window.PushManager; Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)' })", "Add Palm & Pine to your Home Screen first")]
+    [InlineData("delete window.PushManager", "This browser can’t show notifications.")]
+    [InlineData("Object.defineProperty(Notification, 'permission', { value: 'denied' })", "Notifications are blocked.")]
+    public async Task Where_notifications_do_not_work_it_says_what_to_do(string browserIs, string advice)
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app);
+        await page.AddInitScriptAsync(browserIs);
+        await page.GotoAsync("/me");
+        await Assertions.Expect(page.GetByText(advice)).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Turn On Notifications" })).ToHaveCountAsync(0);
+    }
+
+    /// <summary>Has Chrome hand a message to our service worker, as it does with one from Google.</summary>
+    private static async Task DeliverAsync(IPage page, string origin, string data)
+    {
+        var chrome = await page.Context.NewCDPSessionAsync(page);
+        var registration = new TaskCompletionSource<string>();
+        chrome.Event("ServiceWorker.workerRegistrationUpdated").OnEvent += (_, e) =>
+        {
+            foreach (var one in e!.Value.GetProperty("registrations").EnumerateArray()) registration.TrySetResult(one.GetProperty("registrationId").GetString()!);
+        };
+        await chrome.SendAsync("ServiceWorker.enable");
+        await chrome.SendAsync("ServiceWorker.deliverPushMessage", new Dictionary<string, object>
+        {
+            ["origin"] = $"{origin}/", ["registrationId"] = await registration.Task.WaitAsync(TimeSpan.FromSeconds(10)), ["data"] = data,
+        });
+    }
+
+    /// <summary>The place where sw.js runs. Playwright can't go there from C#, so this asks Chrome itself. Chrome keeps it running meanwhile.</summary>
+    private sealed class ServiceWorker(ICDPSession chrome, string session) : IAsyncDisposable
+    {
+        private int _last;
+        private readonly ConcurrentDictionary<int, TaskCompletionSource<string>> _asked = new();
+
+        public static async Task<ServiceWorker> OfAsync(IBrowser browser)
+        {
+            var chrome = await browser.NewBrowserCDPSessionAsync();
+            var targets = (await chrome.SendAsync("Target.getTargets"))!.Value.GetProperty("targetInfos").EnumerateArray();
+            var target = targets.Single(t => t.GetProperty("type").GetString() == "service_worker").GetProperty("targetId").GetString()!;
+            var attached = await chrome.SendAsync("Target.attachToTarget", new Dictionary<string, object> { ["targetId"] = target, ["flatten"] = false });
+            var worker = new ServiceWorker(chrome, attached!.Value.GetProperty("sessionId").GetString()!);
+            chrome.Event("Target.receivedMessageFromTarget").OnEvent += (_, e) => worker.Hear(e!.Value.GetProperty("message").GetString()!);
+            return worker;
+        }
+
+        /// <summary>Runs this as the body of an async function, and answers what it returns.</summary>
+        public async Task<string?> RunAsync(string script)
+        {
+            var id = Interlocked.Increment(ref _last);
+            var answer = _asked[id] = new();
+            var parameters = new { expression = $"(async () => {{ {script} }})()", awaitPromise = true, returnByValue = true };
+            await chrome.SendAsync("Target.sendMessageToTarget", new Dictionary<string, object>
+            {
+                ["sessionId"] = session, ["message"] = JsonSerializer.Serialize(new { id, method = "Runtime.evaluate", @params = parameters }),
+            });
+            var said = await answer.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var result = JsonElement.Parse(said).GetProperty("result");
+            if (result.TryGetProperty("exceptionDetails", out _)) throw new InvalidOperationException(said);
+            return result.GetProperty("result").TryGetProperty("value", out var value) ? value.GetString() : null;
+        }
+
+        private void Hear(string message)
+        {
+            if (JsonElement.Parse(message).TryGetProperty("id", out var id) && _asked.TryRemove(id.GetInt32(), out var asked)) asked.SetResult(message);
+        }
+
+        public async ValueTask DisposeAsync() => await chrome.DetachAsync();
+    }
+
+    /// <summary>Google's part of turning notifications on, which is to say where messages for this browser go.</summary>
+    internal static Task PlayGoogleAsync(IPage page, PretendPhone phone) => page.Context.AddInitScriptAsync($$"""
+        (() => {
+          const answer = {{JsonSerializer.Serialize(phone.Answer)}}
+          const subscription = {
+            toJSON: () => ({ endpoint: answer.address, keys: { p256dh: answer.publicKey, auth: answer.secret } }),
+            unsubscribe: async () => { sessionStorage.removeItem('subscribed'); return true },
+          }
+          PushManager.prototype.getSubscription = async () => sessionStorage.getItem('subscribed') ? subscription : null
+          PushManager.prototype.subscribe = async ({ userVisibleOnly, applicationServerKey }) => {
+            if (!userVisibleOnly || applicationServerKey.length !== 65) throw new Error('Chrome would refuse this.')
+            sessionStorage.setItem('subscribed', 'yes')
+            return subscription
+          }
+        })()
+        """);
 
     [Fact]
     public async Task An_invited_person_makes_an_account_and_joins_from_the_link()

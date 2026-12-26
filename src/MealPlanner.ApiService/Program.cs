@@ -1,6 +1,7 @@
 using MealPlanner.ApiService;
 using MealPlanner.ApiService.Backups;
 using MealPlanner.ApiService.Endpoints;
+using MealPlanner.ApiService.Notifications;
 using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService.Scheduling;
 using MealPlanner.Domain.Auth;
@@ -75,6 +76,10 @@ builder.Services.AddSingleton<MealPlanner.ApiService.Planning.GenerationProgress
 builder.Services.AddSingleton<MealPlanner.ApiService.Planning.GenerationQueue>();
 builder.Services.AddHostedService<MealPlanner.ApiService.Planning.GenerationWorker>();
 
+// Tells phones that a plan is ready, or that there is no new backup.
+builder.Services.AddSingleton<Notifier>();
+builder.Services.AddHostedService(services => services.GetRequiredService<Notifier>());
+
 // Backups of the whole database: to download, and every day to Backblaze B2 when somebody has set that up.
 builder.Services.Configure<BackblazeOptions>(builder.Configuration.GetSection("Backblaze"));
 builder.Services.AddSingleton(TimeProvider.System);
@@ -131,6 +136,9 @@ app.MapCalendars();
 
 // Each member's own key for Claude Desktop.
 app.MapClaudeKey();
+
+// The devices that get notifications.
+app.MapNotifications();
 
 // Backups of everything, for the master admin.
 app.MapBackups();

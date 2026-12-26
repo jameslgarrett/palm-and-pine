@@ -55,6 +55,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const t = await api.myTenants()
       if (!isLoggedIn()) return false // signed out while this loaded, so there is nothing to remember
+      // A notification can be about the household that isn't open.
+      const about = new URLSearchParams(window.location.search).get('household')
+      if (about && about !== getActiveTenant() && t.some((x) => x.subdomain === about)) { switchTenant(about); return false }
       setTenants(t)
       if (!getActiveTenant() && t.length) {
         storeActive(t[0].subdomain)

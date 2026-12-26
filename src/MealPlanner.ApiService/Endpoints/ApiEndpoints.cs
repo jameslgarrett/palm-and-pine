@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using MealPlanner.ApiService.Kitchen;
+using MealPlanner.ApiService.Notifications;
 using MealPlanner.ApiService.Pdf;
 using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService.Shopping;
@@ -511,7 +512,7 @@ public static class ApiEndpoints
 
         // Autonomously generate a Draft plan via the headless claude CLI (subscription).
         // Kick off generation in the background; the Redis lock lets a refresh keep showing progress.
-        api.MapPost("/plans/generate", async (GenerationQueue queue, GenerationStatus status, ITenantContext tenant, GenerateDto? dto, CancellationToken ct) =>
+        api.MapPost("/plans/generate", async (GenerationQueue queue, GenerationStatus status, ITenantContext tenant, ClaimsPrincipal user, GenerateDto? dto, CancellationToken ct) =>
         {
             if (tenant.TenantId is not { } tid) return Results.BadRequest("No tenant resolved.");
             var weekStart = !string.IsNullOrWhiteSpace(dto?.WeekStart) ? DateOnly.Parse(dto.WeekStart) : NextMonday();
@@ -521,7 +522,7 @@ public static class ApiEndpoints
                 return Results.Accepted(value: new { generating = true, weekStart = ws, note = "already generating" });
 
             await status.SetAsync(tid, ws, ct);
-            await queue.EnqueueAsync(new GenerationJob(tid, weekStart, dto?.Instructions), ct);
+            await queue.EnqueueAsync(new GenerationJob(tid, weekStart, user.FindFirstValue(ClaimTypes.NameIdentifier)!, dto?.Instructions), ct);
             return Results.Accepted(value: new { generating = true, weekStart = ws });
         });
 
@@ -559,7 +560,7 @@ public static class ApiEndpoints
         });
 
         // Refine a plan with free-text feedback — runs in the background worker with the same live progress + lock as generate.
-        api.MapPost("/plans/{id:guid}/refine", async (AppDbContext db, GenerationQueue queue, GenerationStatus status, ITenantContext tenant, Guid id, RefineDto dto, CancellationToken ct) =>
+        api.MapPost("/plans/{id:guid}/refine", async (AppDbContext db, GenerationQueue queue, GenerationStatus status, ITenantContext tenant, ClaimsPrincipal user, Guid id, RefineDto dto, CancellationToken ct) =>
         {
             if (tenant.TenantId is not { } tid) return Results.BadRequest("No tenant resolved.");
             if (await status.GetAsync(tid, ct) is not null)
@@ -569,7 +570,7 @@ public static class ApiEndpoints
             if (ws is null) return Results.NotFound();
 
             await status.SetAsync(tid, ws.Value.ToString("yyyy-MM-dd"), ct);
-            await queue.EnqueueAsync(new GenerationJob(tid, ws.Value, null, RefinePlanId: id, Feedback: dto.Feedback), ct);
+            await queue.EnqueueAsync(new GenerationJob(tid, ws.Value, user.FindFirstValue(ClaimTypes.NameIdentifier)!, null, RefinePlanId: id, Feedback: dto.Feedback), ct);
             return Results.Accepted(value: new { generating = true, planId = id });
         });
 
@@ -711,7 +712,7 @@ public static class ApiEndpoints
         });
 
         // Submit a Draft to the household review window.
-        api.MapPost("/plans/{id:guid}/submit-review", async (AppDbContext db, Guid id) =>
+        api.MapPost("/plans/{id:guid}/submit-review", async (AppDbContext db, Notifier notifier, ClaimsPrincipal user, Guid id) =>
         {
             var plan = await db.MealPlans.FindAsync(id);
             if (plan is null) return Results.NotFound();
@@ -721,6 +722,7 @@ public static class ApiEndpoints
             plan.ReviewOpensAt = DateTimeOffset.UtcNow;
             plan.ReviewClosesAt = DateTimeOffset.UtcNow.AddHours(hours);
             await db.SaveChangesAsync();
+            notifier.TellOthers(plan.TenantId, user.FindFirstValue(ClaimTypes.NameIdentifier), Notice.ReadyToReview(plan.WeekStart));
             return Results.Ok(new { plan.Id, status = plan.Status.ToString(), plan.ReviewClosesAt });
         });
 
@@ -839,7 +841,7 @@ public static class ApiEndpoints
             return Results.Created($"/api/needed-items/{item.Id}", new { item.Id });
         });
 
-        // In-app inbox (derived — no outbound notifications).
+        // In-app inbox (derived from what is there, so nothing in it has to be marked as read).
         api.MapGet("/inbox", async (AppDbContext db) =>
         {
             var inReview = await db.MealPlans.AsNoTracking()

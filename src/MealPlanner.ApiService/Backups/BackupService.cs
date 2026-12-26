@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using MealPlanner.ApiService.Notifications;
 
 namespace MealPlanner.ApiService.Backups;
 
@@ -96,7 +97,11 @@ public sealed class BackupService(IConfiguration configuration, BackblazeStore s
             var database = await DatabaseIdAsync(ct);
             ours = [.. (await store.ListAsync(ct)).Where(b => b.Database == database)];
         }
-        catch (BackblazeException ex) { LastProblem = ex.Message; throw; }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LastProblem = ex is BackblazeException ? ex.Message : "The backup could not be made.";
+            throw;
+        }
         if (!IsDue(ours, time.GetUtcNow())) { LastProblem = null; return; }
 
         ours.Insert(0, await SendAsync(ct));
@@ -124,8 +129,34 @@ public sealed class BackupService(IConfiguration configuration, BackblazeStore s
     }
 }
 
+/// <summary>
+/// Makes today's backup, and tells somebody when that keeps failing: from the second time in a row, because a computer that has
+/// just woken up may have no connection yet, and after that once a day until it works.
+/// </summary>
+/// <param name="tell">Passes on the problem. Answers false when nobody can know yet, so that the next time tries again.</param>
+public sealed class BackupWatch(BackupService backups, Func<string, CancellationToken, Task<bool>> tell, TimeProvider time, ILogger logger)
+{
+    private int _failed;
+    private DateTimeOffset? _told;
+
+    public async Task TryAsync(CancellationToken ct)
+    {
+        try
+        {
+            await backups.KeepUpAsync(ct);
+            (_failed, _told) = (0, null);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogError(ex, "Today's backup did not reach Backblaze. The next try is in an hour");
+            if (++_failed < 2 || _told > time.GetUtcNow().AddHours(-23)) return;
+            if (await tell(backups.LastProblem ?? "The backup could not be made.", ct)) _told = time.GetUtcNow();
+        }
+    }
+}
+
 /// <summary>Sends a backup to Backblaze every day while the app runs. It looks once an hour, because a home computer sleeps.</summary>
-public sealed class DailyBackup(BackupService backups, BackblazeStore store, ILogger<DailyBackup> logger) : BackgroundService
+public sealed class DailyBackup(BackupService backups, BackblazeStore store, Notifier notifier, TimeProvider time, ILogger<DailyBackup> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -134,13 +165,13 @@ public sealed class DailyBackup(BackupService backups, BackblazeStore store, ILo
             if (store.Missing.Length < 4) logger.LogWarning("Backblaze backups are off: {Missing} has no value", string.Join(", ", store.Missing));
             return;
         }
+        var watch = new BackupWatch(backups, (problem, ct) => notifier.TellMasterAdminsAsync(Notice.NoBackup(problem), ct), time, logger);
         using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
-        do
+        try
         {
-            try { await backups.KeepUpAsync(stoppingToken); }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-            catch (Exception ex) { logger.LogError(ex, "Today's backup did not reach Backblaze. The next try is in an hour"); }
+            do await watch.TryAsync(stoppingToken);
+            while (await timer.WaitForNextTickAsync(stoppingToken));
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
     }
 }

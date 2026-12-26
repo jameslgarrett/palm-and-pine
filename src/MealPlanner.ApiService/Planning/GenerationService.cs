@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Channels;
+using MealPlanner.ApiService.Notifications;
 using MealPlanner.ApiService.Shopping;
 using Microsoft.Extensions.Caching.Distributed;
 
@@ -74,7 +75,8 @@ public sealed class GenerationStatus(IDistributedCache cache)
 }
 
 /// <summary>A generation job. When RefinePlanId is set it's a refine (tweak); otherwise a fresh generate.</summary>
-public sealed record GenerationJob(Guid TenantId, DateOnly WeekStart, string? Instructions,
+/// <param name="AskedByUserId">Who is told on their phone when it is done.</param>
+public sealed record GenerationJob(Guid TenantId, DateOnly WeekStart, string AskedByUserId, string? Instructions,
     Guid? RefinePlanId = null, string? Feedback = null)
 {
     /// <summary>The request that asked for it, so the work that comes later is part of the same trace.</summary>
@@ -111,6 +113,7 @@ public sealed class GenerationWorker(
     GenerationStatus status,
     GenerationProgress progress,
     ShoppingListUpdates groceries,
+    Notifier notifier,
     ILogger<GenerationWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -118,6 +121,7 @@ public sealed class GenerationWorker(
         await foreach (var job in queue.ReadAllAsync(stoppingToken))
         {
             using var trace = PlanningTrace.Start(job.RefinePlanId is null ? "plan a week" : "change a week", job.AskedBy);
+            var done = Notice.NotPlanned(job.WeekStart);
             Task Report(string msg) => UntracedAsync(() => progress.AddAsync(job.TenantId, msg, CancellationToken.None));
             try
             {
@@ -128,9 +132,13 @@ public sealed class GenerationWorker(
                 {
                     await planner.RefineAsync(job.TenantId, planId, job.Feedback ?? "", Report, stoppingToken);
                     groceries.Changed(planId);
+                    done = Notice.Changed(job.WeekStart);
                 }
                 else
+                {
                     await planner.GenerateDraftAsync(job.TenantId, job.WeekStart, job.Instructions, Report, stoppingToken);
+                    done = Notice.Planned(job.WeekStart);
+                }
                 await Report("Done ✓");
             }
             catch (Exception ex)
@@ -142,6 +150,7 @@ public sealed class GenerationWorker(
             finally
             {
                 await status.ClearAsync(job.TenantId, CancellationToken.None);
+                notifier.TellMember(job.TenantId, job.AskedByUserId, done);   // after the rest, so the app shows it when they tap
             }
         }
     }

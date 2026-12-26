@@ -10,7 +10,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
 
     /// <summary>What an account without a household may still use: its own name, photo and list of households, and an invitation it was given.</summary>
     private static readonly string[] OwnAccount =
-        ["/api/me", "/api/me/photo", "/api/my-tenants", "/api/invitations/open", "/api/invitations/accept"];
+        ["/api/me", "/api/me/photo", "/api/my-tenants", "/api/invitations/open", "/api/invitations/accept",
+         "/api/notifications/key", "/api/notifications/devices", "/api/notifications/devices/{id}", "/api/notifications/devices/{id}/test"];
 
     [Theory]
     [InlineData("X-Tenant", "demo")]
