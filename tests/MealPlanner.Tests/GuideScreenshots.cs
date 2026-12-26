@@ -546,10 +546,10 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GotoAsync("/");
         await page.GetByLabel("Actions for apiservice").ClickAsync();
         await Visible(page.GetByRole(AriaRole.Menuitem, new() { Name = "Reset a Password" })).ClickAsync();
-        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Textbox).FillAsync("admin@home.local");
+        await page.GetByRole(AriaRole.Alertdialog).GetByRole(AriaRole.Textbox).FillAsync("admin@home.local");
         await page.WaitForTimeoutAsync(1000);
         await Save("dashboard-password-link");
-        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
+        await page.GetByRole(AriaRole.Alertdialog).GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
 
         // Last, because the dashboard counts it as a notification on every page after this.
         await page.GetByLabel("Actions for apiservice").ClickAsync();
