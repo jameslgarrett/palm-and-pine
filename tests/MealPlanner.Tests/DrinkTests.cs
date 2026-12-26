@@ -207,9 +207,11 @@ public sealed class DrinkTests(MealPlannerApp app)
         (await visitor.PutAsJsonAsync("/api/guest-link/preferences", new { token, likes = new[] { "Curry" } }, Ct)).EnsureSuccessStatusCode();
         Assert.Equal((false, "Nothing with alcohol"), Drinks(await GuestAsync(alex, guest)));
 
-        // A guest who connects their account brings what it says, for drinks as for food.
+        // A guest who connects their account brings what it says, for drinks as for food, once it says what they eat.
         await SayAsync(kim, "Alex", ofAge: true, notes: "Amber ales");
         (await GuestTests.ConnectAsync(kim, token)).EnsureSuccessStatusCode();
+        Assert.Equal(JsonValueKind.Null, (await GuestAsync(alex, guest)).GetProperty("ownProfile").ValueKind);
+        await GuestTests.SayAtHomeAsync(kim, likes: ["Ramen"]);
         var seen = await GuestAsync(alex, guest);
         Assert.Equal((true, "Amber ales"), Drinks(seen.GetProperty("ownProfile")));
         Assert.Equal((false, "Nothing with alcohol"), Drinks(seen));   // kept, for when the account is no longer connected

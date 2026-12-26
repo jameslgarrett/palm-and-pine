@@ -9,7 +9,9 @@
 case "$2" in *"Pretend to fail"*) echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'; exit 1 ;; esac
 # A request for drinks gets the same six, whatever the dish, the bar and the table are. It says the bar has every ingredient,
 # and that the gin is "London Dry Gin" when the bar lists one. The app has to check all of that itself.
+# With "Take your time" in the bar, it thinks for half a minute first.
 case "$2" in *"Suggest drinks to go with a dish."*)
+  case "$2" in *"Take your time"*) sleep 30 ;; esac
   gin=Gin; case "$2" in *"London Dry Gin"*) gin='London Dry Gin' ;; esac
   # Asked for others than it suggested before, it has one new drink, and repeats one of the old ones all the same.
   case "$2" in *"wants others"*)

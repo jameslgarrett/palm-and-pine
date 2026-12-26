@@ -169,7 +169,7 @@ who can sign in sees and changes the same one. It holds up to 150 things.
 After changing the email you have to sign in again within an hour, with the new one.
 
 If other households use your profile because you [come there for dinner](#a-guest-who-has-palm--pine-too), **Dinner Guest At** lists
-them. Tap **Stop** next to one, and it no longer sees what you like, dislike and can't eat.
+them. Tap **Stop** next to one, and it no longer sees what you like, dislike and can't eat, or what you drink.
 
 To change your password, fill in your current one and the new one twice, and tap **Change Password**. You stay signed in on this
 device. Your other devices are signed out within an hour, and a [shortcut](../apple-shortcut.md) that signs in with the old

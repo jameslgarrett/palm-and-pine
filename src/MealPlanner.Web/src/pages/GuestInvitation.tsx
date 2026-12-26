@@ -103,7 +103,7 @@ export default function GuestInvitation() {
 
       {connectedToYou ? (
         <div className="space-y-2">
-          {!ownProfile && <p className="px-4 text-footnote text-secondary">Your account is connected, but it says nothing about what you eat or drink yet. Until it does, what you type here counts.</p>}
+          {!ownProfile && <p className="px-4 text-footnote text-secondary">Your account is connected, but it says nothing about what you eat yet. Until it does, what you type here counts.</p>}
           <button type="button" onClick={disconnect} disabled={busy} className="btn min-h-13 w-full bg-fill">Stop Using My Profile</button>
         </div>
       ) : authed ? (

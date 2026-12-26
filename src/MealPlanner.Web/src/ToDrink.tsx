@@ -56,13 +56,17 @@ function PairDrinkSheet({ recipeId, recipeName, mealId, kept, onKept, onClose }:
   const [keeping, setKeeping] = useState('')
 
   useEffect(() => {
-    let current = true
-    api.suggestPairings(recipeId, mealId, ask.seen).then((s) => { if (current) setFound(s) }).catch((e) => {
-      if (current) setError(e instanceof HttpError && e.status === 502
-        ? `${e.message} Make sure this computer’s claude command is signed in, and try again.`
-        : 'Something went wrong. Please try again.')
+    // Every question counts toward somebody's Claude plan. Closing the sheet takes it back, and the timer leaves out the one that
+    // React would ask extra: in development, which is how the app runs at home, it starts every effect twice.
+    const asking = new AbortController()
+    const start = setTimeout(() => {
+      api.suggestPairings(recipeId, mealId, ask.seen, asking.signal).then((s) => { if (!asking.signal.aborted) setFound(s) }).catch((e) => {
+        if (!asking.signal.aborted) setError(e instanceof HttpError && e.status === 502
+          ? `${e.message} Make sure this computer’s claude command is signed in, and try again.`
+          : 'Something went wrong. Please try again.')
+      })
     })
-    return () => { current = false }
+    return () => { clearTimeout(start); asking.abort() }
   }, [recipeId, mealId, ask])
 
   const again = () => { setError(''); setAsk({ ...ask, again: ask.again + 1 }) }

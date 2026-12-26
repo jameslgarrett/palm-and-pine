@@ -145,7 +145,7 @@ function GuestCard({ guest, onChange }: { guest: Guest; onChange: () => Promise<
         <>
           {guest.connected && (
             <p className="px-4 py-3 text-footnote text-secondary">
-              {guest.name} connected an account that says nothing about what they eat or drink yet, so what is typed here counts.
+              {guest.name} connected an account that says nothing about what they eat yet, so what is typed here counts.
             </p>
           )}
           <WordsField label="Likes" value={form.likes} onChange={type('likes')} />

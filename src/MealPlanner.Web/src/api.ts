@@ -397,8 +397,8 @@ export const api = {
   pairings: (recipeId: string) => http<DrinkPairing[]>(`/recipes/${recipeId}/pairings`),
   // Asks the AI, so it takes a while. `mealId`: the planned meal, which says who is at the table. `seen`: the drinks that
   // were suggested before, to get others. 502 when the AI can't.
-  suggestPairings: async (recipeId: string, mealId: string | null, seen: string[] = []) => explained<DrinkSuggestions>(await send(`/api/recipes/${recipeId}/pairings/suggest`,
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mealId, seen }) })),
+  suggestPairings: async (recipeId: string, mealId: string | null, seen: string[], signal: AbortSignal) => explained<DrinkSuggestions>(await send(`/api/recipes/${recipeId}/pairings/suggest`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mealId, seen }), signal })),
   keepPairing: (recipeId: string, d: SuggestedDrink) => http<{ id: string }>(`/recipes/${recipeId}/pairings`,
     { method: 'POST', body: JSON.stringify({ kind: d.kind, name: d.name, why: d.why, ingredients: d.ingredients.map((i) => i.name), method: d.method }) }),
   removePairing: (id: string) => http(`/pairings/${id}`, { method: 'DELETE' }),

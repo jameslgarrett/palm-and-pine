@@ -138,6 +138,9 @@ Their [**Drink Notes**](household.md#family-members) count, and so does who is 2
 - If nobody at the table has **21+** ticked, you get drinks without alcohol only, and the page says so.
 - If some have it and some don't, at least one drink without alcohol is among the suggestions.
 
+Each time you open **Pair a Drink** or tap **Suggest Others**, Claude is asked once, which counts toward your Claude plan. If you
+close the sheet before it answers, the question is taken back.
+
 The drinks are well-known ones, from what Claude knows. Unlike your recipes, they don't come from a web page. If Claude can't
 answer, the page says so, and **Try Again** asks once more.
 

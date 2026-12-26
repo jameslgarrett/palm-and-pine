@@ -187,6 +187,36 @@ public sealed class DrinkWebTests(MealPlannerApp app)
         (await alex.DeleteAsync($"/api/guests/{guest}", Ct)).EnsureSuccessStatusCode();
     }
 
+    /// <summary>Each question counts toward somebody's Claude plan, so there is one for each time they ask, and none is left running for nobody.</summary>
+    [Fact]
+    public async Task Claude_is_asked_once_and_no_longer_when_the_sheet_is_closed()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        (await DrinkTests.StockAsync(alex, "Take your time")).EnsureSuccessStatusCode();   // the stand-in then thinks for half a minute
+        var (recipe, _) = await DrinkTests.DinnerAsync(alex, seeded.PlanId, 0);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var asked = 0;
+        page.Request += (_, request) => { if (request.Url.EndsWith("/pairings/suggest")) Interlocked.Increment(ref asked); };
+        var sheet = page.GetByRole(AriaRole.Dialog);
+
+        await page.GotoAsync($"/cook/{recipe}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).ClickAsync();
+        await Assertions.Expect(sheet.GetByText("Choosing drinks for Seeded Lemon Chicken…")).ToBeVisibleAsync();
+        await page.WaitForTimeoutAsync(500);
+        Assert.Equal(1, asked);
+        await Browser.SaveStepAsync(page, "drinks-15-choosing");
+
+        var takenBack = new TaskCompletionSource();
+        page.RequestFailed += (_, request) => { if (request.Url.EndsWith("/pairings/suggest")) takenBack.TrySetResult(); };
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
+        await takenBack.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await Assertions.Expect(sheet).ToHaveCountAsync(0);
+        Assert.Equal(1, asked);
+    }
+
     [Fact]
     public async Task When_Claude_cant_suggest_drinks_the_sheet_says_so_and_tries_again()
     {

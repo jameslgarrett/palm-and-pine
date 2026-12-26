@@ -18,7 +18,7 @@ export default function GuestOf() {
 
   if (hosts.length === 0 && !error) return null
   return (
-    <Group title="Dinner Guest At" footer="They see your likes, dislikes and dietary restrictions, and cook to them when you come for dinner.">
+    <Group title="Dinner Guest At" footer="They see what you like, dislike and can’t eat, and what you drink, and go by it when you come for dinner.">
       {hosts.map((h) => (
         <div key={h.id} className="flex min-h-12 items-center gap-3 px-4">
           <span className="min-w-0 flex-1 break-words py-2">{h.household}</span>
