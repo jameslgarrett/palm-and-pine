@@ -401,6 +401,9 @@ public sealed class McpTests(MealPlannerApp app)
 
     private Uri Address => new(app.App.GetEndpoint("mcp", "http"), "mcp");
 
+    /// <summary>Claude Desktop with a key that this member makes now, for the tests of another area.</summary>
+    internal static Task<McpClient> ConnectAsync(MealPlannerApp app, HttpClient member) => new McpTests(app).ConnectAsync(member, []);
+
     /// <summary>Somebody who signs in to both households, looking at each. Leaves both when the test is done.</summary>
     private sealed record PersonInBoth(HttpClient Demo, HttpClient Home, Func<Task> LeaveAsync) : IAsyncDisposable
     {

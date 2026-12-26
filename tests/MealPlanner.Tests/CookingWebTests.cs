@@ -193,4 +193,56 @@ public sealed class CookingWebTests(MealPlannerApp app)
         await save.ClickAsync();
         await Assertions.Expect(picture).ToHaveAttributeAsync("src", fromPage);
     }
+
+    /// <summary>
+    /// The same photo, sent as a file the way Claude does. No browser drew it again, so the file is kept as large as it came,
+    /// and has to say itself which way is up.
+    /// </summary>
+    [Fact]
+    public async Task A_photo_that_Claude_sent_shows_the_right_way_up()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        await using var claude = await McpTests.ConnectAsync(app, alex);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var photo = await PretendPhoto.TakeAsync(browser);
+        var recipe = (await RecipePhotoTests.AskAsync(claude, "upsert_recipe", new()
+        {
+            ["name"] = "Lemon Chicken from Claude",
+            ["ingredients"] = new[] { new { name = "Chicken thighs", amount = "2 lb", category = "MeatDeli" }, new { name = "Lemons", amount = "2", category = "Produce" } },
+            ["steps"] = new[] { "Roast the chicken with the lemons." },
+        })).GetProperty("id").GetGuid();
+
+        var link = await RecipePhotoTests.AskAsync(claude, "get_recipe_photo_upload_link", new() { ["recipeId"] = recipe });
+        using var curl = new HttpClient();
+        (await curl.PostAsync(link.GetProperty("uploadUrl").GetString(), new ByteArrayContent(photo), Ct)).EnsureSuccessStatusCode();
+
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await page.GotoAsync($"/cook/{recipe}");
+        var picture = page.Locator("header img");
+        await Assertions.Expect(picture).ToHaveAttributeAsync("src", new Regex("^/api/photos/"));
+        await Assertions.Expect(picture).ToHaveJSPropertyAsync("complete", true);
+        await Browser.SaveStepAsync(page, "claude-photo-1-recipe");
+
+        // Upright: taller than wide, with the blue cloth at the top and the table at the bottom.
+        Assert.Equal("1600 × 2400", await picture.EvaluateAsync<string>("i => `${i.naturalWidth} × ${i.naturalHeight}`"));
+        Assert.Equal(["blue", "brown"], await picture.EvaluateAsync<string[]>("""
+            i => {
+              const c = Object.assign(document.createElement('canvas'), { width: i.naturalWidth, height: i.naturalHeight }), p = c.getContext('2d')
+              p.drawImage(i, 0, 0)
+              return [20, i.naturalHeight - 20].map((y) => { const [r, , b] = p.getImageData(500, y, 1, 1).data; return b > r ? 'blue' : 'brown' })
+            }
+            """));
+        var kept = await alex.GetByteArrayAsync(await picture.GetAttributeAsync("src"), Ct);
+        Assert.InRange(kept.Length, 10_000, photo.Length - 1);
+        Assert.DoesNotContain(PretendPhoto.Camera, System.Text.Encoding.Latin1.GetString(kept));
+
+        await page.GotoAsync("/recipes");
+        var inTheList = page.Locator("article img[src^='/api/photos/']");
+        await Assertions.Expect(inTheList).ToHaveCountAsync(1);
+        await inTheList.ScrollIntoViewIfNeededAsync();
+        await Assertions.Expect(inTheList).ToHaveJSPropertyAsync("complete", true);
+        await Browser.SaveStepAsync(page, "claude-photo-2-recipes");
+    }
 }

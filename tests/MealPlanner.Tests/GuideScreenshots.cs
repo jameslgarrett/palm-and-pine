@@ -574,6 +574,11 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
     private static async Task SaveAsync(IPage page, string name, ScreenshotAnimations animations = ScreenshotAnimations.Disabled)
     {
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        // That returns at once when no new page was loaded, and a photo that is still arriving is drawn only in part.
+        await page.EvaluateAsync("""
+            Promise.all([...document.images].filter(i => i.getBoundingClientRect().bottom > 0 && i.getBoundingClientRect().top < innerHeight)
+                .map(i => i.decode().catch(() => {})))
+            """);
         await page.ScreenshotAsync(new() { Path = Path.Combine(Images, $"{name}.jpg"), Type = ScreenshotType.Jpeg, Quality = 75, Animations = animations });
     }
 
