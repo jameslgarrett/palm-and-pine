@@ -7,7 +7,7 @@ namespace MealPlanner.ApiService.Kitchen;
 /// <summary>iCalendar (RFC 5545) feed of planned meals, one all-day event each, for Calendar subscriptions.</summary>
 public static class MealCalendar
 {
-    public static string Build(string calendarName, IEnumerable<MealPlan> plans, Func<Guid, string> recipeUrl)
+    public static string Build(string calendarName, IEnumerable<MealPlan> plans, Func<MealPlanEntry, string> recipeUrl)
     {
         var sb = new StringBuilder();
         Line(sb, "BEGIN:VCALENDAR");
@@ -24,7 +24,7 @@ public static class MealCalendar
             foreach (var e in plan.Entries.Where(e => e.Recipe is not null).OrderBy(e => e.Date).ThenBy(e => e.Slot.DayOrder()))
             {
                 var r = e.Recipe!;
-                var url = recipeUrl(r.Id);
+                var url = recipeUrl(e);
                 var about = new List<string>();
                 if (r.PrepMinutes > 0) about.Add($"{r.PrepMinutes} min prep");
                 if (r.CookMinutes > 0) about.Add($"{r.CookMinutes} min cook");

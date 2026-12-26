@@ -1,5 +1,6 @@
 using System.Reflection;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 using MealPlanner.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
@@ -75,6 +76,22 @@ public sealed class AppDbContext : DbContext
     {
         if (item.ShoppingListLine is { OnlyNeededItems: true } old && old != line) ShoppingListLines.Remove(old);
         item.ShoppingListLine = line;
+    }
+
+    /// <summary>What is cooked for a plan, and how much of it. The plan has to be loaded with its meals and their recipes.</summary>
+    public async Task<List<Batch>> BatchesAsync(MealPlan plan, CancellationToken ct = default) =>
+        Batch.Of(plan.Entries, await Members.AsNoTracking().Include(m => m.AwayDays).ToListAsync(ct));
+
+    /// <summary>What is cooked for one meal, which can be an earlier meal that it is the leftovers of.</summary>
+    public async Task<(Batch Batch, MealPlanEntry Meal)?> BatchOfAsync(Guid mealId, CancellationToken ct = default)
+    {
+        var plan = await MealPlans.AsNoTracking().Include(p => p.Entries).ThenInclude(e => e.Recipe)
+            .FirstOrDefaultAsync(p => p.Entries.Any(e => e.Id == mealId), ct);
+        if (plan is null) return null;
+        foreach (var batch in await BatchesAsync(plan, ct))
+            foreach (var (meal, _) in batch.Meals)
+                if (meal.Id == mealId) return (batch, meal);
+        return null;
     }
 
     /// <summary>Referenced by the per-entity tenant query filter; re-evaluated per query.</summary>

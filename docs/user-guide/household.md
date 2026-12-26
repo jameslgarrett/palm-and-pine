@@ -25,7 +25,8 @@ Tap **Save Settings** when you're done.
 <img src="images/family-members.jpg" width="260" alt="A family member with likes, dislikes, restrictions and away days">
 
 Give each person their likes, dislikes and dietary restrictions. They count only on days that person is home. Add an **Away
-Day** for each date someone is gone. **Meals** then shows who is away, and planning leaves out their preferences.
+Day** for each date someone is gone. **Meals** then shows who is away, planning leaves out their preferences, and
+the [grocery list](groceries.md#how-much-is-bought) buys less.
 
 Each person has their own save button. Under each name you see whether that person can sign in, and with which email.
 

@@ -1,3 +1,4 @@
+using MealPlanner.ApiService.Recipes;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -60,6 +61,7 @@ public sealed class WeekPlanner(
                 TenantId = tenantId, Name = x.Name, IsLowCarb = lowCarb, Origin = RecipeOrigin.WebCaptured,
                 SourceUrl = string.IsNullOrWhiteSpace(x.SourceUrl) ? null : x.SourceUrl.Trim(),
                 PrimaryProtein = ProteinClassifier.Infer(x.Name, (x.Ingredients ?? []).Select(i => i.Name)),
+                DefaultServings = Servings(x.Servings),
                 Ingredients = [.. (x.Ingredients ?? []).Select((i, idx) => new RecipeIngredient
                 {
                     TenantId = tenantId, Order = idx + 1, Name = i.Name, Amount = i.Amount,
@@ -191,6 +193,7 @@ public sealed class WeekPlanner(
                     PrepMinutes = m.PrepMinutes is > 0 ? m.PrepMinutes.Value : 0,
                     CookMinutes = m.CookMinutes is > 0 ? m.CookMinutes.Value : 0,
                     PrimaryProtein = ProteinClassifier.Infer(m.Name, (m.Ingredients ?? []).Select(i => i.Name)),
+                    DefaultServings = Servings(m.Servings),
                     Ingredients = [.. (m.Ingredients ?? []).Select((i, idx) => new RecipeIngredient
                     {
                         TenantId = tenantId, Order = idx + 1, Name = i.Name, Amount = i.Amount,
@@ -214,6 +217,8 @@ public sealed class WeekPlanner(
         }
         return written.Meals.Length;
     }
+
+    private static int? Servings(int? written) => written is >= 1 and <= RecipeInput.MaxServings ? written : null;
 
     // ---- asking ----
 

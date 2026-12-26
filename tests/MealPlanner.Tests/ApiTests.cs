@@ -332,10 +332,10 @@ public sealed class ApiTests(MealPlannerApp app)
     }
 
     /// <summary>Has the stand-in for Claude plan a week, and returns the week's plan when it is done.</summary>
-    private static async Task<JsonElement> PlanWithClaudeAsync(HttpClient client, DateOnly weekStart)
+    internal static async Task<JsonElement> PlanWithClaudeAsync(HttpClient client, DateOnly weekStart, string? instructions = null)
     {
         var monday = $"{weekStart:yyyy-MM-dd}";
-        (await client.PostAsJsonAsync("/api/plans/generate", new { weekStart = monday }, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/plans/generate", new { weekStart = monday, instructions }, Ct)).EnsureSuccessStatusCode();
         for (var tries = 0; tries < 60; tries++)
         {
             if (!(await client.GetFromJsonAsync<JsonElement>("/api/plans/generation-status", Ct)).GetProperty("generating").GetBoolean()) break;

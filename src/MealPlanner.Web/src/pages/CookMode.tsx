@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
-import { api, type Ingredient, type Recipe } from '../api'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { api, type Ingredient, type MealBatch, type Recipe } from '../api'
 import { FoodImage } from '../foodImage'
-import { scaleAmount } from '../scaleAmount'
+import { scaleAmount, timesLabel } from '../scaleAmount'
 import { fmtMins } from '../time'
 import { PrintActions } from '../PrintActions'
 import { CookOnHomeView } from '../CookOnHomeView'
@@ -11,14 +11,18 @@ import { Group, Note, Segmented } from '../ui'
 import { zoneLabel } from '../zones'
 import { hostOf } from '../hostOf'
 
+const AMOUNTS: Record<number, string> = { 0.5: 'Half amounts', 1: 'Normal amounts', 2: 'Double amounts' }
+
 export default function CookMode() {
   const { id } = useParams()
+  const mealId = useSearchParams()[0].get('meal')   // the planned meal it was opened from
   const nav = useNavigate()
   const ingredientsRef = useRef<HTMLDivElement>(null)
   const [r, setR] = useState<Recipe | null>(null)
   const [missing, setMissing] = useState(false)
   const [idx, setIdx] = useState(0) // 0 = overview; 1..N = steps
-  const [scale, setScale] = useState(1)
+  const [batch, setBatch] = useState<MealBatch | null>(null)
+  const [chosenScale, setScale] = useState<number | null>(null)
   const [jsonLd, setJsonLd] = useState('')
 
   useEffect(() => {
@@ -28,6 +32,11 @@ export default function CookMode() {
     api.recipeJsonLd(id).then((d) => setJsonLd(JSON.stringify(d))).catch(() => setJsonLd(''))
   }, [id])
 
+  useEffect(() => {
+    // The grocery list buys for the people who are home and for leftovers, so cook that much. Without it: as written.
+    if (mealId) api.mealBatch(mealId).then(setBatch).catch(() => setBatch(null))
+  }, [mealId])
+
   if (!r) return <Note>{missing ? 'This recipe could not be opened. It may have been deleted.' : 'Loading…'}</Note>
 
   const steps = [...r.steps].sort((a, b) => a.order - b.order)
@@ -36,6 +45,8 @@ export default function CookMode() {
     return acc
   }, {})
   const total = steps.length + 1
+  const scale = chosenScale ?? batch?.times ?? 1
+  const scales = [...new Set([0.5, 1, 2, batch?.times ?? 1])].sort((a, b) => a - b)
   const source = r.sourceUrl ? hostOf(r.sourceUrl) : ''
   const mins = r.prepMinutes + r.cookMinutes
   // Go back to the screen that opened the recipe; a recipe opened directly goes to This Week.
@@ -76,7 +87,7 @@ export default function CookMode() {
             <button type="button" onClick={() => setIdx(0)} aria-label="Close steps" className="icon-btn bg-fill"><Icon name="x" /></button>
             <div className="min-w-0 flex-1">
               <h1 className="truncate font-semibold">{r.name}</h1>
-              <p className="text-footnote text-secondary">Step {idx} of {steps.length}</p>
+              <p className="text-footnote text-secondary">Step {idx} of {steps.length}{scale !== 1 && <span className="text-orange"> · Cook {timesLabel(scale)} the amounts in the steps</span>}</p>
             </div>
           </div>
           <div className="h-1 overflow-hidden rounded-full bg-fill">
@@ -128,13 +139,14 @@ export default function CookMode() {
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-title font-bold">Ingredients</h2>
           <Segmented label="Amounts" value={scale} onChange={setScale}
-            options={[{ value: 0.5, label: '½×', name: 'Half amounts' }, { value: 1, label: '1×', name: 'Normal amounts' }, { value: 2, label: '2×', name: 'Double amounts' }]} />
+            options={scales.map((s) => ({ value: s, label: timesLabel(s), name: AMOUNTS[s] ?? `${s} times the amounts` }))} />
         </div>
+        {batch && <p className="text-subhead">{batch.about}.</p>}
         {(mins > 0 || r.defaultServings) && (
           <p className="text-subhead text-secondary">
             {[r.prepMinutes > 0 && `${fmtMins(r.prepMinutes)} prep`, r.cookMinutes > 0 && `${fmtMins(r.cookMinutes)} cook`,
               r.defaultServings && `Serves ${r.defaultServings * scale}`].filter(Boolean).join(' · ')}
-            {scale !== 1 && <span className="text-orange"> · Amounts scaled {scale === 0.5 ? '½×' : `${scale}×`}</span>}
+            {scale !== 1 && <span className="text-orange"> · Amounts scaled {timesLabel(scale)}</span>}
           </p>
         )}
         {Object.entries(byCategory).map(([cat, items]) => (

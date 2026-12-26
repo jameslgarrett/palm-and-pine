@@ -104,12 +104,14 @@ These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations
 | `BackupTests` | What was changed after a backup is undone by restoring it, from a file and from Backblaze. The first backup is made without asking, and no second one on the same day. Only the master admin can use backups. Without a connection the app says so, and a file can still be restored |
 | `TraceTests` | Planning or changing a week is one trace, from the request to the saved meals, and it gives the reason when Claude fails |
 | `RecipeEditingTests` | Recipe pages are read correctly, missing times are filled in from them, addresses inside your network are refused, also after a redirect, and nobody can change another household's recipe |
+| `CookingTests` | The grocery list buys for who is home and for leftovers, and the recipe and the kitchen display say to cook the same amount |
 | `KitchenLinkTests` | The sign-in-free link opens only its own household, and stops working when turned off |
 | `McpTests` | Claude Desktop's tools work through a real MCP client, but only with a member's key and only for the household it was made in. The grocery list brings the household's own notes, and recording an order takes what was bought off it |
 | `ShoppingTests` | Of two people who want the same item only the first one gets it, a change reaches the other phone at once, the list follows a swapped meal, a day of dining out, a tweak and an edited recipe without losing what people got, and someone who was removed from the household sees nothing more |
 | `WebTests` | In Chrome, a person can save, type in, change, delete and cook a recipe, pick a breakfast, see the cooking times of a meal that Claude planned, hear that planning failed and try again, add to the grocery list, check off what they bought, and connect Claude Desktop with what Household settings shows. Late answers never put another week's plan, list or order on screen, so a change only ever reaches the week you are looking at, and they never replace the results of the recipe search you typed last. An expired sign-in is renewed once, also with two tabs open, or leads to the sign-in page, and a slow or failing server signs nobody out |
 | `AccountWebTests` | In Chrome, a person can change their password, invite a family member, and join from the link with a new account. The app shows the same name everywhere, and its icon has the size and corners that a Home Screen and a browser tab need |
 | `BackupWebTests` | In Chrome, the master admin downloads a backup, sees what is in it, restores it and signs in again. The page says what is missing when Backblaze isn't set up |
+| `CookingWebTests` | In Chrome, a planned meal opens with the amounts that the grocery list buys |
 | `ShoppingWebTests` | In two Chrome windows, two people split the store and see each other's progress. What one of them checks off without reception is sent later, and never as somebody else |
 
 ## The guide is a test too

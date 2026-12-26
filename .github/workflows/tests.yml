@@ -51,6 +51,7 @@ jobs:
         run: >
           dotnet test --project tests/MealPlanner.Tests --output Detailed ${{ matrix.filter }}
           MealPlanner.Tests.WebTests MealPlanner.Tests.AccountWebTests MealPlanner.Tests.ShoppingWebTests MealPlanner.Tests.BackupWebTests
+          MealPlanner.Tests.CookingWebTests
         env:
           SSL_CERT_DIR: /home/runner/.aspnet/dev-certs/trust:/usr/lib/ssl/certs
       - name: Keep the pictures of each step

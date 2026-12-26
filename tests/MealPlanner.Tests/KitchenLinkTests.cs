@@ -103,7 +103,7 @@ public sealed partial class KitchenLinkTests(MealPlannerApp app)
         Assert.Contains($"DTSTART;VALUE=DATE:{today:yyyyMMdd}\r\nDTEND;VALUE=DATE:{today.AddDays(1):yyyyMMdd}\r\nSUMMARY:Breakfast: Greek Salad", calendar);
     }
 
-    private static async Task<string> TurnOnAsync(HttpClient client)
+    internal static async Task<string> TurnOnAsync(HttpClient client)
     {
         var response = await client.PostAsync("/api/kitchen-link", null, Ct);
         response.EnsureSuccessStatusCode();
