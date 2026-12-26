@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using MealPlanner.ApiService.Planning;
 using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Seeding;
@@ -114,6 +115,40 @@ public sealed class OllamaMealWriterTests
         });
     }
 
+    /// <summary>The week is asked for in parts. What a meal of an earlier part uses up isn't there any more for the next.</summary>
+    [Fact]
+    public async Task Food_to_use_up_is_asked_for_until_a_meal_uses_it()
+    {
+        using var ollama = new PretendOllama(_ => PretendOllama.Recipe("Soup"));   // with beans
+
+        await ollama.Writer().WriteAsync(Week() with { UseUp = [new() { Name = "Beans", Amount = "2 cans" }, new() { Name = "Cabbage" }] }, null, Ct);
+
+        Assert.Equal(["Beans (2 cans); Cabbage", "Cabbage"], FoodAskedFor(ollama));
+    }
+
+    [Theory]
+    [InlineData(0, "Cabbage")]
+    [InlineData(1, "Beans; Cabbage")]   // the beans came into the house after that meal
+    public async Task A_meal_that_stays_uses_food_up_too(int daysLater, string left)
+    {
+        var soup = new Recipe { Name = "Bean Soup", Ingredients = [new() { Name = "beans" }] };
+        MealPlanEntry[] current = [new() { Date = Monday, Slot = MealSlot.Dinner, Recipe = soup }];
+        using var ollama = new PretendOllama(key => key == "2026-12-28 Dinner" ? new { keep = true } : new { empty = true });
+
+        await ollama.Writer().WriteAsync(new WeekChange(Monday, null, [], current, [], "Something on Friday")
+        {
+            UseUp = [new() { Name = "Beans", Since = Monday.AddDays(daysLater) }, new() { Name = "Cabbage" }],
+        }, null, Ct);
+
+        var asked = FoodAskedFor(ollama);
+        Assert.Equal("Beans; Cabbage", asked[0]);
+        Assert.All(asked[1..], food => Assert.Equal(left, food));
+        Assert.True(asked.Length > 1);
+    }
+
+    private static string[] FoodAskedFor(PretendOllama ollama) =>
+        [.. ollama.Requests.Select(r => Regex.Match(r.GetProperty("prompt").GetString()!, @"to use up first: (.*)\.").Groups[1].Value)];
+
     [Fact]
     public async Task Leftovers_are_of_a_dinner_on_an_earlier_day()
     {
@@ -157,6 +192,29 @@ public sealed class OllamaMealWriterTests
 /// <summary>Changing a week, up to what is saved.</summary>
 public sealed class OllamaRevisionTests(EmptyDatabase database) : IClassFixture<EmptyDatabase>
 {
+    [Fact]
+    public async Task Food_that_a_meal_already_uses_isnt_asked_for_again()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = await database.OpenAsync(await database.SeedAsync(Scenario.PlannedWeek));
+        var monday = new DateOnly(2099, 1, 5);   // always ahead: what was planned for days that are over is eaten
+        var soup = new Recipe { Name = "Bean Soup", Ingredients = [new() { Name = "beans" }] };
+        var plan = new MealPlan { WeekStart = monday, Entries = [new() { Date = monday, Slot = MealSlot.Dinner, Recipe = soup }] };
+        db.MealPlans.Add(plan);
+        db.UseUpItems.AddRange(new() { Name = "Beans", Since = monday.AddDays(-7) }, new() { Name = "Cabbage", Since = monday.AddDays(-7) });
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        using var ollama = new PretendOllama(key => key == "2099-01-05 Dinner" ? new { keep = true } : new { empty = true });
+
+        await WeekPlannerTests.Planner(db, ollama.Writer()).RefineAsync(db.CurrentTenantId, plan.Id, "Something on Friday", ct: ct);
+
+        var prompts = ollama.Requests.Select(r => r.GetProperty("prompt").GetString()!).ToArray();
+        Assert.True(prompts.Length > 1);
+        Assert.Contains("Beans", prompts[0]);
+        Assert.All(prompts[1..], prompt => Assert.DoesNotContain("Beans", prompt));
+        Assert.All(prompts, prompt => Assert.Contains("Cabbage", prompt));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

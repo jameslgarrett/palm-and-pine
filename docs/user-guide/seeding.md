@@ -25,7 +25,7 @@ flowchart LR
 
 | Scenario | What it makes | Use it when | Endpoints it is tried with |
 | --- | --- | --- | --- |
-| `planned-week` | This week has two dinners and is open for review | you need any plan to work with: its meals, its groceries or its PDFs | `GET /api/plans/current`<br>`GET /api/plans/{id}`<br>`GET /api/plans/{id}/pdf`<br>`GET /api/plans/{id}/menu-pdf`<br>`POST /api/plans/{id}/finalize`<br>`GET /api/plans/{id}/shopping-list/pdf`<br>`GET /api/plans/{id}/shopping-list` |
+| `planned-week` | This week has two dinners and is open for review | you need any plan to work with: its meals, its groceries or its PDFs | `GET /api/plans/current`<br>`GET /api/plans/{id}`<br>`GET /api/plans/{id}/pdf`<br>`GET /api/plans/{id}/menu-pdf`<br>`POST /api/plans/{id}/finalize`<br>`GET /api/plans/{id}/shopping-list/pdf`<br>`GET /api/plans/{id}/shopping-list`<br>`GET /api/plans/earlier`<br>`GET /api/use-up` |
 | `review-over` | This week's review time ended an hour ago, and nothing has noticed yet | you test what happens once the time for the review is over | `GET /api/plans/{id}` |
 
 A test compares this list with the code, so it can't fall behind. The dashboard and the terminal show the same texts.

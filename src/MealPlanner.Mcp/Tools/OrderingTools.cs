@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
 
@@ -39,8 +40,8 @@ public static class OrderingTools
         return new { saved = true, planId = plan.Id, status = plan.Status.ToString() };
     }
 
-    [McpServerTool(Name = "build_shopping_list"), Description("Generate a shopping list for a plan: aggregates recipe ingredients (as much as the people who are home eat, leftovers included; \"1.5 × 2 lb\" means 3 lb) + active staples + needed-items nobody has bought yet (each is on one week's list at a time) + last-minute items added for that week, splits Walmart vs Sam's, applies store-brand default, grouped by store then category/zone. \"removed\" is what somebody took off the list: don't order it. Includes the household's own notes, which can say something about ordering.")]
-    public static async Task<object> BuildShoppingList(AppDbContext db, [Description("Meal plan id (GUID)")] Guid planId)
+    [McpServerTool(Name = "build_shopping_list"), Description("Generate a shopping list for a plan: aggregates recipe ingredients (as much as the people who are home eat, leftovers included; \"1.5 × 2 lb\" means 3 lb) + active staples + needed-items nobody has bought yet (each is on one week's list at a time) + last-minute items added for that week, splits Walmart vs Sam's, applies store-brand default, grouped by store then category/zone. \"removed\" is what somebody took off the list: don't order it. \"atHome\" is how much of an item is in the house already: ask whether that is enough. Includes the household's own notes, which can say something about ordering.")]
+    public static async Task<object> BuildShoppingList(AppDbContext db, IConfiguration cfg, [Description("Meal plan id (GUID)")] Guid planId)
     {
         var plan = await db.MealPlans.AsNoTracking()
             .Include(p => p.Entries).ThenInclude(e => e.Recipe!).ThenInclude(r => r.Ingredients)
@@ -83,6 +84,7 @@ public static class OrderingTools
         foreach (var (item, line) in needed) db.PutOnList(item, line);
         await db.SaveChangesAsync();
 
+        var atHome = await db.AtHomeAsync(planId, KitchenClock.Today(cfg[KitchenClock.Setting]));
         var grouped = lines
             .GroupBy(l => l.Store)
             .Select(sg => new
@@ -93,7 +95,7 @@ public static class OrderingTools
                     .Select(cg => new
                     {
                         category = cg.Key.ToString(),
-                        items = cg.Select(l => new { l.Name, l.Amount, storeBrand = l.IsStoreBrand }).ToList(),
+                        items = cg.Select(l => new { l.Name, l.Amount, storeBrand = l.IsStoreBrand, atHome = atHome(l.Name) }).ToList(),
                     }),
             });
 

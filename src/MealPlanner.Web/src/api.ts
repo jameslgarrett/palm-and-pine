@@ -181,6 +181,13 @@ export type MealBatch = { times: number; about: string; isLeftover: boolean }
 export type RecipeMeal = { date: string; slot: string; isLeftover: boolean }
 export type PlanEntry = { id: string; date: string; slot: string; recipeId: string; recipe?: RecipeSummary; isEasyNight: boolean; isLeftover: boolean }
 export type Plan = { id: string; weekStart: string; status: string; entries: PlanEntry[]; diningOutDates: string[] }
+/** Food to eat before more is bought. `meal` is the first one planned that needs it. */
+export type UseUpItem = {
+  id: string; name: string; amount?: string | null
+  meal?: { id: string; date: string; slot: string; recipeId: string; recipe: string } | null
+}
+/** `meals`: the dinners it is known by. */
+export type EarlierWeek = { id: string; weekStart: string; meals: string[] }
 export type PlanRevision = { feedback: string; summary: string; createdAt: string }
 export type Profile = {
   lowCarb: boolean; includeLunch: boolean; includeBreakfast: boolean
@@ -205,6 +212,7 @@ export type Shopper = { name: string; you: boolean }
 export type ShoppingItem = {
   id: string; name: string; amount?: string | null; storeBrand: boolean; alreadyHave: boolean; fromShortcut: boolean
   claimedBy?: Shopper | null; gotBy?: Shopper | null; removedBy?: Shopper | null
+  atHome?: string | null   // how much of it there is to use up, such as "2 lb" or "some"
 }
 export type ShoppingCategory = { category: string; items: ShoppingItem[] }
 export type ShoppingStore = { store: string; categories: ShoppingCategory[] }
@@ -241,6 +249,14 @@ export const api = {
     http<{ deleted: number; skippedInUse: number; plansDeleted: number }>(`/recipes/without-image${force ? '?force=true' : ''}`, { method: 'DELETE' }),
   createManualPlan: (weekStart: string, entries: ManualEntry[]) =>
     http<{ planId: string }>('/plans/manual', { method: 'POST', body: JSON.stringify({ weekStart, entries }) }),
+  useUp: () => http<UseUpItem[]>('/use-up'),
+  // Both answer with the list as it is afterwards. A 400 says why.
+  addUseUp: async (name: string, amount: string) => explained<UseUpItem[]>(await send('/api/use-up',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, amount }) })),
+  removeUseUp: (id: string) => http<UseUpItem[]>(`/use-up/${id}`, { method: 'DELETE' }),
+  earlierWeeks: (before: string) => http<EarlierWeek[]>(`/plans/earlier?before=${before}`),
+  repeatWeek: (planId: string, weekStart: string) =>
+    http<{ planId: string }>(`/plans/${planId}/repeat`, { method: 'POST', body: JSON.stringify({ weekStart }) }),
   recipe: (id: string) => http<Recipe>(`/recipes/${id}`),
   importRecipe: (url: string) => http<RecipeImport>('/recipes/import', { method: 'POST', body: JSON.stringify({ url }) }),
   addRecipe: (r: RecipeInput) => http<{ id: string }>('/recipes', { method: 'POST', body: JSON.stringify(r) }),

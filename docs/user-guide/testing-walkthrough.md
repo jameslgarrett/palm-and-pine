@@ -314,7 +314,8 @@ What you type as last-minute instructions is part of the prompt. That is how a t
 | `Use http://… on Monday.` | Plans a dinner from that page, as if Claude had found it |
 | `Leftovers on Tuesday` | Makes it a stew for two with ingredients, and what is left of it Tuesday's lunch |
 
-It also plans **Stand-In Omelet** when the household wants breakfasts. Failing is one line of the script:
+It also plans **Stand-In Omelet** when the household wants breakfasts, and with cabbage under **Use Up First** the dinner is
+**Stand-In Cabbage Stew**. Failing is one line of the script:
 
 ```sh
 case "$2" in *"Pretend to fail"*) echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'; exit 1 ;; esac

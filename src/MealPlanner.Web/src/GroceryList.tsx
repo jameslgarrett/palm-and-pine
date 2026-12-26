@@ -147,7 +147,12 @@ const isAtHome = (item: ShoppingItem) => item.alreadyHave && !item.gotBy
 
 function Details({ item }: { item: ShoppingItem }) {
   const details = [item.amount, !item.storeBrand && 'Name brand', item.fromShortcut && 'From a shortcut'].filter(Boolean)
-  return details.length > 0 && <span className="block text-footnote text-secondary">{details.join(' · ')}</span>
+  return (
+    <>
+      {details.length > 0 && <span className="block text-footnote text-secondary">{details.join(' · ')}</span>}
+      {!item.alreadyHave && item.atHome && <span className="block text-footnote text-orange">You have {item.atHome} at home</span>}
+    </>
+  )
 }
 
 function RowButton({ label, onClick, className, children }: { label: string; onClick: () => void; className: string; children: string }) {
@@ -203,7 +208,7 @@ function asText(plan: Plan, list?: ShoppingList) {
       cat.items.filter((i) => i.alreadyHave).forEach((i) => have.push(i.name))
       if (toBuy.length === 0) continue
       lines.push(`  ${zoneLabel(cat.category)}`)
-      for (const it of toBuy) lines.push(`    - ${it.name}${it.amount ? ` · ${it.amount}` : ''}`)
+      for (const it of toBuy) lines.push(`    - ${it.name}${it.amount ? ` · ${it.amount}` : ''}${it.atHome ? ` (${it.atHome} at home)` : ''}`)
     }
     lines.push('')
   }

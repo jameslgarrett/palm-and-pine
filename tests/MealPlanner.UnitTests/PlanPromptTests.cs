@@ -62,4 +62,15 @@ public sealed class PlanPromptTests
         Assert.Contains(line, PlanPrompt.For(new WeekChange(Monday, Profile, [], [], [], "More soup") { BusyEvenings = busy }, "Answer briefly.", canOpenLinks: true).Split('\n'));
         Assert.DoesNotContain("this week, from the household's calendar", PlanPrompt.For(Week(), "Answer briefly.", canOpenLinks: true));
     }
+
+    [Fact]
+    public void Food_to_use_up_is_named_with_how_much_there_is()
+    {
+        const string line = "Food in the house to use up first: chicken thighs (2 lb); cabbage.";
+        UseUpItem[] food = [new() { Name = "chicken thighs", Amount = "2 lb" }, new() { Name = "cabbage" }];
+
+        Assert.Contains(line, PlanPrompt.For(Week() with { UseUp = food }, "Answer briefly.", canOpenLinks: true).Split('\n'));
+        Assert.Contains(line, PlanPrompt.For(new WeekChange(Monday, Profile, [], [], [], "More soup") { UseUp = food }, "Answer briefly.", canOpenLinks: true).Split('\n'));
+        Assert.DoesNotContain("to use up", PlanPrompt.For(Week(), "Answer briefly.", canOpenLinks: true));
+    }
 }

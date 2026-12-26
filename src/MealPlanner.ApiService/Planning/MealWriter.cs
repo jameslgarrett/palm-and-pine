@@ -25,6 +25,9 @@ public abstract record PlanRequest(DateOnly WeekStart, HouseholdProfile? Profile
 {
     /// <summary>The evenings with something in a calendar around dinner. Only the days: what it is, is nobody's business.</summary>
     public IReadOnlyList<DateOnly> BusyEvenings { get; init; } = [];
+
+    /// <summary>Food that is in the house already. No other week's plan uses it.</summary>
+    public IReadOnlyList<UseUpItem> UseUp { get; init; } = [];
 }
 
 /// <param name="Recent">Names of the meals to avoid repeating.</param>
@@ -33,7 +36,7 @@ public abstract record PlanRequest(DateOnly WeekStart, HouseholdProfile? Profile
 public sealed record NewWeek(DateOnly WeekStart, HouseholdProfile? Profile, IReadOnlyList<HouseholdMember> Members,
     IReadOnlyList<string> Recent, IReadOnlyList<string> Saved, string? Instructions) : PlanRequest(WeekStart, Profile, Members);
 
-/// <param name="Current">The meals as they are now, with their recipes' names.</param>
+/// <param name="Current">The meals as they are now, with their recipes and ingredients.</param>
 /// <param name="DiningOut">The days nobody eats at home. They get no meals.</param>
 /// <param name="Feedback">What somebody wants changed, in their own words.</param>
 public sealed record WeekChange(DateOnly WeekStart, HouseholdProfile? Profile, IReadOnlyList<HouseholdMember> Members,

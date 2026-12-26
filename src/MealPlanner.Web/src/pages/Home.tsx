@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, type Plan, type PlanEntry, type PlanRevision } from '../api'
+import { api, type EarlierWeek, type Plan, type PlanEntry, type PlanRevision } from '../api'
 import { addDays, dayLabel, iso, nextWeek, parseIso, thisWeek, weekRange } from '../dates'
 import { FoodImage } from '../foodImage'
 import { fmtMins, totalMins } from '../time'
@@ -8,8 +8,10 @@ import { Icon } from '../Icon'
 import { Spinner } from '../Spinner'
 import { useGeneration } from '../GenerationContext'
 import { PrintActions } from '../PrintActions'
+import { RepeatWeek } from '../RepeatWeek'
 import { bySlot } from '../slots'
 import { Note, Page } from '../ui'
+import { UseUp } from '../UseUp'
 import { WeekBar } from '../WeekBar'
 
 export default function Home() {
@@ -18,6 +20,8 @@ export default function Home() {
   const [week, setWeek] = useState(() => sp.get('week') || thisWeek())
   const [plan, setPlan] = useState<Plan | undefined>()
   const [revisions, setRevisions] = useState<PlanRevision[]>([])
+  const [earlier, setEarlier] = useState<EarlierWeek[]>([])   // weeks to repeat, only while this one has no plan
+  const [repeating, setRepeating] = useState(false)
   const [busy, setBusy] = useState(false)
   const [starting, setStarting] = useState(false)
   const [feedback, setFeedback] = useState('')
@@ -36,8 +40,9 @@ export default function Home() {
     async function load() {
       const p = await api.planByWeek(week).catch(() => undefined)
       const r = p ? await api.planRevisions(p.id).catch(() => []) : []
+      const e = p ? [] : await api.earlierWeeks(week).catch(() => [])
       if (ignore) return
-      setPlan(p); setRevisions(r); setLoaded(wanted)   // together, so the page never mixes two weeks
+      setPlan(p); setRevisions(r); setEarlier(e); setLoaded(wanted)   // together, so the page never mixes two weeks
     }
     load()
     return () => { ignore = true }
@@ -95,12 +100,15 @@ export default function Home() {
             <p className="text-subhead text-secondary">Let AI plan the week, or choose the meals yourself.</p>
           </div>
           <textarea aria-label="Last-minute instructions" value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={2}
-            placeholder="Anything to know? Guests Saturday, use up the freezer chicken…" className="field text-left" />
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+            placeholder="Anything to know? Guests Saturday, something for the grill…" className="field text-left" />
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
             <button type="button" onClick={generate} disabled={working} className="btn bg-tint-fill text-white">
               {working ? <><Spinner />{workLabel}</> : <><Icon name="sparkle" />Plan This Week for Me</>}
             </button>
             <Link to={`/pick?week=${week}`} className="btn bg-fill">Pick Meals Myself</Link>
+            {earlier.length > 0 && (
+              <button type="button" onClick={() => setRepeating(true)} disabled={working} className="btn bg-fill">Repeat an Earlier Week</button>
+            )}
           </div>
         </div>
       ) : (
@@ -162,6 +170,13 @@ export default function Home() {
             </button>
           </div>
         </>
+      )}
+
+      <UseUp plans={loaded} />
+
+      {repeating && (
+        <RepeatWeek week={week} weeks={earlier} onTaken={() => setChanges((n) => n + 1)} onClose={() => setRepeating(false)}
+          onDone={() => { setRepeating(false); setChanges((n) => n + 1) }} />
       )}
     </Page>
   )

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 
 namespace MealPlanner.ApiService.Planning;
 
@@ -52,7 +53,6 @@ public sealed class OllamaMealWriter(HttpClient http, IConfiguration config) : I
 
     public async Task<WrittenWeek> WriteAsync(PlanRequest request, Func<string, Task>? report, CancellationToken ct)
     {
-        var prompt = PlanPrompt.For(request, "", canOpenLinks: false);
         var week = Places(request).ToArray();
 
         // HttpClient's own limit is for one request. This one is for the whole week.
@@ -61,11 +61,15 @@ public sealed class OllamaMealWriter(HttpClient http, IConfiguration config) : I
 
         var meals = new List<WrittenMeal>();
         var chosen = new Dictionary<string, string>();   // names only: whole recipes would fill up the next requests
+        var cooked = new List<MealPlanEntry>();
         foreach (var part in week.Chunk(MealsAtOnce))
         {
             var (first, last) = ($"{part[0].Date:dddd}", $"{part[^1].Date:dddd}");
             if (report is not null) await report(first == last ? $"Choosing meals for {first}…" : $"Choosing meals for {first} to {last}…");
 
+            // A name doesn't tell what is in a meal, so the model would use the same food again in the next part of the week.
+            var left = FoodAtHome.Of(request.UseUp, cooked).Where(f => f.Meal is null).Select(f => f.Item).ToArray();
+            var prompt = PlanPrompt.For(request with { UseUp = left }, "", canOpenLinks: false);
             var answers = await AskAsync(prompt, part, week, chosen, deadline.Token);
             foreach (var place in part)
             {
@@ -75,6 +79,7 @@ public sealed class OllamaMealWriter(HttpClient http, IConfiguration config) : I
                 var meal = Read(place, answer, chosen);
                 meals.Add(meal);
                 chosen[place.Key] = meal.Name;
+                cooked.Add(meal.Keeps is null ? Cooked(place, meal) : place.Current!);
             }
         }
         return new WrittenWeek([.. meals]);
@@ -189,6 +194,12 @@ public sealed class OllamaMealWriter(HttpClient http, IConfiguration config) : I
             : new(Date(place), place.Slot.ToString(), name, IsEasyNight: answer.IsEasyNight, PrepMinutes: answer.PrepMinutes, CookMinutes: answer.CookMinutes,
                 Ingredients: answer.Ingredients, Steps: answer.Steps, Servings: answer.Servings);
     }
+
+    private static MealPlanEntry Cooked(Place place, WrittenMeal meal) => new()
+    {
+        Date = place.Date, Slot = place.Slot, IsLeftover = meal.LeftoverOf is not null,
+        Recipe = new() { Name = meal.Name, Ingredients = [.. (meal.Ingredients ?? []).Select(i => new RecipeIngredient { Name = i.Name })] },
+    };
 
     private static string Date(Place place) => place.Date.ToString("yyyy-MM-dd");
 }
