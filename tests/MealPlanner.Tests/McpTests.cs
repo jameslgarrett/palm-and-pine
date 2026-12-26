@@ -334,6 +334,22 @@ public sealed class McpTests(MealPlannerApp app)
     private static async Task CheckOffLineAsync(HttpClient client, Guid planId, Guid lineId) =>
         (await client.PutAsJsonAsync($"/api/plans/{planId}/shopping-list/have", new { lineId, alreadyHave = true }, Ct)).EnsureSuccessStatusCode();
 
+    [Fact]
+    public async Task Claude_knows_the_busy_evenings_and_nothing_else_from_the_calendar()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        await using var claude = await ConnectAsync(alex, []);
+        var week = new Dictionary<string, object?> { ["weekStart"] = $"{seeded.WeekStart:yyyy-MM-dd}" };
+        Assert.Contains("No calendar is connected", (await CallAsync(claude, "get_meeting_nights", week)).GetProperty("note").GetString());
+
+        (await CalendarTests.AddAsync(alex, CalendarTests.Link(app, seeded.WeekStart.AddDays(3)))).EnsureSuccessStatusCode();
+        var answer = await CallAsync(claude, "get_meeting_nights", week);
+
+        Assert.Equal([$"{seeded.WeekStart.AddDays(3):yyyy-MM-dd}"], answer.GetProperty("meetingNights").EnumerateArray().Select(d => d.GetString()));
+        Assert.DoesNotContain("Choir", answer.ToString());
+    }
+
     private static async Task<JsonElement> CallAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         var result = await client.CallToolAsync(tool, arguments, cancellationToken: Ct);

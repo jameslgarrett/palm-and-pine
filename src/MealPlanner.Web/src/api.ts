@@ -174,6 +174,8 @@ export type RecipeInput = {
 }
 export type RecipeImport = { sourceUrl: string; recipe: RecipeInput | null; alreadySaved: { id: string; name: string } | null; problem: string | null }
 // How much of the recipe to cook for a planned meal. `about` says for whom, and which leftovers are in it.
+/** The links themselves are never sent back. Evenings are the busy ones of the next two weeks. */
+export type Calendars = { calendars: { id: string; name: string; host: string; problem?: string | null }[]; evenings: string[] }
 export type MealBatch = { times: number; about: string; isLeftover: boolean }
 export type RecipeMeal = { date: string; slot: string; isLeftover: boolean }
 export type PlanEntry = { id: string; date: string; slot: string; recipeId: string; recipe?: RecipeSummary; isEasyNight: boolean; isLeftover: boolean }
@@ -248,6 +250,10 @@ export const api = {
   sayCooked: (id: string, date: string, cooked: boolean) =>
     http<string[]>(`/recipes/${id}/cooked/${date}`, { method: 'PUT', body: JSON.stringify({ cooked }) }),
   mealBatch: (mealId: string) => http<MealBatch>(`/meals/${mealId}/batch`),
+  calendars: () => http<Calendars>('/calendars'),
+  addCalendar: async (name: string, address: string) => explained(await send('/api/calendars',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, address }) })),
+  removeCalendar: (id: string) => http(`/calendars/${id}`, { method: 'DELETE' }),
   kitchenLink: () => http<KitchenLink>('/kitchen-link'),
   createKitchenLink: () => http<KitchenLink>('/kitchen-link', { method: 'POST' }),   // also replaces an existing link
   deleteKitchenLink: () => http('/kitchen-link', { method: 'DELETE' }),

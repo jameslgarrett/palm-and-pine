@@ -274,6 +274,7 @@ a stand-in, because it costs money, changes from day to day, or isn't ours to te
 | --- | --- | --- |
 | Claude, which plans the week | [`claude-stand-in.sh`](../../tests/MealPlanner.Tests/claude-stand-in.sh) | By what you ask for, see below |
 | Recipe pages on the web | [`RecipeSite`](../../tests/MealPlanner.Tests/RecipeSite.cs), a small website inside the test | By the page you ask for |
+| Somebody's calendar | The same website, at a private link | By the day you ask it to be busy on |
 | Placing an order | Switched off | Not at all. A test can't buy anything |
 | Time | The real clock | A scenario saves a moment in the past |
 

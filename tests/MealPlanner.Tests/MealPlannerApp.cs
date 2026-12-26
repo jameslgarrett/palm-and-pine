@@ -85,6 +85,8 @@ public sealed class MealPlannerApp : IAsyncLifetime
             .WithEnvironment("RecipePages__TestSite", RecipeSite.HostAndPort)   // the one private address it may read
             .WithEnvironment("Backblaze__EncryptAtRest", "false")   // the one thing its stand-in can't do
             .WithEnvironment("Kitchen__TimeZone", "UTC");   // the same "today" as the sample plan and the test browser
+        builder.CreateResourceBuilder<IResourceWithEnvironment>("mcp")   // it reads calendars, too
+            .WithEnvironment("RecipePages__TestSite", RecipeSite.HostAndPort).WithEnvironment("Kitchen__TimeZone", "UTC");
 
         builder.Services.AddLogging(logging => logging
             .AddFilter("Aspire", LogLevel.Warning)
@@ -275,9 +277,7 @@ public sealed class MealPlannerApp : IAsyncLifetime
     /// </summary>
     public async Task<IReadOnlyList<Span>> TraceAsync(ActivityTraceId id, string until)
     {
-        using var dashboard = new HttpClient { BaseAddress = new((await DashboardAsync()).GetLeftPart(UriPartial.Authority)) };
-        dashboard.DefaultRequestHeaders.Add("x-api-key", App.Services.GetRequiredService<IConfiguration>()["AppHost:DashboardApiKey"]);
-
+        using var dashboard = await TelemetryAsync();
         List<Span> spans = [];
         for (var tries = 0; tries < 60 && spans.All(s => s.Name != until); tries++)
         {
@@ -290,6 +290,32 @@ public sealed class MealPlannerApp : IAsyncLifetime
                 .Select(ReadSpan)];
         }
         return spans;
+    }
+
+    /// <summary>
+    /// Every word of the logs and of one trace, as the dashboard has them. For checking what is not in there, so it waits until
+    /// this step and this line have arrived, and fails when they don't.
+    /// </summary>
+    public async Task<string> EverythingLoggedAsync(ActivityTraceId id, string step, string line)
+    {
+        var steps = await TraceAsync(id, until: step);
+        if (steps.All(s => s.Name != step)) throw new InvalidOperationException($"'{step}' never arrived. There are: {string.Join(", ", steps.Select(s => s.Name))}");
+
+        using var dashboard = await TelemetryAsync();
+        for (var tries = 0; tries < 60; tries++)
+        {
+            var logs = await dashboard.GetStringAsync("/api/telemetry/logs?limit=10000");
+            if (logs.Contains(line)) return logs + await dashboard.GetStringAsync($"/api/telemetry/traces/{id}");
+            await Task.Delay(500);
+        }
+        throw new InvalidOperationException($"No log says '{line}'.");
+    }
+
+    private async Task<HttpClient> TelemetryAsync()
+    {
+        var dashboard = new HttpClient { BaseAddress = new((await DashboardAsync()).GetLeftPart(UriPartial.Authority)) };
+        dashboard.DefaultRequestHeaders.Add("x-api-key", App.Services.GetRequiredService<IConfiguration>()["AppHost:DashboardApiKey"]);
+        return dashboard;
     }
 
     private static Span ReadSpan(JsonElement span)

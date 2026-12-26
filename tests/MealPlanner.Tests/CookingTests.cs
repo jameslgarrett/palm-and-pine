@@ -106,10 +106,10 @@ public sealed class CookingTests(MealPlannerApp app)
             var recipe = Assert.Single((await alex.GetFromJsonAsync<JsonElement>($"/api/recipes?query={name}", Ct)).EnumerateArray());
             return (recipe.GetProperty("timesCooked").GetInt32(), DateOnly.Parse(recipe.GetProperty("lastCooked").GetString()!));
         }
-        async Task<DateOnly[]?> SayAsync(Guid recipe, DateOnly day, bool cooked)
+        async Task<DateOnly[]> SayAsync(Guid recipe, DateOnly day, bool cooked)
         {
             var answer = await alex.PutAsJsonAsync($"/api/recipes/{recipe}/cooked/{day:yyyy-MM-dd}", new { cooked }, Ct);
-            return await answer.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<DateOnly[]>(Ct);
+            return await answer.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<DateOnly[]>(Ct) ?? [];
         }
         async Task<string?[]> NamesAsync(DateOnly from, DateOnly to) =>
             [.. (await alex.GetFromJsonAsync<JsonElement>($"/api/recipes?cookedFrom={from:yyyy-MM-dd}&cookedTo={to:yyyy-MM-dd}", Ct))

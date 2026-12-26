@@ -47,6 +47,7 @@ public static class PlanPrompt
                 sb.AppendLine($"This week's grocery sales ad: {p.SalesAdUrl}. Where it doesn't compromise the diet/preferences, favor proteins and produce that are on sale to maximize savings.");
         }
         sb.AppendLine("On evening-meeting nights use easy crockpot or <=20-minute dinners; set isEasyNight=true.");
+        DescribeEvenings(sb, week);
 
         var mc = MemberContext(week.Members, week.WeekStart);
         if (mc.Length > 0) sb.AppendLine(mc);
@@ -65,8 +66,15 @@ public static class PlanPrompt
         sb.AppendLine("Keep the meals the user did not ask to change; apply their requested changes.");
         if (p?.LowCarb == true) sb.AppendLine("Keep it low-carb unless the feedback says otherwise.");
         if (p is not null && p.Dislikes.Count > 0) sb.AppendLine($"Still avoid: {string.Join(", ", p.Dislikes)}.");
+        DescribeEvenings(sb, change);
         var mc = MemberContext(change.Members, change.WeekStart);
         if (mc.Length > 0) sb.AppendLine(mc);
+    }
+
+    private static void DescribeEvenings(StringBuilder sb, PlanRequest request)
+    {
+        if (request.BusyEvenings.Count > 0)
+            sb.AppendLine($"Evening-meeting nights this week, from the household's calendar: {string.Join(", ", request.BusyEvenings.Select(d => $"{d:yyyy-MM-dd} ({d.DayOfWeek})"))}.");
     }
 
     /// <summary>Per-day household: only the members HOME that day constrain the meal.</summary>

@@ -127,6 +127,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await HideKeyAsync(page);
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Claude Desktop", Exact = true }));
         await SaveAsync(page, "claude-desktop-key");
+        await CaptureBusyEveningsAsync(page);
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Family Members" }));
         await SaveAsync(page, "family-members");
         await CaptureInvitationAsync(browser, page, signedOut);
@@ -260,6 +261,17 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Cooked 2 Times" }));
         await SaveAsync(page, "cooked-days");
         await page.Context.CloseAsync();
+    }
+
+    private async Task CaptureBusyEveningsAsync(IPage page)
+    {
+        await page.GetByLabel("Calendar name").FillAsync("Family");
+        await page.GetByLabel("Private calendar link").FillAsync(CalendarTests.Link(app, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3)));
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add Calendar" }).ClickAsync();
+        await page.GetByText("Next 14 Days").WaitForAsync();
+        await page.GetByText("127.0.0.1", new() { Exact = true }).EvaluateAsync("e => e.textContent = 'calendar.google.com'");   // where people's calendars are
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Busy Evenings" }));
+        await SaveAsync(page, "busy-evenings");
     }
 
     /// <summary>The kitchen pages at the size of an Apple HomeView, opened without signing in.</summary>

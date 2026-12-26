@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using MealPlanner.ApiService.Recipes;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Web;
 
 namespace MealPlanner.ApiService.Planning;
 

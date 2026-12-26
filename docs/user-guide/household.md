@@ -20,6 +20,33 @@
 
 Tap **Save Settings** when you're done.
 
+## Busy evenings
+
+<img src="images/busy-evenings.jpg" width="260" alt="Busy Evenings with a connected calendar, the busy evenings of the next 14 days, and fields for a name and a private link">
+
+Connect a calendar, and Claude plans a quick dinner for each evening that has something in it between 5 and 8 PM. Under **Busy
+Evenings**, type a name, paste the calendar's private link and tap **Add Calendar**. You can add up to 10, such as one for
+each person.
+
+Where to find the link:
+
+| Calendar | Where |
+| --- | --- |
+| Google | On a computer, open the calendar's **Settings and sharing**. Under **Integrate calendar**, copy the **Secret address in iCal format** |
+| Outlook | On the web, open **Settings**, **Calendar**, **Shared calendars**. Under **Publish a calendar**, publish it and copy the **ICS** link |
+| Apple | On an iPhone, open **Calendar**, **Calendars**, and tap the info button next to an iCloud calendar. Turn on **Public Calendar** and tap **Share Link** |
+
+A work or school account may not offer the link.
+
+> **Keep the link to yourself.** Whoever has it can read the whole calendar. Palm & Pine doesn't show it again after you add it, but it
+> is in your [backups](backups.md).
+
+The app shows the busy evenings of the next 14 days, so you can check that it reads the calendar correctly. Only the days are used:
+what the events are is never saved, shown or sent to Claude. All-day events, cancelled ones and ones marked as free don't count.
+
+The calendar is read again each time you plan or change a week. A week that is already planned stays as it is when your calendar
+changes. If a calendar can't be read, planning goes on without it, and the reason appears under its name.
+
 ## Family members
 
 <img src="images/family-members.jpg" width="260" alt="A family member with likes, dislikes, restrictions and away days">

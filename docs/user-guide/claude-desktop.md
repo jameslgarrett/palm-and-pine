@@ -36,7 +36,8 @@ Plans, recipes and lists made this way appear in the app right away, and the oth
 | Plans | `save_plan`, `review_meal_plan` |
 | Groceries and orders | `get_needed_items`, `get_pending_camera_items`, `build_shopping_list`, `review_grocery_list`, `record_order` |
 
-`get_meeting_nights` always answers "none" until a [calendar is connected](../calendars.md).
+`get_meeting_nights` answers with the [busy evenings](household.md#busy-evenings) of a week. Without a connected calendar, Claude asks
+you about them.
 
 ## Who can use it
 
