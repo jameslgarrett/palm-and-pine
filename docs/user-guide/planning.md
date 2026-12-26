@@ -4,7 +4,7 @@
 
 ## Start a week
 
-<img src="images/no-plan.jpg" width="260" alt="A week with no plan, offering Plan This Week for Me and Pick Meals Myself"> <img src="images/pick-meals.jpg" width="260" alt="Picking meals: days across the top, recipes below, and the chosen meals in a panel">
+<img src="images/no-plan.jpg" width="260" alt="A week with no plan, offering Plan This Week for Me, Pick Meals Myself and Repeat an Earlier Week"> <img src="images/pick-meals.jpg" width="260" alt="Picking meals: days across the top, recipes below, and the chosen meals in a panel">
 
 **Plan This Week for Me** asks Claude for the whole week. Add anything it should know this time, such as guests on
 Saturday or chicken to use up. It works from your [household's preferences](household.md): diet, dislikes, appliances,
@@ -25,6 +25,16 @@ again. If it keeps happening, tell the person who runs Palm & Pine for you: [the
 3. Tap **Create Plan**.
 
 Filter by protein, total time, or a family member's favorites.
+
+### Repeat a week
+
+<img src="images/repeat-week.jpg" width="260" alt="Repeat an Earlier Week: each earlier week with its dates and dinners">
+
+**Repeat an Earlier Week** plans an empty week like one you had before, without AI. Tap the week you want, and its meals go on
+the same days. The [grocery list](groceries.md#how-much-is-bought) buys for the people who are home this time. The days you
+ate out then stay empty, and that week's last-minute items don't come along.
+
+It doesn't look at your calendar. If an evening is busy now, swap that dinner.
 
 ## Adjust it
 
