@@ -7,9 +7,14 @@
 <img src="images/no-plan.jpg" width="260" alt="A week with no plan, offering Plan This Week for Me, Pick Meals Myself and Repeat an Earlier Week"> <img src="images/pick-meals.jpg" width="260" alt="Picking meals: days across the top, recipes below, and the chosen meals in a panel">
 
 **Plan This Week for Me** asks Claude for the whole week. Add anything it should know this time, such as fish on Friday.
-What is left in the fridge or freezer goes under [**Use Up First**](#use-up-whats-left). It works from your [household's preferences](household.md): diet, dislikes, appliances,
-who is away, who [comes for dinner](household.md#guests), which [evenings are busy](household.md#busy-evenings), the sales ad, and whether to plan lunches and breakfasts. Every meal comes from a real recipe page, which
-also gives the preparation and cooking times. The link is kept with the recipe.
+What is left in the fridge or freezer goes under [**Use Up First**](#use-up-whats-left). It works from your
+[household's preferences](household.md): diet, dislikes, appliances, who is away, who [comes for dinner](household.md#guests),
+which [evenings are busy](household.md#busy-evenings), the sales ad, and whether to plan lunches and breakfasts. A new recipe
+comes from a real web page, which also gives the preparation and cooking times. The link is kept with the recipe.
+
+**One or two dinners are favorites,** the recipes somebody in the family marked with [the heart](recipes.md#find-a-recipe). Those you
+haven't had for the longest come first, on a day when somebody whose favorite it is, is home. What you just had isn't planned
+again so soon.
 
 While it plans, Claude can search and read the web, and nothing else. It can't open files, run commands or use anything you
 connected to your own Claude, whatever a web page or a guest's note says. To [pair a drink](recipes.md#pair-a-drink) it can't even
@@ -64,7 +69,7 @@ found in "coconut milk". If a meal uses something and the list doesn't notice, r
 <img src="images/this-week.jpg" width="260" alt="This Week with a card per day and Mark as Dining Out under each">
 
 - **Change something in your own words.** Under **Tweak This Plan**, write "Swap Tuesday for chicken". Claude changes only
-  that, and the conversation stays with the plan.
+  that, and the conversation stays with the plan. It knows your favorites here too: "One of Robin's favorites on Friday".
 - **Eating out?** Tap **Mark as Dining Out** on the day. Its meals are removed, and **Plan This Day Instead** opens the
   day again, without the old meals.
 - **Start over.** **Re-plan This Week from Scratch** asks Claude for a new plan and keeps the week's

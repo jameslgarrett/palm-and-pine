@@ -29,7 +29,14 @@ public abstract record PlanRequest(DateOnly WeekStart, HouseholdProfile? Profile
 
     /// <summary>Food that is in the house already. No other week's plan uses it.</summary>
     public IReadOnlyList<UseUpItem> UseUp { get; init; } = [];
+
+    /// <summary>The saved recipes somebody marked with the heart, first the ones they haven't had for the longest.</summary>
+    public IReadOnlyList<Favorite> Favorites { get; init; } = [];
 }
+
+/// <param name="Recipe">Its name. A meal with this name uses that recipe.</param>
+/// <param name="Of">The family members whose favorite it is.</param>
+public sealed record Favorite(string Recipe, IReadOnlyList<string> Of);
 
 /// <param name="Recent">Names of the meals to avoid repeating.</param>
 /// <param name="Saved">Names of the recipes the household has. A meal with one of these names uses that recipe.</param>

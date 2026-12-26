@@ -10,7 +10,8 @@ days you cooked it (**Date Cooked**). Sort by name, quickest, recently cooked or
 
 Each recipe says how often you [cooked it](#what-you-cooked), and when you last did.
 
-Tap the heart to make a recipe your favorite. Each person has their own, and the names show on the recipe.
+Tap the heart to make a recipe your favorite. Each person has their own, and the names show on the recipe. Claude
+[plans one or two favorites](planning.md#start-a-week) into each new week.
 
 If recipes are missing their cooking times, **Fill In Missing Cook Times** looks them up on the recipes' own web pages.
 A recipe with its whole time saved as preparation gets both times, if its page says how long each takes.

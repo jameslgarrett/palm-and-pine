@@ -194,6 +194,35 @@ public sealed class PlanningTests(MealPlannerApp app)
         Assert.Empty(await FoodAsync(alex));
     }
 
+    /// <summary>Alex had one favorite lately, one ten weeks ago, and one twelve weeks ago. The stand-in plans the first one it is told.</summary>
+    [Fact]
+    public async Task A_new_week_gets_the_favorite_they_havent_had_for_the_longest()
+    {
+        var (seeded, others) = (await app.SeedAsync(Scenario.PlannedWeek), await app.SeedAsync(Scenario.PlannedWeek));
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        using var them = await app.SignInAsync(others.Email, others.Password);
+        var (toast, pie, curry, soup, secret) = (await RecipeAsync(alex, "Toast"), await RecipeAsync(alex, "Apple Pie"), await RecipeAsync(alex, "Curry"), await RecipeAsync(alex, "Soup"), await RecipeAsync(them, "A Secret of Theirs"));
+        await ApiTests.CreatePlanAsync(alex, seeded.WeekStart.AddDays(-84), (0, curry));
+        await ApiTests.CreatePlanAsync(alex, seeded.WeekStart.AddDays(-70), (0, pie));
+        await ApiTests.CreatePlanAsync(alex, seeded.WeekStart.AddDays(-7), [(6, "Lunch", soup), .. Enumerable.Range(0, 7).SelectMany(day => new[] { (day, "Breakfast", toast), (day, "Dinner", toast), (day, "Dinner", toast) })]);
+        foreach (var recipe in new[] { pie, curry, soup }) await HeartAsync(alex, recipe);
+        await HeartAsync(them, secret);
+        var (next, after) = (seeded.WeekStart.AddDays(7), seeded.WeekStart.AddDays(14));
+
+        await ApiTests.PlanWithClaudeAsync(alex, next);
+        await ApiTests.PlanWithClaudeAsync(alex, after);
+
+        Assert.Equal([curry, pie], new[] { await DinnerAsync(next), await DinnerAsync(after) });   // the saved recipes, not new ones with their names
+
+        // Neither soup nor what was just planned is offered again, so with no other favorite the week is planned without one.
+        await ApiTests.PlanWithClaudeAsync(alex, after.AddDays(7));
+        Assert.DoesNotContain(await DinnerAsync(after.AddDays(7)), new[] { pie, curry, soup, secret });
+
+        async Task<Guid> DinnerAsync(DateOnly monday) => (await WeekAsync(alex, monday)).GetProperty("entries")[0].GetProperty("recipeId").GetGuid();
+    }
+
+    internal static async Task HeartAsync(HttpClient client, Guid recipe) => (await client.PostAsync($"/api/recipes/{recipe}/favorite", null, Ct)).EnsureSuccessStatusCode();
+
     private static async Task<string[]> AddFoodAsync(HttpClient client, params (string Name, string? Amount)[] food)
     {
         foreach (var (name, amount) in food) (await client.PostAsJsonAsync("/api/use-up", new { name, amount }, Ct)).EnsureSuccessStatusCode();
@@ -205,7 +234,7 @@ public sealed class PlanningTests(MealPlannerApp app)
         f.GetProperty("name").GetString() + (f.GetProperty("amount").GetString() is { } amount ? $" ({amount})" : "") + ": "
         + (f.GetProperty("meal") is { ValueKind: JsonValueKind.Object } meal ? $"{meal.GetProperty("recipe").GetString()} on {meal.GetProperty("date").GetString()}" : "free"))];
 
-    private static Task<Guid> RecipeAsync(HttpClient client, string name) => RecipeEditingTests.AddAsync(client, new(name) { Steps = [new("Cook it.")] });
+    internal static Task<Guid> RecipeAsync(HttpClient client, string name) => RecipeEditingTests.AddAsync(client, new(name) { Steps = [new("Cook it.")] });
 
     private static Task<JsonElement> WeekAsync(HttpClient client, DateOnly monday) => client.GetFromJsonAsync<JsonElement>($"/api/plans/week/{monday:yyyy-MM-dd}", Ct);
 

@@ -38,9 +38,10 @@ public sealed class WeekPlanner(
         var busy = await BusyEveningsAsync(tenantId, weekStart, report, ct);
         var guests = await GuestsAsync(tenantId, weekStart, report, ct);
         var useUp = await UseUpAsync(tenantId, weekStart, report, ct);
+        var favorites = await FavoritesAsync(tenantId, except: recent, report, ct);
 
         await Report(report, $"Asking {writer.Name} to compose the week…");
-        var written = await WriteAsync(new NewWeek(weekStart, profile, members, recent, existingNames, instructions) { BusyEvenings = busy, Guests = guests, UseUp = useUp }, report, ct);
+        var written = await WriteAsync(new NewWeek(weekStart, profile, members, recent, existingNames, instructions) { BusyEvenings = busy, Guests = guests, UseUp = useUp, Favorites = favorites }, report, ct);
         await Report(report, "Saving meals & recipes…");
 
         var plan = new MealPlan { TenantId = tenantId, WeekStart = weekStart, Status = PlanStatus.Draft };
@@ -77,6 +78,20 @@ public sealed class WeekPlanner(
         var free = food.Where(f => f.Meal is null).Select(f => f.Item).ToList();
         if (free.Count > 0) await Report(report, "Looking at what you want to use up…");
         return free;
+    }
+
+    /// <param name="except">What they just had. A new week doesn't repeat it, not even a favorite.</param>
+    private async Task<IReadOnlyList<Favorite>> FavoritesAsync(Guid tenantId, IReadOnlyList<string> except, Func<string, Task>? report, CancellationToken ct)
+    {
+        var hearts = await db.RecipeFavorites.IgnoreQueryFilters().Where(f => f.TenantId == tenantId && !except.Contains(f.Recipe!.Name))
+            .Select(f => new
+            {
+                f.RecipeId, Recipe = f.Recipe!.Name, Member = f.Member!.Name,
+                Last = db.MealPlanEntries.IgnoreQueryFilters().Where(e => e.RecipeId == f.RecipeId).Max(e => (DateOnly?)e.Date),
+            }).ToListAsync(ct);
+        if (hearts.Count > 0) await Report(report, "Looking at your favorites…");
+        return [.. hearts.GroupBy(h => (h.RecipeId, h.Recipe, h.Last)).OrderBy(r => r.Key.Last ?? DateOnly.MinValue).ThenBy(r => r.Key.Recipe)
+            .Take(30).Select(r => new Favorite(r.Key.Recipe, [.. r.Select(h => h.Member).Order()]))];
     }
 
     /// <summary>Saves recipes that were found but didn't get a place this week (so the search isn't wasted).</summary>
@@ -135,9 +150,10 @@ public sealed class WeekPlanner(
         var busy = await BusyEveningsAsync(tenantId, plan.WeekStart, report, ct);
         var guests = await GuestsAsync(tenantId, plan.WeekStart, report, ct);
         var useUp = await UseUpAsync(tenantId, plan.WeekStart, report, ct);
+        var favorites = await FavoritesAsync(tenantId, except: [], report, ct);
 
         await Report(report, $"Applying your changes with {writer.Name}…");
-        var written = await WriteAsync(new WeekChange(plan.WeekStart, profile, members, current, feedback) { BusyEvenings = busy, Guests = guests, UseUp = useUp }, report, ct);
+        var written = await WriteAsync(new WeekChange(plan.WeekStart, profile, members, current, feedback) { BusyEvenings = busy, Guests = guests, UseUp = useUp, Favorites = favorites }, report, ct);
         await Report(report, "Saving the updated week…");
 
         var existingEntries = await db.MealPlanEntries.IgnoreQueryFilters()

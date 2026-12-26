@@ -309,7 +309,7 @@ What you type as last-minute instructions is part of the prompt. That is how a t
 | `Leftovers on Tuesday` | Makes it a stew for two with ingredients, and what is left of it Tuesday's lunch |
 
 It also plans **Stand-In Omelet** when the household wants breakfasts, and with cabbage under **Use Up First** the dinner is
-**Stand-In Cabbage Stew**.
+**Stand-In Cabbage Stew**. In a household with favorites, it plans the first one it is told.
 
 The stand-in pairs drinks as well. A prompt that begins with "Suggest drinks to go with a dish." gets the same six drinks every
 time, and the stand-in claims that the bar has everything for all of them. That makes it a good test of the app, which has to

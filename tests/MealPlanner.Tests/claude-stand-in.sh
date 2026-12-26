@@ -38,6 +38,9 @@ name='Stand-In Stew'
 table=$(printf '%s\n' "$2" | sed -n "s/^- $day ([A-Za-z]*) dinner: .* so \([0-9]*\) people at the table.*/\1/p" | head -n 1)
 [ -z "$table" ] || { name="Stand-In Feast for $table"; dinner="\"name\":\"$name\""; }
 [ -z "$page" ] || dinner="\"name\":\"Stand-In Dinner From a Page\",\"sourceUrl\":\"$page\""
+# A new week starts with the favorite that comes first, unless there is food to use up.
+favorite=$(printf '%s\n' "$2" | sed -n "s/^The family's favorites, the ones[^:]*: \([^(;]*\) (.*/\1/p" | head -n 1)
+[ -z "$favorite" ] || { name=$favorite; dinner="\"name\":\"$favorite\""; }
 food=$(printf '%s\n' "$2" | sed -n 's/^Food in the house to use up first: \([^;(.]*\).*/\1/p' | sed 's/ *$//' | head -n 1)
 [ -z "$food" ] || name="Stand-In $food Stew"
 [ -z "$food" ] || dinner="\"name\":\"Stand-In $food Stew\",\"ingredients\":[{\"name\":\"$food\",\"amount\":\"1\",\"category\":\"Produce\"},{\"name\":\"Stock\",\"amount\":\"1 qt\",\"category\":\"PantryDry\"}],\"steps\":[\"Simmer everything.\"]"

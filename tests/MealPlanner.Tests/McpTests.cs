@@ -404,6 +404,25 @@ public sealed class McpTests(MealPlannerApp app)
         Assert.DoesNotContain(guests.Email, evening.ToString());
     }
 
+    [Fact]
+    public async Task Claude_knows_whose_favorite_a_recipe_is()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var (cooked, never) = (await PlanningTests.RecipeAsync(alex, "Favorite From Last Month"), await PlanningTests.RecipeAsync(alex, "Favorite Nobody Cooked"));
+        await PlanningTests.RecipeAsync(alex, "Not a Favorite");
+        await ApiTests.CreatePlanAsync(alex, seeded.WeekStart.AddDays(-28), (0, cooked));
+        foreach (var recipe in new[] { cooked, never }) await PlanningTests.HeartAsync(alex, recipe);
+        await using var claude = await ConnectAsync(alex, []);
+
+        var favorites = await CallAsync(claude, "search_recipes", new() { ["favorites"] = true });
+        var other = Assert.Single((await CallAsync(claude, "search_recipes", new() { ["query"] = "Not a Favorite" })).EnumerateArray());
+
+        Assert.Equal(["Favorite Nobody Cooked: Alex", "Favorite From Last Month: Alex"],
+            favorites.EnumerateArray().Select(r => $"{r.GetProperty("name").GetString()}: {string.Join(", ", r.GetProperty("favoriteOf").EnumerateArray())}"));
+        Assert.Empty(other.GetProperty("favoriteOf").EnumerateArray());
+    }
+
     internal static async Task<JsonElement> CallAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         var result = await client.CallToolAsync(tool, arguments, cancellationToken: Ct);

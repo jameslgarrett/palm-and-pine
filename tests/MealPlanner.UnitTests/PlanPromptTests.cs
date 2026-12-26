@@ -100,4 +100,16 @@ public sealed class PlanPromptTests
         Assert.Contains(line, PlanPrompt.For(new WeekChange(Monday, Profile, [], [], "More soup") { UseUp = food }, "Answer briefly.", canOpenLinks: true).Split('\n'));
         Assert.DoesNotContain("to use up", PlanPrompt.For(Week(), "Answer briefly.", canOpenLinks: true));
     }
+    [Fact]
+    public void Favorites_are_named_with_whose_they_are()
+    {
+        const string names = "Taco Soup (Alex, Robin); Chili (Robin).";
+        Favorite[] favorites = [new("Taco Soup", ["Alex", "Robin"]), new("Chili", ["Robin"])];
+
+        Assert.Contains($"The family's favorites, the ones they haven't had for the longest first: {names}",
+            PlanPrompt.For(Week() with { Favorites = favorites }, "Answer briefly.", canOpenLinks: true).Split('\n'));
+        Assert.Contains($"The family's favorites, for when the feedback asks for one, under exactly its name: {names}",
+            PlanPrompt.For(new WeekChange(Monday, Profile, [], [], "One of our favorites on Friday") { Favorites = favorites }, "Answer briefly.", canOpenLinks: true).Split('\n'));
+        Assert.DoesNotContain("favorite", PlanPrompt.For(Week(), "Answer briefly.", canOpenLinks: true));
+    }
 }

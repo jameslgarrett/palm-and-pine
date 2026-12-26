@@ -56,6 +56,11 @@ public static class PlanPrompt
         DescribeGuests(sb, week);
         if (week.Recent.Count > 0) sb.AppendLine($"Avoid repeating recent meals: {string.Join(", ", week.Recent.Distinct())}.");
         if (week.Saved.Count > 0) sb.AppendLine($"Prefer reusing these saved recipes when they fit: {string.Join(", ", week.Saved)}.");
+        if (week.Favorites.Count > 0)
+        {
+            sb.AppendLine($"The family's favorites, the ones they haven't had for the longest first: {Favorites(week)}.");
+            sb.AppendLine("Plan one or two of them, under exactly these names, on days when somebody whose favorite it is, is home. What people can't eat, easy nights and food to use up come first.");
+        }
     }
 
     private static void Describe(StringBuilder sb, WeekChange change)
@@ -71,6 +76,7 @@ public static class PlanPrompt
         if (p is not null && p.Dislikes.Count > 0) sb.AppendLine($"Still avoid: {string.Join(", ", p.Dislikes)}.");
         DescribeEvenings(sb, change);
         DescribeFood(sb, change);
+        if (change.Favorites.Count > 0) sb.AppendLine($"The family's favorites, for when the feedback asks for one, under exactly its name: {Favorites(change)}.");
         var mc = MemberContext(change.Members, change.WeekStart);
         if (mc.Length > 0) sb.AppendLine(mc);
         DescribeGuests(sb, change);
@@ -111,6 +117,8 @@ public static class PlanPrompt
             }
         }
     }
+
+    private static string Favorites(PlanRequest request) => string.Join("; ", request.Favorites.Select(f => $"{f.Recipe} ({string.Join(", ", f.Of)})"));
 
     private static string Count(int n, string what) => n == 1 ? $"1 {what}" : $"{n} {what}s";
 

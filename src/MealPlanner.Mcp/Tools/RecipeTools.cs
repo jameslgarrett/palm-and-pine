@@ -12,26 +12,32 @@ public static class RecipeTools
 {
     public sealed record RecipeIngredientInput(string Name, string? Amount, string Category);
 
-    [McpServerTool(Name = "search_recipes"), Description("Search the saved recipe library by name or tag. ALWAYS try this before searching the web — saved recipes are instant.")]
+    [McpServerTool(Name = "search_recipes"), Description("Search the saved recipe library by name or tag. ALWAYS try this before searching the web — saved recipes are instant. favoriteOf names the family members whose favorite a recipe is.")]
     public static async Task<object> SearchRecipes(AppDbContext db, IConfiguration settings,
         [Description("Text to match in the recipe name (optional)")] string? query = null,
-        [Description("Tag to filter by, e.g. 'crockpot' (optional)")] string? tag = null)
+        [Description("Tag to filter by, e.g. 'crockpot' (optional)")] string? tag = null,
+        [Description("Only the family's favorites, the ones they haven't cooked for the longest first")] bool favorites = false)
     {
         var q = db.Recipes.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(query))
             q = q.Where(r => EF.Functions.ILike(r.Name, $"%{query}%"));
         if (!string.IsNullOrWhiteSpace(tag))
             q = q.Where(r => r.Tags.Contains(tag));
+        if (favorites) q = q.Where(r => db.RecipeFavorites.Any(f => f.RecipeId == r.Id));
 
         var cooked = await db.CookedDaysAsync(KitchenClock.Today(settings[KitchenClock.Setting]));
-        return (await q.OrderBy(r => r.Name)
-                .Select(r => new { r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.Tags }).ToListAsync())
+        var found = (await q.OrderBy(r => r.Name)
+                .Select(r => new
+                {
+                    r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.Tags,
+                    favoriteOf = db.RecipeFavorites.Where(f => f.RecipeId == r.Id).Select(f => f.Member!.Name).OrderBy(name => name).ToList(),
+                }).ToListAsync())
             .Select(r => new
             {
-                id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, ownPhoto = r.PhotoUrl != null, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, tags = r.Tags,
+                id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, ownPhoto = r.PhotoUrl != null, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, tags = r.Tags, r.favoriteOf,
                 timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
-            })
-            .OrderByDescending(r => r.lastCooked).Take(50);
+            });
+        return (favorites ? found.OrderBy(r => r.lastCooked ?? DateOnly.MinValue) : found.OrderByDescending(r => r.lastCooked)).Take(50);
     }
 
     [McpServerTool(Name = "get_recipe"), Description("Get a saved recipe's full ingredients and steps by id. ownPhoto says whether the household gave it a photo of its own, which is shown instead of imageUrl.")]
