@@ -83,6 +83,7 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 
 - **Plan a week** — AI-generated from household + per-member preferences, or **hand-pick** meals
   (`/pick`) filtered by protein, cook time, title, and who favorited them.
+- **Repeat a week** — plan an empty week like an earlier one, without AI. The amounts follow who is home this time.
 - **Real recipes + images** — every meal is taken from a real recipe page; its source URL and
   `og:image` are saved. Recipes Claude finds but doesn't use are saved too (crawl time isn't wasted).
 - **Your own recipes** — save one from its link (the page's schema.org data fills in a form to check first), type one in, edit

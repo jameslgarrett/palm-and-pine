@@ -131,6 +131,7 @@ app.MapShopping();
 app.MapInvitations();
 
 // Adding, editing and deleting recipes.
+app.MapRepeatWeek();
 app.MapRecipeEditing();
 app.MapRecipePhotos();
 app.MapCalendars();

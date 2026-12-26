@@ -181,6 +181,8 @@ export type MealBatch = { times: number; about: string; isLeftover: boolean }
 export type RecipeMeal = { date: string; slot: string; isLeftover: boolean }
 export type PlanEntry = { id: string; date: string; slot: string; recipeId: string; recipe?: RecipeSummary; isEasyNight: boolean; isLeftover: boolean }
 export type Plan = { id: string; weekStart: string; status: string; entries: PlanEntry[]; diningOutDates: string[] }
+/** `meals`: the dinners it is known by. */
+export type EarlierWeek = { id: string; weekStart: string; meals: string[] }
 export type PlanRevision = { feedback: string; summary: string; createdAt: string }
 export type Profile = {
   lowCarb: boolean; includeLunch: boolean; includeBreakfast: boolean
@@ -241,6 +243,9 @@ export const api = {
     http<{ deleted: number; skippedInUse: number; plansDeleted: number }>(`/recipes/without-image${force ? '?force=true' : ''}`, { method: 'DELETE' }),
   createManualPlan: (weekStart: string, entries: ManualEntry[]) =>
     http<{ planId: string }>('/plans/manual', { method: 'POST', body: JSON.stringify({ weekStart, entries }) }),
+  earlierWeeks: (before: string) => http<EarlierWeek[]>(`/plans/earlier?before=${before}`),
+  repeatWeek: (planId: string, weekStart: string) =>
+    http<{ planId: string }>(`/plans/${planId}/repeat`, { method: 'POST', body: JSON.stringify({ weekStart }) }),
   recipe: (id: string) => http<Recipe>(`/recipes/${id}`),
   importRecipe: (url: string) => http<RecipeImport>('/recipes/import', { method: 'POST', body: JSON.stringify({ url }) }),
   addRecipe: (r: RecipeInput) => http<{ id: string }>('/recipes', { method: 'POST', body: JSON.stringify(r) }),
