@@ -6,9 +6,9 @@
 
 <img src="images/no-plan.jpg" width="260" alt="A week with no plan, offering Plan This Week for Me and Pick Meals Myself"> <img src="images/pick-meals.jpg" width="260" alt="Picking meals: days across the top, recipes below, and the chosen meals in a panel">
 
-**Plan This Week for Me** asks Claude for the whole week. Add anything it should know this time, such as guests on
-Saturday or chicken to use up. It works from your [household's preferences](household.md): diet, dislikes, appliances,
-who is away, which [evenings are busy](household.md#busy-evenings), the sales ad, and whether to plan lunches and breakfasts. Every meal comes from a real recipe page, which
+**Plan This Week for Me** asks Claude for the whole week. Add anything it should know this time, such as fish on Friday
+or chicken to use up. It works from your [household's preferences](household.md): diet, dislikes, appliances,
+who is away, who [comes for dinner](household.md#guests), which [evenings are busy](household.md#busy-evenings), the sales ad, and whether to plan lunches and breakfasts. Every meal comes from a real recipe page, which
 also gives the preparation and cooking times. The link is kept with the recipe.
 
 This takes a few minutes. A panel shows what Claude is doing. You can close it, leave the page or reload, and the work

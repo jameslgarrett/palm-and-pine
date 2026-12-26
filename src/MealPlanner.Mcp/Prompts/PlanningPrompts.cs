@@ -14,13 +14,14 @@ public static class PlanningPrompts
 
         1. get_profile — diet (low-carb or not), dislikes, household size, appliances, store-brand preference.
         2. get_meeting_nights for the target week — those nights need easy crockpot or <=20-minute dinners.
-        3. get_recent_meals — avoid repeating anything from the last few weeks.
-        4. Plan DINNERS, and also LUNCHES (usually leftovers) and BREAKFASTS if the profile includes them. Without a
+        3. get_dinner_guests for the target week — those dinners are for more people, and must suit the guests too.
+        4. get_recent_meals — avoid repeating anything from the last few weeks.
+        5. Plan DINNERS, and also LUNCHES (usually leftovers) and BREAKFASTS if the profile includes them. Without a
            profile, plan dinners and lunches only.
-        5. For each recipe: call search_recipes first; if nothing fits, find one online and call upsert_recipe
+        6. For each recipe: call search_recipes first; if nothing fits, find one online and call upsert_recipe
            to save it (ingredients with categories + steps + servings + source URL) so it's instant next time.
-        6. Call save_plan with the week's entries (mark easy nights, and leftovers with the recipe of their dinner).
-        7. Tell the user the plan is saved as a Draft and will go to household review.
+        7. Call save_plan with the week's entries (mark easy nights, and leftovers with the recipe of their dinner).
+        8. Tell the user the plan is saved as a Draft and will go to household review.
 
         Keep it realistic: the diet in the profile, simple weeknight cooking, crockpot/microwave on meeting nights.
         """;

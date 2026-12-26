@@ -49,7 +49,7 @@ changes. If a calendar can't be read, planning goes on without it, and the reaso
 
 ## Family members
 
-<img src="images/family-members.jpg" width="260" alt="A family member with likes, dislikes, restrictions and away days">
+<img src="images/family-members.jpg" width="260" alt="A family member with likes, dislikes, restrictions and away days, and below them the link to Guests">
 
 Give each person their likes, dislikes and dietary restrictions. They count only on days that person is home. Add an **Away
 Day** for each date someone is gone. **Meals** then shows who is away, planning leaves out their preferences, and
@@ -84,6 +84,56 @@ at your home, open the app at its [remote address](../remote-access.md) first.
 **Remove** takes away someone's access at once, also with their [Claude Desktop key](claude-desktop.md#who-can-use-it). It
 deletes their preferences and favorites, and cancels the invitations they made. The last person who can sign in can't be
 removed, because then nobody could invite anyone.
+
+## Guests
+
+**Guests** (`/guests`), at the bottom of **Household**, is for the people you have over for dinner. Type a name and tap **Add**.
+Under **Coming for Dinner**, choose each evening they come and tap **Add Evening**.
+
+<img src="images/guests.jpg" width="260" alt="Sam's card on the Guests page: Saturday under Coming for Dinner, fields for likes, dislikes and dietary restrictions, and a link to send">
+
+On those evenings, dinner is for everyone at the table:
+
+- Claude plans it for that many people, and to what your guests like, dislike and can't eat, as well as to your own
+  household's preferences. [Claude Desktop](claude-desktop.md#the-tools-behind-it) knows about them too.
+- **This Week** names the guests on that day, and above **Plan This Week for Me** before the week is planned.
+- The [grocery list](groceries.md#how-much-is-bought) buys for them, and the recipe [shows the same amounts](recipes.md#cook-it).
+  Guests eat the dinner only: its leftovers are counted for the people who live there.
+
+A week that is already planned keeps its meals when you add or remove a guest. Only the amounts change. To have the dinner
+chosen for them, ask under **Tweak This Plan** or plan the week again.
+
+### Let a guest say what they eat
+
+You can type a guest's likes, dislikes and dietary restrictions yourself. Each guest has their own save button. Or let them do it:
+
+1. Tap **Invite with a Link** on their card, then **Share** or **Copy Link**, and send it to them.
+2. They open it, which shows the page **You're Invited to Dinner** (`/guest`) with the evenings you expect them. They need no
+   account and no app.
+3. They fill in what they eat and tap **Save**. It is on their card the next time you open **Guests**.
+
+<img src="images/guest-invitation.jpg" width="260" alt="The page behind a guest's link: the evening they are invited, and what they like, dislike and can't eat">
+
+The link shows a guest their own invitation and nothing else: your household's name, their evenings, and what is saved about
+what they eat. It works for 30 days, as often as they like. The app shows it only right after you make it. If it got lost, tap
+**Make a New Link**, which also stops the earlier one. **Cancel Link** stops it without a new one.
+
+Like an [invitation to sign in](#let-someone-sign-in), the link starts with the address you have open. For a guest who isn't at
+your home, open the app at its [remote address](../remote-access.md) first.
+
+### A guest who has Palm & Pine too
+
+Someone who plans their own meals with Palm & Pine has already said what they eat, as a family member at home. On the page
+behind their link they tap **I Have a Palm & Pine Account**, sign in, and tap **Use My Own Profile**. From then on:
+
+- Dinner follows the likes, dislikes and dietary restrictions they keep at home, as they are on the day you plan. What you
+  typed in for them is kept, but doesn't count.
+- Their card says **Brings their own profile** and shows these preferences. It doesn't say which account it is, and they see
+  nothing more of your household than before.
+- Only they can connect their account, and only they can undo it, with **Stop Using My Profile**. Someone who lives in your
+  household can't be its guest.
+
+**Remove** deletes a guest with their evenings, and stops their link.
 
 ## Your profile
 

@@ -2,7 +2,7 @@
 
 The planning + ordering intelligence runs in **Claude Desktop**, signed in with your own Claude account. Claude Desktop talks to two MCP servers:
 
-1. **`mealplanner`** — our backend (`MealPlanner.Mcp`). Exposes the tools (`get_profile`, `get_meeting_nights`, `search_recipes`, `upsert_recipe`, `save_plan`, `build_shopping_list`, `record_order`, `get_pending_camera_items`, …) **and the server-side prompts** `plan-weekly-meals` and `build-order`. The prompts are the "skill" — they live on the server, so updating the workflow means redeploying the backend; nothing to install/update in Claude Desktop.
+1. **`mealplanner`** — our backend (`MealPlanner.Mcp`). Exposes the tools (`get_profile`, `get_meeting_nights`, `get_dinner_guests`, `search_recipes`, `upsert_recipe`, `save_plan`, `build_shopping_list`, `record_order`, `get_pending_camera_items`, …) **and the server-side prompts** `plan-weekly-meals` and `build-order`. The prompts are the "skill" — they live on the server, so updating the workflow means redeploying the backend; nothing to install/update in Claude Desktop.
 2. **`playwright`** — the official [`@playwright/mcp`](https://github.com/microsoft/playwright-mcp) server, used to build the Walmart cart interactively.
 
 ## Install

@@ -28,8 +28,8 @@ still needed stays checked off, and what you [removed](#take-something-off-the-l
 
 ### How much is bought
 
-The list counts who is home for a dinner, adds everyone who eats its leftovers later in the week, and compares that with how many
-people the recipe serves. It buys in halves of a recipe and rounds up, so there is never too little:
+The list counts who is home for a dinner and the [guests](household.md#guests) who come, adds everyone who eats its leftovers
+later in the week, and compares that with how many people the recipe serves. It buys in halves of a recipe and rounds up, so there is never too little:
 
 | A recipe for 2, and you are | The list buys |
 | --- | --- |

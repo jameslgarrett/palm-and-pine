@@ -1,4 +1,5 @@
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 
 namespace MealPlanner.ApiService.Planning;
 
@@ -22,6 +23,9 @@ public abstract record PlanRequest(DateOnly WeekStart, HouseholdProfile? Profile
 {
     /// <summary>The evenings with something in a calendar around dinner. Only the days: what it is, is nobody's business.</summary>
     public IReadOnlyList<DateOnly> BusyEvenings { get; init; } = [];
+
+    /// <summary>Who comes for dinner this week, once for each evening they come.</summary>
+    public IReadOnlyList<DinnerGuest> Guests { get; init; } = [];
 }
 
 /// <param name="Recent">Names of the meals to avoid repeating.</param>

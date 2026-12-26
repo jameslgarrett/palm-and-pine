@@ -82,6 +82,42 @@ public sealed class BatchTests
         Assert.Equal([1, 2], batches.Select(b => b.Times));
     }
 
+    /// <summary>They are at the table for dinner and gone the next day, when what is left is somebody's lunch.</summary>
+    [Fact]
+    public void Guests_eat_the_dinner_and_not_its_leftovers()
+    {
+        var soup = Soup(serves: 2);
+        var (dinner, lunch) = (Meal(0, MealSlot.Dinner, soup), Meal(1, MealSlot.Lunch, soup, leftover: true));
+        var guests = new Dictionary<DateOnly, int> { [Monday] = 3, [Monday.AddDays(1)] = 1 };
+
+        var batch = Assert.Single(Batch.Of([dinner, lunch], Family(2), guests));
+
+        Assert.Equal(3.5, batch.Times);   // five at dinner and two at lunch, of a soup for two
+        Assert.Equal("For Monday dinner (5 people, 3 of them guests) and Tuesday lunch (2 people)", batch.About(dinner));
+        Assert.Equal("Leftovers from Monday dinner", batch.About(lunch));
+    }
+
+    [Fact]
+    public void One_guest_is_one_more_at_the_table()
+    {
+        var dinner = Meal(0, MealSlot.Dinner, Soup(serves: null));
+
+        var batch = Assert.Single(Batch.Of([dinner], Family(2), new Dictionary<DateOnly, int> { [Monday] = 1 }));
+
+        Assert.Equal(1.5, batch.Times);   // a recipe for the household of two, and three people eat
+        Assert.Equal("For Monday dinner (3 people, 1 of them a guest)", batch.About(dinner));
+    }
+
+    [Fact]
+    public void A_lunch_on_the_day_guests_come_for_dinner_is_for_the_household()
+    {
+        var lunch = Meal(0, MealSlot.Lunch, Soup(serves: 2));
+
+        var batch = Assert.Single(Batch.Of([lunch], Family(2), new Dictionary<DateOnly, int> { [Monday] = 4 }));
+
+        Assert.Equal((1, "For Monday lunch (2 people)"), (batch.Times, batch.About(lunch)));
+    }
+
     [Theory]
     [InlineData("2 cups", 1.5, "3 cups")]
     [InlineData("1 lb", 0.5, "8 oz")]

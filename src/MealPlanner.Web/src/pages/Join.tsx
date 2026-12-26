@@ -83,7 +83,8 @@ export default function Join() {
   )
 }
 
-function Screen({ title, children }: { title: string; children: ReactNode }) {
+/** A page for someone who followed a link, and may have no account: one column under the app's picture. */
+export function Screen({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="flex min-h-svh items-center justify-center p-5">
       <div className="w-full max-w-sm space-y-6 short:space-y-3">
@@ -97,6 +98,6 @@ function Screen({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Strong({ children }: { children: ReactNode }) {
+export function Strong({ children }: { children: ReactNode }) {
   return <span className="font-medium break-words text-label">{children}</span>
 }

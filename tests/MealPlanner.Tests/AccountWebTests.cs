@@ -351,6 +351,32 @@ public sealed class AccountWebTests(MealPlannerApp app)
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/members/{person}", Ct)).StatusCode);
     }
 
+    /// <summary>The server answers these with nothing but "done", which the page once took for a failure.</summary>
+    [Fact]
+    public async Task Saving_a_family_member_or_an_away_day_shows_right_away()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var seeded = await app.SeedAsync(MealPlanner.Domain.Seeding.Scenario.PlannedWeek);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var errors = new List<string>();
+        page.PageError += (_, error) => errors.Add(error);
+        await page.GotoAsync("/settings");
+        var card = page.Locator(".card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Alex", Exact = true }) });
+
+        await card.GetByLabel("Likes", new() { Exact = true }).FillAsync("Soup");
+        await card.GetByRole(AriaRole.Button, new() { Name = "Save Alex" }).ClickAsync();
+        await Assertions.Expect(card.GetByRole(AriaRole.Button, new() { Name = "Saved Alex" })).ToBeVisibleAsync();
+
+        await card.GetByLabel("Away day for Alex").FillAsync("2033-01-03");
+        await card.GetByRole(AriaRole.Button, new() { Name = "Add Away Day" }).ClickAsync();
+        await Assertions.Expect(card.GetByText("Monday, Jan 3")).ToBeVisibleAsync();
+        await Assertions.Expect(card.GetByLabel("Away day for Alex")).ToHaveValueAsync("");
+        await CenterAsync(card);
+        await Browser.SaveStepAsync(page, "family-1-saved-with-away-day");
+        Assert.Empty(errors);
+    }
+
     [Fact]
     public async Task An_invitation_opened_by_a_member_can_still_be_used_with_another_account()
     {

@@ -32,13 +32,14 @@ Plans, recipes and lists made this way appear in the app right away, and the oth
 
 | For | Tools |
 | --- | --- |
-| Knowing your household | `get_profile`, `get_staples`, `get_recent_meals`, `get_meeting_nights` |
+| Knowing your household | `get_profile`, `get_staples`, `get_recent_meals`, `get_meeting_nights`, `get_dinner_guests` |
 | Recipes | `search_recipes`, `get_recipe`, `upsert_recipe` |
 | Plans | `save_plan`, `review_meal_plan` |
 | Groceries and orders | `get_needed_items`, `get_pending_camera_items`, `build_shopping_list`, `review_grocery_list`, `record_order` |
 
 `get_meeting_nights` answers with the [busy evenings](household.md#busy-evenings) of a week. Without a connected calendar, Claude asks
-you about them.
+you about them. `get_dinner_guests` answers with the [guests](household.md#guests) who come for dinner that week, and what each of
+them likes, dislikes and can't eat.
 
 ## Who can use it
 

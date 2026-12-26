@@ -25,6 +25,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<HouseholdMember> Members => Set<HouseholdMember>();
     public DbSet<MemberAwayDay> MemberAwayDays => Set<MemberAwayDay>();
     public DbSet<HouseholdInvitation> Invitations => Set<HouseholdInvitation>();
+    public DbSet<Guest> Guests => Set<Guest>();
+    public DbSet<GuestDinner> GuestDinners => Set<GuestDinner>();
     public DbSet<ClaudeKey> ClaudeKeys => Set<ClaudeKey>();
     public DbSet<Recipe> Recipes => Set<Recipe>();
     public DbSet<RecipeIngredient> RecipeIngredients => Set<RecipeIngredient>();
@@ -83,8 +85,40 @@ public sealed class AppDbContext : DbContext
     }
 
     /// <summary>What is cooked for a plan, and how much of it. The plan has to be loaded with its meals and their recipes.</summary>
-    public async Task<List<Batch>> BatchesAsync(MealPlan plan, CancellationToken ct = default) =>
-        Batch.Of(plan.Entries, await Members.AsNoTracking().Include(m => m.AwayDays).ToListAsync(ct));
+    public async Task<List<Batch>> BatchesAsync(MealPlan plan, CancellationToken ct = default)
+    {
+        var days = plan.Entries.Select(e => e.Date).Distinct().ToList();
+        var guests = await GuestDinners.AsNoTracking().Where(d => days.Contains(d.Date))
+            .GroupBy(d => d.Date).Select(g => new { Date = g.Key, Guests = g.Count() }).ToDictionaryAsync(g => g.Date, g => g.Guests, ct);
+        return Batch.Of(plan.Entries, await Members.AsNoTracking().Include(m => m.AwayDays).ToListAsync(ct), guests);
+    }
+
+    /// <summary>
+    /// Who comes for dinner on these days, each with what they like and can't eat. For the household of this request, or for
+    /// <paramref name="tenantId"/> where there is no request, as when a week is planned in the background.
+    /// </summary>
+    public async Task<List<DinnerGuest>> DinnerGuestsAsync(DateOnly from, DateOnly to, Guid? tenantId = null, CancellationToken ct = default)
+    {
+        var household = tenantId ?? CurrentTenantId;
+        var dinners = await GuestDinners.IgnoreQueryFilters().AsNoTracking().Include(d => d.Guest)
+            .Where(d => d.TenantId == household && d.Date >= from && d.Date <= to)
+            .OrderBy(d => d.Date).ThenBy(d => d.Guest!.Name).ThenBy(d => d.GuestId).ToListAsync(ct);
+        var preferences = await GuestPreferencesAsync([.. dinners.Select(d => d.Guest!).DistinctBy(g => g.Id)], ct);
+        return [.. dinners.Select(d => new DinnerGuest(d.GuestId, d.Guest!.Name, d.Date, preferences[d.GuestId]))];
+    }
+
+    /// <summary>
+    /// What counts for each of these guests: what they keep about themselves as a family member anywhere, once they connected
+    /// their account, and otherwise what was typed in for them here. An account that is in no household has nothing to bring.
+    /// </summary>
+    public async Task<Dictionary<Guid, GuestPreferences>> GuestPreferencesAsync(IReadOnlyCollection<Guest> guests, CancellationToken ct = default)
+    {
+        var accounts = guests.Select(g => g.IdentityUserId).OfType<string>().Distinct().ToList();
+        var asMember = accounts.Count == 0 ? null
+            : (await Members.IgnoreQueryFilters().AsNoTracking().Where(m => accounts.Contains(m.IdentityUserId!)).ToListAsync(ct)).ToLookup(m => m.IdentityUserId!);
+        return guests.ToDictionary(g => g.Id, g => g.IdentityUserId is { } account && asMember![account].ToList() is { Count: > 0 } theirs
+            ? GuestPreferences.OfAccount(theirs) : GuestPreferences.TypedIn(g));
+    }
 
     /// <summary>What is cooked for one meal, which can be an earlier meal that it is the leftovers of.</summary>
     public async Task<(Batch Batch, MealPlanEntry Meal)?> BatchOfAsync(Guid mealId, CancellationToken ct = default)
@@ -93,7 +127,7 @@ public sealed class AppDbContext : DbContext
             .FirstOrDefaultAsync(p => p.Entries.Any(e => e.Id == mealId), ct);
         if (plan is null) return null;
         foreach (var batch in await BatchesAsync(plan, ct))
-            foreach (var (meal, _) in batch.Meals)
+            foreach (var (meal, _, _) in batch.Meals)
                 if (meal.Id == mealId) return (batch, meal);
         return null;
     }
@@ -147,6 +181,17 @@ public sealed class AppDbContext : DbContext
             e.HasIndex(i => i.TokenHash).IsUnique();
             e.Property(i => i.TokenHash).HasMaxLength(64);
         });
+
+        modelBuilder.Entity<Guest>(e =>
+        {
+            e.Property(g => g.Name).HasMaxLength(GuestWords.MaxNameLength);
+            e.HasMany(g => g.Dinners).WithOne(d => d.Guest!).HasForeignKey(d => d.GuestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(g => g.LinkTokenHash).IsUnique();
+            e.Property(g => g.LinkTokenHash).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<GuestDinner>()
+            .HasIndex(d => new { d.GuestId, d.Date }).IsUnique();   // nobody comes twice on one evening
 
         modelBuilder.Entity<ClaudeKey>(e =>
         {

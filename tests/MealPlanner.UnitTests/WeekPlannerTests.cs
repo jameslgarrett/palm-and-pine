@@ -3,6 +3,7 @@ using MealPlanner.ApiService.Recipes;
 using MealPlanner.Domain.Calendars;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 using MealPlanner.Domain.Seeding;
 using MealPlanner.Domain.Web;
 using Microsoft.EntityFrameworkCore;
@@ -97,6 +98,47 @@ public sealed class WeekPlannerTests(EmptyDatabase database) : IClassFixture<Emp
 
         Assert.Equal(["Seeded Lemon Chicken", "Seeded Bean Chili"], (await MealsAsync(db, mine.PlanId)).Select(m => m.Recipe!.Name));
         Assert.False(await db.PlanRevisions.AnyAsync(r => r.MealPlanId == mine.PlanId, Ct));
+    }
+
+    /// <summary>A guest who connected their account brings what they keep about themselves at home, whatever was typed in for them.</summary>
+    [Fact]
+    public async Task It_is_told_who_comes_for_dinner_and_what_they_eat()
+    {
+        var (mine, theirs) = (await database.SeedAsync(Scenario.PlannedWeek), await database.SeedAsync(Scenario.PlannedWeek));
+        string account;
+        await using (var away = await database.OpenAsync(theirs))
+        {
+            var kim = await away.Members.SingleAsync(Ct);
+            (kim.Likes, kim.Dislikes, kim.DietaryRestrictions) = (["Curry"], [], ["No shellfish"]);
+            await away.SaveChangesAsync(Ct);
+            account = kim.IdentityUserId!;
+        }
+        await using var db = await database.OpenAsync(mine);
+        var monday = mine.WeekStart.AddDays(7);
+        db.Guests.AddRange(
+            new Guest { Name = "Sam", Dislikes = ["Mushrooms"], Dinners = [new() { Date = monday.AddDays(5) }, new() { Date = monday.AddDays(7) }, new() { Date = mine.WeekStart }] },
+            new Guest { Name = "Kim", Dislikes = ["Typed in before they connected"], IdentityUserId = account, Dinners = [new() { Date = monday.AddDays(5) }] },
+            new Guest { Name = "Not Coming" });
+        await db.SaveChangesAsync(Ct);
+        var writer = new PretendWriter(request => new([.. request is WeekChange change ? change.Current.Select(e => new WrittenMeal(Day(e.Date, 0), "Dinner", e.Recipe!.Name)) : []]));
+        var progress = new List<string>();
+
+        await Planner(db, writer).GenerateDraftAsync(await HouseholdAsync(db), monday, null, line => { progress.Add(line); return Task.CompletedTask; }, Ct);
+
+        var (kims, sams) = (writer.Asked!.Guests[0], writer.Asked.Guests[1]);
+        Assert.Equal([("Kim", monday.AddDays(5)), ("Sam", monday.AddDays(5))], writer.Asked.Guests.Select(g => (g.Name, g.Date)));
+        Assert.True(kims.Preferences.FromAccount);
+        Assert.Equal(["Curry"], kims.Preferences.Likes);
+        Assert.Empty(kims.Preferences.Dislikes);
+        Assert.Equal(["No shellfish"], kims.Preferences.DietaryRestrictions);
+        Assert.False(sams.Preferences.FromAccount);
+        Assert.Equal(["Mushrooms"], sams.Preferences.Dislikes);
+        Assert.Contains("Setting the table for your guests…", progress);
+
+        await Planner(db, writer).RefineAsync(await HouseholdAsync(db), mine.PlanId, "Soup on Tuesday", ct: Ct);
+
+        var thisWeek = Assert.Single(writer.Asked!.Guests);
+        Assert.Equal(("Sam", mine.WeekStart), (thisWeek.Name, thisWeek.Date));
     }
 
     private static string Day(DateOnly monday, int later) => monday.AddDays(later).ToString("yyyy-MM-dd");

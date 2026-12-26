@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, type Plan, type PlanEntry, type PlanRevision } from '../api'
+import { api, type GuestsAtDinner, type Plan, type PlanEntry, type PlanRevision } from '../api'
 import { addDays, dayLabel, iso, nextWeek, parseIso, thisWeek, weekRange } from '../dates'
 import { FoodImage } from '../foodImage'
 import { fmtMins, totalMins } from '../time'
@@ -18,6 +18,7 @@ export default function Home() {
   const [week, setWeek] = useState(() => sp.get('week') || thisWeek())
   const [plan, setPlan] = useState<Plan | undefined>()
   const [revisions, setRevisions] = useState<PlanRevision[]>([])
+  const [company, setCompany] = useState<GuestsAtDinner[]>([])   // who comes for dinner this week
   const [busy, setBusy] = useState(false)
   const [starting, setStarting] = useState(false)
   const [feedback, setFeedback] = useState('')
@@ -36,8 +37,9 @@ export default function Home() {
     async function load() {
       const p = await api.planByWeek(week).catch(() => undefined)
       const r = p ? await api.planRevisions(p.id).catch(() => []) : []
+      const g = await api.guestsAtDinner(week, iso(addDays(parseIso(week), 6))).catch(() => [])
       if (ignore) return
-      setPlan(p); setRevisions(r); setLoaded(wanted)   // together, so the page never mixes two weeks
+      setPlan(p); setRevisions(r); setCompany(g); setLoaded(wanted)   // together, so the page never mixes two weeks
     }
     load()
     return () => { ignore = true }
@@ -94,8 +96,14 @@ export default function Home() {
             <h2 className="text-title font-bold">No Plan Yet</h2>
             <p className="text-subhead text-secondary">Let Claude plan the week, or choose the meals yourself.</p>
           </div>
+          {company.length > 0 && (
+            <Link to="/guests" className="flex items-center justify-center gap-2 text-subhead text-tint">
+              <Icon name="people" />
+              <span>Guests for dinner: {company.map((c) => `${parseIso(c.date).toLocaleDateString(undefined, { weekday: 'long' })} (${c.names.join(', ')})`).join(', ')}</span>
+            </Link>
+          )}
           <textarea aria-label="Last-minute instructions" value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={2}
-            placeholder="Anything to know? Guests Saturday, use up the freezer chicken…" className="field text-left" />
+            placeholder="Anything to know? Fish on Friday, use up the freezer chicken…" className="field text-left" />
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
             <button type="button" onClick={generate} disabled={working} className="btn bg-tint-fill text-white">
               {working ? <><Spinner />{workLabel}</> : <><Icon name="sparkle" />Plan This Week for Me</>}
@@ -109,6 +117,7 @@ export default function Home() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {Array.from({ length: 7 }, (_, i) => iso(addDays(parseIso(week), i))).map((date) => (
               <DayCard key={date} date={date} entries={plan.entries.filter((e) => e.date === date)} busy={busy}
+                guests={company.find((c) => c.date === date)?.names ?? []}
                 diningOut={(plan.diningOutDates ?? []).includes(date)} onDiningOut={(on) => toggleDiningOut(date, on)} />
             ))}
           </div>
@@ -194,8 +203,8 @@ function entryMeta(e: PlanEntry) {
   return [e.slot === 'Dinner' && e.isEasyNight && 'Easy night', e.isLeftover ? 'Leftovers' : e.recipe && totalMins(e.recipe) > 0 && fmtMins(totalMins(e.recipe))].filter(Boolean).join(' · ')
 }
 
-function DayCard({ date, entries, diningOut, busy, onDiningOut }: {
-  date: string; entries: PlanEntry[]; diningOut: boolean; busy: boolean; onDiningOut: (on: boolean) => void
+function DayCard({ date, entries, guests, diningOut, busy, onDiningOut }: {
+  date: string; entries: PlanEntry[]; guests: string[]; diningOut: boolean; busy: boolean; onDiningOut: (on: boolean) => void
 }) {
   const label = dayLabel(date)
   const today = date === iso(new Date())
@@ -221,6 +230,12 @@ function DayCard({ date, entries, diningOut, busy, onDiningOut }: {
             {diningOut ? <><Icon name="fork" className="size-6 text-orange" />Dining Out</> : <span className="text-secondary">No Meal Planned</span>}
           </span>
         </div>
+      )}
+      {guests.length > 0 && (
+        <Link to="/guests" className="flex min-h-11 items-center gap-2 px-4 py-2 text-subhead">
+          <Icon name="people" className="size-5 text-tint" />
+          <span className="min-w-0 flex-1">{guests.length === 1 ? 'Guest' : 'Guests'} for dinner: {guests.join(', ')}</span>
+        </Link>
       )}
       {others.map((e) => (
         <Link key={e.id} to={`/cook/${e.recipeId}?meal=${e.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2">

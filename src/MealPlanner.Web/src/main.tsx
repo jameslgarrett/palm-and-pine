@@ -16,6 +16,8 @@ import Settings from './pages/Settings.tsx'
 import Admin from './pages/Admin.tsx'
 import UserProfile from './pages/UserProfile.tsx'
 import Join from './pages/Join.tsx'
+import Guests from './pages/Guests.tsx'
+import GuestInvitation from './pages/GuestInvitation.tsx'
 import PrintPlan from './pages/print/PrintPlan.tsx'
 import PrintGrocery from './pages/print/PrintGrocery.tsx'
 import PrintRecipe from './pages/print/PrintRecipe.tsx'
@@ -36,12 +38,15 @@ const router = createBrowserRouter([
       { path: 'order', element: <ReadyToOrder /> },
       { path: 'pick', element: <PlanPicker /> },
       { path: 'settings', element: <Settings /> },
+      { path: 'guests', element: <Guests /> },
       { path: 'admin', element: <Admin /> },
       { path: 'me', element: <UserProfile /> },
     ],
   },
   // An invitation link, for someone who may have no account yet. Its secret comes after the #.
   { path: '/join', element: <Join /> },
+  // A dinner guest's own link. It needs no account at all.
+  { path: '/guest', element: <GuestInvitation /> },
   // Standalone print views (no app chrome) — opened in a new window, auto-print on load.
   { path: '/print/plan/:id', element: <PrintPlan /> },
   { path: '/print/grocery/:id', element: <PrintGrocery /> },

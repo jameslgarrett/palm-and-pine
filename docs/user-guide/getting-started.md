@@ -19,8 +19,9 @@ the [dashboard](aspire-tour.md#the-dashboard) says **Running** or **Finished**, 
 The address stays the same after every restart, so you can bookmark it or add it to your Home Screen. To reach it away
 from home, see [remote access](../remote-access.md).
 
-Anyone on your home network can open that address, but they need to sign in to see or change anything. Only a
-[kitchen link](kitchen-display.md) works without signing in, and only if you turn it on.
+Anyone on your home network can open that address, but they need to sign in to see or change anything. Two things work
+without signing in, and only once you make them: a [kitchen link](kitchen-display.md), and the link you send a
+[dinner guest](household.md#let-a-guest-say-what-they-eat), which shows them their own invitation.
 
 ## Sign in
 

@@ -143,6 +143,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Family Members" }));
         await SaveAsync(page, "family-members");
         await CaptureInvitationAsync(browser, page, signedOut);
+        await CaptureGuestsAsync(browser, page);
 
         await OpenAsync(page, "/me", "Your Profile");
         await SaveAsync(page, "profile");
@@ -212,6 +213,36 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
 
         // Gone again, so the pictures after this show the sample household only.
         await card.GetByRole(AriaRole.Button, new() { Name = "Remove Robin" }).ClickAsync();
+        await card.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+    }
+
+    /// <summary>Sam comes for dinner next Saturday, and says with their own link what they eat. Nobody needs an account for that.</summary>
+    private async Task CaptureGuestsAsync(IBrowser browser, IPage page)
+    {
+        await OpenAsync(page, "/guests", "Guests");
+        await page.GetByLabel("New guest’s name").FillAsync("Sam");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        var card = page.Locator(".card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Sam", Exact = true }) });
+        await card.GetByLabel("Evening Sam comes for dinner").FillAsync($"{NextMonday().AddDays(5):yyyy-MM-dd}");
+        await card.GetByRole(AriaRole.Button, new() { Name = "Add Evening" }).ClickAsync();
+        await card.GetByRole(AriaRole.Button, new() { NameRegex = new("^Remove Saturday") }).WaitForAsync();
+        await card.GetByRole(AriaRole.Button, new() { Name = "Invite with a Link" }).ClickAsync();
+        var link = new Uri(await card.GetByText("/guest#").InnerTextAsync());
+        await GuestWebTests.HideThisComputerAsync(page);
+        await ScrollToAsync(card);
+        await SaveAsync(page, "guests");
+
+        var samsPhone = await Browser.NewPageAsync(browser, app.WebUrl);
+        await samsPhone.GotoAsync(link.PathAndQuery + link.Fragment);
+        await samsPhone.GetByLabel("Likes", new() { Exact = true }).FillAsync("Curry, anything spicy");
+        await samsPhone.GetByLabel("Dislikes").FillAsync("Mushrooms");
+        await samsPhone.GetByLabel("Dietary Restrictions").FillAsync("Vegetarian");
+        await samsPhone.GetByLabel("Dietary Restrictions").BlurAsync();   // no typing cursor or outline in the picture
+        await SaveAsync(samsPhone, "guest-invitation");
+        await samsPhone.Context.CloseAsync();
+
+        // Gone again, so the pictures after this show the sample household only.
+        await card.GetByRole(AriaRole.Button, new() { Name = "Remove Sam" }).ClickAsync();
         await card.WaitForAsync(new() { State = WaitForSelectorState.Detached });
     }
 

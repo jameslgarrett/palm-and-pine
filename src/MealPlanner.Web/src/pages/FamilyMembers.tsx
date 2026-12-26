@@ -4,10 +4,9 @@ import { useAuth } from '../auth'
 import { dayLabel } from '../dates'
 import { Icon } from '../Icon'
 import InviteToSignIn, { signInStatus } from '../InviteToSignIn'
+import { WordsField as Field } from '../preferences'
+import { csv, parseCsv } from '../words'
 import { Avatar } from './ProfileMenu'
-
-const csv = (a: string[]) => a.join(', ')
-const parseCsv = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean)
 
 export default function FamilyMembers() {
   const [members, setMembers] = useState<Member[]>([])
@@ -127,14 +126,5 @@ function MemberCard({ member, onChange }: { member: Member; onChange: () => Prom
         {saved ? `Saved ${member.name}` : `Save ${member.name}`}
       </button>
     </div>
-  )
-}
-
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <label className="block px-4 pt-2.5 pb-1">
-      <span className="text-footnote font-semibold text-secondary">{label}</span>
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Separate with commas" className="block min-h-9 w-full bg-transparent" />
-    </label>
   )
 }

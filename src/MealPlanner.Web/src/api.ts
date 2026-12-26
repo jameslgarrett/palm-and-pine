@@ -37,8 +37,8 @@ export class HttpError extends Error {
 async function http<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await send(`/api${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) } })
   if (!res.ok) throw new HttpError(res)
-  if (res.status === 204) return undefined as T
-  return (await res.json()) as T
+  const answer = await res.text()   // "done" comes with nothing at all, as a 204 or as an empty 200
+  return (answer ? JSON.parse(answer) : undefined) as T
 }
 
 /** Server-sent events, until the server or `signal` ends them. The browser's own EventSource can't send our sign-in. */
@@ -79,6 +79,19 @@ async function upload<T>(path: string, file: File): Promise<T> {
 async function explained<T>(res: Response): Promise<T> {
   if (!res.ok) throw new HttpError(res, (await res.json().catch(() => null))?.detail)
   return res.status === 204 ? (undefined as T) : await res.json()
+}
+
+/** For a link that works without a sign-in. A sign-in that is there goes along, and one that has ended is no reason to fail. */
+async function forAnyone<T>(path: string, method: string, body: unknown): Promise<T> {
+  const init = { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+  let res: Response
+  try { res = await send(`/api${path}`, init) }
+  catch (e) {
+    if (!(e instanceof Error && e.message === 'unauthorized')) throw e
+    res = await fetch(`/api${path}`, init)
+  }
+  if (!res.ok) throw new HttpError(res)
+  return await res.json()
 }
 
 // ---- auth helpers ----
@@ -195,6 +208,18 @@ export type Member = {
 export type InvitationLink = { token: string; expiresAt: string; lanHost: string | null }
 export type Invitation = { household: string; member: string; alreadyMember: boolean }
 export type MemberInput = { name: string; email?: string | null; likes: string[]; dislikes: string[]; dietaryRestrictions: string[] }
+export type Preferences = { likes: string[]; dislikes: string[]; dietaryRestrictions: string[] }
+// Somebody who comes for dinner. `ownProfile`: what their own account says, which then counts instead of what was typed in here.
+export type Guest = Preferences & {
+  id: string; name: string; ownProfile: Preferences | null; connected: boolean
+  dinners: string[]; invitedUntil: string | null // dinners: from today on
+}
+export type GuestInput = Preferences & { name: string }
+export type GuestsAtDinner = { date: string; names: string[] }
+// What a guest sees with their link. `connectedToYou`: the account that is signed in here is the one they connected.
+export type GuestInvitation = Preferences & {
+  household: string; name: string; dinners: string[]; ownProfile: Preferences | null; connected: boolean; connectedToYou: boolean
+}
 // A backup in Backblaze. `fromHere`: made by this copy of the app, not by another one that uses the same bucket.
 export type StoredBackup = { name: string; madeAt: string; bytes: number; fromHere: boolean }
 export type Backblaze = { isSetUp: boolean; missing: string[]; bucket: string; problem: string | null; backups: StoredBackup[] }
@@ -312,6 +337,20 @@ export const api = {
   cancelInvitation: (id: string) => http(`/members/${id}/invitation`, { method: 'DELETE' }),
   openInvitation: (token: string) => http<Invitation>('/invitations/open', { method: 'POST', body: JSON.stringify({ token }) }),
   acceptInvitation: (token: string) => http<{ subdomain: string }>('/invitations/accept', { method: 'POST', body: JSON.stringify({ token }) }),
+  guests: () => http<Guest[]>('/guests'),
+  guestsAtDinner: (from: string, to: string) => http<GuestsAtDinner[]>(`/guests/at-dinner?from=${from}&to=${to}`),
+  addGuest: (g: GuestInput) => http<{ id: string }>('/guests', { method: 'POST', body: JSON.stringify(g) }),
+  updateGuest: (id: string, g: GuestInput) => http(`/guests/${id}`, { method: 'PUT', body: JSON.stringify(g) }),
+  deleteGuest: (id: string) => http(`/guests/${id}`, { method: 'DELETE' }),
+  addGuestDinner: (id: string, date: string) => http(`/guests/${id}/dinners`, { method: 'POST', body: JSON.stringify({ date }) }),
+  removeGuestDinner: (id: string, date: string) => http(`/guests/${id}/dinners/${date}`, { method: 'DELETE' }),
+  makeGuestLink: (id: string) => http<InvitationLink>(`/guests/${id}/link`, { method: 'POST' }), // also replaces an earlier link
+  cancelGuestLink: (id: string) => http(`/guests/${id}/link`, { method: 'DELETE' }),
+  // With a guest's link. The first two need no sign-in.
+  openGuestLink: (token: string) => forAnyone<GuestInvitation>('/guest-link/open', 'POST', { token }),
+  saveGuestPreferences: (token: string, p: Preferences) => forAnyone<GuestInvitation>('/guest-link/preferences', 'PUT', { token, ...p }),
+  connectGuestAccount: (token: string) => http<GuestInvitation>('/guest-link/connect', { method: 'POST', body: JSON.stringify({ token }) }),
+  disconnectGuestAccount: (token: string) => http<GuestInvitation>('/guest-link/disconnect', { method: 'POST', body: JSON.stringify({ token }) }),
   addAway: (id: string, date: string) => http(`/members/${id}/away`, { method: 'POST', body: JSON.stringify({ date }) }),
   removeAway: (id: string, date: string) => http(`/members/${id}/away/${date}`, { method: 'DELETE' }),
   me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null }>('/me'),

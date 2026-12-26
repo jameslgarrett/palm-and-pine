@@ -130,6 +130,9 @@ app.MapShopping();
 // Links that let a family member's account into the household.
 app.MapInvitations();
 
+// The people who come for dinner, and the link each of them gets to say what they eat.
+app.MapGuests();
+
 // Adding, editing and deleting recipes.
 app.MapRecipeEditing();
 app.MapRecipePhotos();
