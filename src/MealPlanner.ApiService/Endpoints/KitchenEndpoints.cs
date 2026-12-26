@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using MealPlanner.ApiService.Kitchen;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 using MealPlanner.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
@@ -60,7 +61,7 @@ public static partial class KitchenEndpoints
         kitchen.MapGet("", async (string token, AppDbContext db, TenantContext tenant, IConfiguration cfg, CancellationToken ct) =>
         {
             if (await ResolveAsync(token, db, tenant, ct) is null) return Page(KitchenPage.NotFound(), 404);
-            var today = Today(cfg);
+            var today = KitchenClock.Today(cfg[KitchenClock.Setting]);
             var plans = await PlansAsync(db, today, today.AddDays(6), ct);
             var days = Enumerable.Range(0, 7).Select(i =>
             {
@@ -86,7 +87,7 @@ public static partial class KitchenEndpoints
         kitchen.MapGet("/meals.ics", async (string token, AppDbContext db, TenantContext tenant, HttpRequest request, IConfiguration cfg, CancellationToken ct) =>
         {
             if (await ResolveAsync(token, db, tenant, ct) is not { } household) return Results.NotFound();
-            var today = Today(cfg);
+            var today = KitchenClock.Today(cfg[KitchenClock.Setting]);
             var plans = await PlansAsync(db, today.AddDays(-28), today.AddDays(90), ct);
             var root = PublicRoot(request);
             return Results.Text(MealCalendar.Build($"Meals ({household.Name})", plans, meal => $"{root}/kitchen/{token}/recipe/{meal.RecipeId}?meal={meal.Id}"),
@@ -127,13 +128,6 @@ public static partial class KitchenEndpoints
 
     private static Task<Recipe?> RecipeAsync(AppDbContext db, Guid id, CancellationToken ct) =>
         db.Recipes.AsNoTracking().Include(r => r.Ingredients).Include(r => r.Steps).FirstOrDefaultAsync(r => r.Id == id, ct);
-
-    /// <summary>"Tonight" must follow the kitchen's clock. Set Kitchen:TimeZone when the server runs in another zone.</summary>
-    private static DateOnly Today(IConfiguration cfg)
-    {
-        var zone = cfg["Kitchen:TimeZone"] is { Length: > 0 } id ? TimeZoneInfo.FindSystemTimeZoneById(id) : TimeZoneInfo.Local;
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime);
-    }
 
     /// <summary>The address the visitor used, which the web proxy passes along. Only ever echoed back to that visitor.</summary>
     private static string PublicRoot(HttpRequest request)

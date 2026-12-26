@@ -18,8 +18,6 @@ public sealed class Recipe : TenantEntity
     public Appliances RequiredAppliances { get; set; } = Appliances.Stove;
     public List<string> Tags { get; set; } = [];
     public string? Notes { get; set; }
-    public int TimesCooked { get; set; }
-    public DateTimeOffset? LastCookedAt { get; set; }
 
     public List<RecipeIngredient> Ingredients { get; set; } = [];
     public List<RecipeStep> Steps { get; set; } = [];

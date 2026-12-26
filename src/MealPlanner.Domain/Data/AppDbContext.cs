@@ -41,6 +41,7 @@ public sealed class AppDbContext : DbContext
     public DbSet<OrderRun> OrderRuns => Set<OrderRun>();
     public DbSet<OrderDecision> OrderDecisions => Set<OrderDecision>();
     public DbSet<RecipeFavorite> RecipeFavorites => Set<RecipeFavorite>();
+    public DbSet<CookedDay> CookedDays => Set<CookedDay>();
     public DbSet<PlanRevision> PlanRevisions => Set<PlanRevision>();
 
     /// <summary>
@@ -92,6 +93,22 @@ public sealed class AppDbContext : DbContext
             foreach (var (meal, _) in batch.Meals)
                 if (meal.Id == mealId) return (batch, meal);
         return null;
+    }
+
+    /// <summary>
+    /// The days on which each recipe was cooked. A planned meal counts once its day is over, unless somebody said that it wasn't
+    /// cooked. Leftovers don't count, and neither does a plan that was replaced by a newer one for the same week.
+    /// </summary>
+    public async Task<ILookup<Guid, DateOnly>> CookedDaysAsync(DateOnly today, Guid? recipeId = null, CancellationToken ct = default)
+    {
+        var said = CookedDays.AsNoTracking().Where(c => recipeId == null || c.RecipeId == recipeId);
+        var planned = MealPlanEntries.AsNoTracking().Where(e => (recipeId == null || e.RecipeId == recipeId)
+            && !e.IsLeftover && e.Date < today && e.MealPlan!.Status != PlanStatus.Archived
+            && !MealPlans.Any(p => p.WeekStart == e.MealPlan.WeekStart && p.Status != PlanStatus.Archived && p.CreatedAt > e.MealPlan.CreatedAt)
+            && !said.Any(c => c.RecipeId == e.RecipeId && c.Date == e.Date && !c.WasCooked));
+        var days = await planned.Select(e => new { e.RecipeId, e.Date })
+            .Union(said.Where(c => c.WasCooked).Select(c => new { c.RecipeId, c.Date })).ToListAsync(ct);
+        return days.OrderByDescending(d => d.Date).ToLookup(d => d.RecipeId, d => d.Date);
     }
 
     /// <summary>Referenced by the per-entity tenant query filter; re-evaluated per query.</summary>
@@ -194,6 +211,12 @@ public sealed class AppDbContext : DbContext
             e.HasIndex(f => new { f.RecipeId, f.MemberId }).IsUnique();
             e.HasOne(f => f.Recipe).WithMany().HasForeignKey(f => f.RecipeId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(f => f.Member).WithMany().HasForeignKey(f => f.MemberId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CookedDay>(e =>
+        {
+            e.HasIndex(c => new { c.RecipeId, c.Date }).IsUnique();   // the last word counts
+            e.HasOne(c => c.Recipe).WithMany().HasForeignKey(c => c.RecipeId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Apply a tenant isolation filter to every TenantEntity-derived type.

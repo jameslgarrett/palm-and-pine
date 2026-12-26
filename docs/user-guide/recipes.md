@@ -5,8 +5,10 @@
 <img src="images/recipes.jpg" width="260" alt="Recipes with search, filters and a heart on each recipe">
 
 **Recipes** (`/recipes`) holds the recipes you added and every recipe Claude has found for your household, including ones it
-looked at but didn't plan. Search by name, or filter by protein, total time (preparation plus cooking), your favorites, or when you last cooked
-it. Sort by name, quickest, recently cooked or most cooked.
+looked at but didn't plan. Search by name, or filter by protein, total time (preparation plus cooking), your favorites, or the
+days you cooked it (**Date Cooked**). Sort by name, quickest, recently cooked or most cooked.
+
+Each recipe says how often you [cooked it](#what-you-cooked), and when you last did.
 
 Tap the heart to make a recipe your favorite. Each person has their own, and the names show on the recipe.
 
@@ -73,6 +75,21 @@ If a step has a time, it is shown next to a clock. It is a reminder, not a runni
 use the [kitchen display](kitchen-display.md).
 
 **View Original Recipe** opens the page the recipe came from.
+
+### What you cooked
+
+<img src="images/cooked-days.jpg" width="260" alt="The days a recipe was cooked, each with a button to remove it, and a date with We Cooked It below them">
+
+Below its ingredients, each recipe lists the days you cooked it. You don't have to do anything for that: a planned meal counts
+once its day is over. Leftovers don't count again.
+
+If it went differently, correct it there:
+
+- **You ate something else.** Tap the **×** next to that day.
+- **You cooked it without planning it.** Choose the day and tap **We Cooked It**.
+
+This changes only the history. The plan of that week stays as it was. If you change or delete that plan later, the days that you
+added or removed stay as you left them.
 
 ## Print or save it
 

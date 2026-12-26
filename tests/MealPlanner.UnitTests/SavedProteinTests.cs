@@ -64,7 +64,7 @@ public sealed class SavedProteinTests(EmptyDatabase database) : IClassFixture<Em
     }
 
     // With SQL, because the tables are those of an earlier version and our classes are not.
-    private static async Task SaveAsync(AppDbContext db, string name, string? protein, int origin, params string[] ingredients)
+    internal static async Task SaveAsync(AppDbContext db, string name, string? protein, int origin, params string[] ingredients)
     {
         var id = Guid.NewGuid();
         await db.Database.ExecuteSqlAsync($"""

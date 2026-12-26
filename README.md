@@ -82,7 +82,7 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 ## Features
 
 - **Plan a week** — AI-generated from household + per-member preferences, or **hand-pick** meals
-  (`/pick`) filtered by protein, cook time, last-cooked date, title, and who favorited them.
+  (`/pick`) filtered by protein, cook time, title, and who favorited them.
 - **Real recipes + images** — every meal is taken from a real recipe page; its source URL and
   `og:image` are saved. Recipes Claude finds but doesn't use are saved too (crawl time isn't wasted).
 - **Your own recipes** — save one from its link (the page's schema.org data fills in a form to check first), type one in, edit
@@ -90,6 +90,8 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Leftovers** are plan *entries* that reuse a dinner's recipe (tagged "leftovers"), never separate recipes.
 - **The right amount** — each dinner is cooked and bought for the people who are home that day and for its leftovers. The
   grocery list and the cooking screen use the same number.
+- **What you cooked** — planned meals count as cooked once their day is over, and anyone can correct that on the recipe. The
+  library sorts and filters by it.
 - **Dining out** — mark any day dining out/away (independent of member profiles); it's dropped from the
   plan and grocery list.
 - **Live streaming progress** — generation/tweak shows what Claude is doing (searching → reviewing →

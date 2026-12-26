@@ -1,9 +1,12 @@
 using System.IO.Compression;
-using System.Text;
 using System.Text.Json.Nodes;
+using System.Text;
 using MealPlanner.ApiService.Backups;
+using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Seeding;
+using MealPlanner.Domain.Tenancy;
 using MealPlanner.Seed;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace MealPlanner.UnitTests;
@@ -55,14 +58,15 @@ public sealed class DatabaseBackupTests(EmptyDatabase postgres) : IClassFixture<
     public async Task An_older_backup_is_brought_up_to_date()
     {
         var old = await postgres.AddDatabaseAsync(BeforeProteinsWereCorrected);
-        await Scenarios.PlantAsync(Scenario.PlannedWeek, old, Ct);
+        await using (var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(old).Options, new TenantContext()))
+            await SavedProteinTests.SaveAsync(db, "Grandma's Chicken", "Chicken", origin: 1, "Chicken");
         var backup = await BackUpAsync(old);
         var now = await postgres.AddDatabaseAsync();
 
         var contents = await new DatabaseBackup(now).RestoreAsync(backup, Ct);
 
         Assert.Equal(BeforeProteinsWereCorrected, contents.Migration);
-        Assert.Contains(await EverythingAsync(now), row => row.Contains("Seeded Lemon Chicken"));
+        Assert.Contains(await EverythingAsync(now), row => row.Contains("Grandma's Chicken"));
         await BackUpAsync(now);   // everything the app needs is there
     }
 

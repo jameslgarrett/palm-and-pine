@@ -6,6 +6,7 @@ import { fmtMins, TIME_OPTIONS, totalMins } from '../time'
 import { Icon } from '../Icon'
 import { Chip, Note, Page, PopUp, SearchField } from '../ui'
 import { hostOf } from '../hostOf'
+import { parseIso } from '../dates'
 import { AddRecipeSheet } from '../AddRecipeSheet'
 
 export default function Recipes() {
@@ -47,11 +48,9 @@ export default function Recipes() {
   const items = [...filtered].sort((a, b) => {
     if (sort === 'quick') return (totalMins(a) || 9999) - (totalMins(b) || 9999)
     if (sort === 'most') return b.timesCooked - a.timesCooked
-    if (sort === 'recent') return (b.lastCookedAt ?? '').localeCompare(a.lastCookedAt ?? '')
+    if (sort === 'recent') return (b.lastCooked ?? '').localeCompare(a.lastCooked ?? '')
     return a.name.localeCompare(b.name)
   })
-
-  const fmtCooked = (s?: string | null) => (s ? new Date(s).toLocaleDateString() : 'never')
 
   async function toggleFav(id: string) {
     const res = await api.toggleFavorite(id).catch(() => null)
@@ -152,7 +151,7 @@ export default function Recipes() {
                 <div className="space-y-0.5 p-3 text-footnote text-secondary">
                   <div className="text-body font-semibold text-label">{r.name}</div>
                   <div>{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}</div>
-                  <div>{r.timesCooked > 0 ? `Cooked ${r.timesCooked}× · last ${fmtCooked(r.lastCookedAt)}` : 'Not cooked yet'}</div>
+                  <div>{r.lastCooked ? `Cooked ${r.timesCooked}× · last ${parseIso(r.lastCooked).toLocaleDateString()}` : 'Not cooked yet'}</div>
                   {r.sourceUrl && <div className="truncate">{hostOf(r.sourceUrl)}</div>}
                   {r.favoritedBy && r.favoritedBy.length > 0 && (
                     <div className="flex items-center gap-1 text-pink"><Icon name="heart" filled className="size-3" />{r.favoritedBy.join(', ')}</div>
