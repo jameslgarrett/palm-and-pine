@@ -25,10 +25,17 @@ public sealed class ShoppingListLine : TenantEntity
     public Guid? ClaimedByMemberId { get; set; }                      // who said they will get it
     public Guid? GotByMemberId { get; set; }                          // who ticked it off while shopping
 
+    // Somebody took it off the list. The line stays, because the plan would only put a new one on the list.
+    public DateTimeOffset? RemovedAt { get; set; }
+    public Guid? RemovedByMemberId { get; set; }
+
     /// <summary>Somebody asked for it again. Whoever got it the last time is done, so it is free for anyone to get.</summary>
     public void BuyAgain()
     {
         if (AlreadyHave) ClaimedByMemberId = null;
         (AlreadyHave, GotByMemberId) = (false, null);
+        PutBack();
     }
+
+    public void PutBack() => (RemovedAt, RemovedByMemberId) = (null, null);
 }

@@ -2,14 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using MealPlanner.ApiService.Planning;
-using MealPlanner.ApiService.Recipes;
 using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MealPlanner.UnitTests;
 
@@ -20,7 +18,7 @@ internal sealed class PretendOllama(Func<string, object?> answer, string? finish
 
     public static object Recipe(string name) => new
     {
-        name, date = "2000-01-01", sourceUrl = "https://example.invalid",
+        name, date = "2000-01-01", sourceUrl = "https://example.invalid", servings = 4,
         ingredients = new[] { new { name = "beans", amount = "1 cup", category = "PantryDry" } },
         steps = new[] { "Cook beans." }
     };
@@ -82,13 +80,14 @@ public sealed class OllamaMealWriterTests
     {
         using var ollama = new PretendOllama(_ => PretendOllama.Recipe("Soup"));
 
-        var written = await ollama.Writer().WriteAsync(Week(lunches: true, breakfasts: true), null, Ct);
+        var written = await ollama.Writer().WriteAsync(Week(lunches: true, breakfasts: true) with { BusyEvenings = [Monday.AddDays(6)] }, null, Ct);
 
         Assert.Equal(21, written.Meals.Length);
         Assert.True(ollama.Requests.Count > 1);
         Assert.All(ollama.Requests, body =>
         {
             Assert.Contains("Household-wide avoid: nuts.", body.GetProperty("prompt").GetString());
+            Assert.Contains("from the household's calendar: 2027-01-03 (Sunday).", body.GetProperty("prompt").GetString());
             Assert.DoesNotContain("https://example.com/ad", body.GetProperty("prompt").GetString());   // it can't open links
             Assert.False(body.GetProperty("truncate").GetBoolean());
             Assert.False(body.GetProperty("shift").GetBoolean());
@@ -96,6 +95,23 @@ public sealed class OllamaMealWriterTests
             Assert.Equal("qwen3:8b", body.GetProperty("model").GetString());
         });
         Assert.All(written.Meals, meal => Assert.Null(meal.SourceUrl));   // the model never opened that page
+    }
+
+    /// <summary>Without that number, the app can't cook and buy a recipe for the people who are home, and for leftovers.</summary>
+    [Fact]
+    public async Task Every_recipe_has_to_say_how_many_people_it_is_for()
+    {
+        using var ollama = new PretendOllama(_ => PretendOllama.Recipe("Soup"));
+
+        var written = await ollama.Writer().WriteAsync(Week(), null, Ct);
+
+        Assert.All(written.Meals, meal => Assert.Equal(4, meal.Servings));
+        Assert.All(ollama.Requests.SelectMany(r => r.GetProperty("format").GetProperty("properties").EnumerateObject()), meal =>
+        {
+            var recipe = Assert.Single(meal.Value.GetProperty("anyOf").EnumerateArray(), choice => choice.GetProperty("properties").TryGetProperty("ingredients", out _));
+            Assert.Contains("servings", recipe.GetProperty("required").EnumerateArray().Select(r => r.GetString()));
+            Assert.Equal("integer", recipe.GetProperty("properties").GetProperty("servings").GetProperty("type").GetString());
+        });
     }
 
     [Fact]
@@ -168,10 +184,8 @@ public sealed class OllamaRevisionTests(EmptyDatabase database) : IClassFixture<
             "2027-01-04 Dinner" or "2027-01-04 Dinner #2" or "2027-01-05 Lunch" when hasMeals => new { keep = true },
             _ => new { empty = true }
         });
-        using var web = new PublicWebReader(new ConfigurationManager(), NullLogger<PublicWebReader>.Instance);
-        var planner = new WeekPlanner(db, ollama.Writer(), new RecipeImageEnricher(web), NullLogger<WeekPlanner>.Instance);
 
-        await planner.RefineAsync(db.CurrentTenantId, plan.Id, "Add Thursday leftovers and Friday tacos", ct: ct);
+        await WeekPlannerTests.Planner(db, ollama.Writer()).RefineAsync(db.CurrentTenantId, plan.Id, "Add Thursday leftovers and Friday tacos", ct: ct);
 
         db.ChangeTracker.Clear();
         var after = await db.MealPlanEntries.Include(e => e.Recipe).Where(e => e.MealPlanId == plan.Id).ToListAsync(ct);
@@ -180,6 +194,7 @@ public sealed class OllamaRevisionTests(EmptyDatabase database) : IClassFixture<
         var tacos = Assert.Single(after, e => e.Date == monday.AddDays(4)).Recipe!;
         Assert.Equal(("Friday tacos", RecipeOrigin.Custom), (tacos.Name, tacos.Origin));
         Assert.StartsWith("AI-generated recipe.", tacos.Notes);
+        Assert.Equal(4, tacos.DefaultServings);
         if (hasMeals) Assert.Equal(2, after.Count(e => e.IsLeftover));
         Assert.DoesNotContain(ollama.Requests, body => PretendOllama.Meals(body).Any(key => key.StartsWith("2027-01-09")));   // dining out
         var summary = (await db.PlanRevisions.SingleAsync(r => r.MealPlanId == plan.Id, ct)).Summary;

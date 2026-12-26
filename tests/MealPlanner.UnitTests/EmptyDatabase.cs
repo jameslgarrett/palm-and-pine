@@ -46,11 +46,27 @@ public sealed class EmptyDatabase : IAsyncLifetime
         await _app.ResourceNotifications.WaitForResourceHealthyAsync("mealplannerdb").WaitAsync(TimeSpan.FromMinutes(5));   // the first time it is downloaded
         _address = (await _app.GetConnectionStringAsync("mealplannerdb"))!;
 
+        await MakeTablesAsync(_address);
+    }
+
+    private static async Task MakeTablesAsync(string address, string? migration = null)
+    {
         await using var accounts = new AppIdentityDbContext(new DbContextOptionsBuilder<AppIdentityDbContext>()
-            .UseNpgsql(_address, o => o.MigrationsHistoryTable("__EFMigrationsHistory_Identity")).Options);
+            .UseNpgsql(address, o => o.MigrationsHistoryTable("__EFMigrationsHistory_Identity")).Options);
         await accounts.Database.MigrateAsync();
-        await using var db = Open(new TenantContext());
-        await db.Database.MigrateAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(address).Options, new TenantContext());
+        await db.Database.MigrateAsync(migration);
+    }
+
+    /// <summary>
+    /// The address of one more database in the same Postgres, with our tables, for a test that replaces everything in it. With
+    /// a <paramref name="migration"/>, the tables are as they were after that one.
+    /// </summary>
+    public async Task<string> AddDatabaseAsync(string? migration = null)
+    {
+        var address = new NpgsqlConnectionStringBuilder(_address) { Database = $"another_{Guid.NewGuid():N}" }.ConnectionString;
+        await MakeTablesAsync(address, migration);
+        return address;
     }
 
     /// <summary>Makes a ready-made household, the same as the tests of the whole app and the Aspire CLI do.</summary>

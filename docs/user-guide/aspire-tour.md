@@ -13,6 +13,7 @@ aspire run --apphost src/MealPlanner.AppHost
 | `postgres`, `mealplannerdb` | PostgreSQL in a container, and the app's database inside it |
 | `cache` | Redis in a container. Holds the "Claude is planning" lock and its progress, so a page reload doesn't lose it, and passes on [changes to the grocery list](#one-cache-two-jobs) |
 | `starter-password` | A parameter, listed under **Parameters**: the [first account's password](#a-password-nobody-has-to-think-of) |
+| `b2-endpoint`, `b2-bucket`, `b2-key-id`, `b2-application-key` | Optional parameters for a [backup every day](#settings-that-may-stay-empty) |
 | `apiservice` | The ASP.NET Core API behind the web app, including planning and PDFs |
 | `mcp` | The MCP server [Claude Desktop](claude-desktop.md) talks to |
 | `web` | The React app, served by Vite |
@@ -49,6 +50,26 @@ one up, the way it does for PostgreSQL:
 - **`secret`** hides it in the dashboard until you ask to see it.
 
 The API gets it with `.WithEnvironment("Starter__Password", starterPassword)`, and uses it only while there are no households yet.
+
+### Settings that may stay empty
+
+```csharp
+var bucket = builder.AddParameter("b2-bucket").AsOptional()
+    .WithDescription("Daily backups: the name of your private Backblaze B2 bucket.");
+var applicationKey = builder.AddParameter("b2-application-key", secret: true).AsOptional()
+    .WithDescription("Daily backups: the applicationKey that Backblaze showed once, when you made the key.");
+apiService.WithEnvironment("Backblaze__Bucket", bucket);
+```
+
+The [daily backup](backups.md#every-day-to-backblaze-b2) needs an account of your own at Backblaze, and most people who try the app
+don't have one. Aspire asks for a normal parameter without a value before it starts anything that uses it. With **`AsOptional`**
+it doesn't ask, and the API starts without that setting.
+
+You enter the values in the dashboard, where **`WithDescription`** explains each one. **Save to user secrets** keeps them outside the
+repo. The API reads them when it starts, so restart it after a change.
+
+All folders with this code on your computer share those secrets. That is why the AppHost only adds these parameters to the copy
+on the usual port. A second copy would put its try-outs among your real backups.
 
 ### Services that find each other
 
@@ -243,6 +264,9 @@ using var trace = PlanningTrace.Start("plan a week", job.AskedBy);
 
 `AskedBy` is where the request was in its trace when it put the job in the queue. That is what ties the two together. The steps
 themselves are .NET's own `Activity`. The [shared defaults](#shared-defaults) send them to the dashboard.
+
+The last step is **send notifications**, when the one who asked has [turned them on](household.md#notifications). It says how many
+devices there were, and gets a red mark when none of them could be reached.
 
 Leaving something out can help as much. While Claude works, the app saves a progress note every second or so, and each one is
 three calls to Redis. They would bury the steps that matter, so we keep them out of the trace.

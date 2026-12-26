@@ -8,11 +8,12 @@
 
 **Plan This Week for Me** asks Claude for the whole week. Add anything it should know this time, such as guests on
 Saturday or chicken to use up. It works from your [household's preferences](household.md): diet, dislikes, appliances,
-who is away, the sales ad, and whether to plan lunches and breakfasts. Every meal comes from a real recipe page, which
+who is away, which [evenings are busy](household.md#busy-evenings), the sales ad, and whether to plan lunches and breakfasts. Every meal comes from a real recipe page, which
 also gives the preparation and cooking times. The link is kept with the recipe.
 
 This takes a few minutes. A panel shows what Claude is doing. You can close it, leave the page or reload, and the work
-goes on. One plan at a time can be made for a household.
+goes on. With [notifications](household.md#notifications) on, your phone tells you when it is done. One plan at a time can be made
+for a household.
 
 If planning doesn't work, the app says so to whoever asked for it, even if they only come back later that day. Just try
 again. If it keeps happening, tell the person who runs Palm & Pine for you: [the reason is in the dashboard](aspire-tour.md#why-was-that-slow).
@@ -37,8 +38,9 @@ PLANNER=ollama aspire run --apphost src/MealPlanner.AppHost
 
 This is for everyone who uses this copy of the app. What is different:
 
-- **The recipes are made up,** not from a web page, and have no photo. Each one says so under **Notes**. Check its ingredients and
-  instructions before you cook it, above all when somebody has an allergy.
+- **The recipes are made up,** not from a web page, and have no photo until you [add your own](recipes.md#use-your-own-photo).
+  Each one says so under **Notes**. Check its ingredients and instructions before you cook it, above all when somebody has an
+  allergy.
 - **The sales ad is not used.** The model can't open links.
 - **It can take up to 9 minutes.** If it needs longer, planning fails. Try again with dinners only.
 
@@ -56,7 +58,7 @@ This is for everyone who uses this copy of the app. What is different:
   [last-minute items](groceries.md#add-something-else). **Delete Week & Start Over** leaves the week empty, also when it
   was planned more than once. Either way, recipes stay in your library.
 
-After any change, tap **Refresh** on the [grocery list](groceries.md). It does not follow the plan by itself.
+The [grocery list](groceries.md) follows every change by itself.
 
 ## Review it with the family
 
@@ -65,8 +67,8 @@ After any change, tap **Refresh** on the [grocery list](groceries.md). It does n
 **Meals** (`/review`) lists the plan for the latest week you have planned, with who is away each day. **Swap** replaces one meal with another recipe
 from your library, without AI.
 
-A new plan is a draft. **Send to Household for Review** marks it as in review, and after 24 hours it becomes final. The app
-does not send anyone a message about it, so tell them yourself.
+A new plan is a draft. **Send to Household for Review** marks it as in review, and after 24 hours it becomes final. Everyone
+else in the household who turned on [notifications](household.md#notifications) hears about it on their phone.
 
 ## Print it
 

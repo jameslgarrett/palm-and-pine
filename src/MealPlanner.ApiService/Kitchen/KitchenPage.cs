@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 
 namespace MealPlanner.ApiService.Kitchen;
 
@@ -13,13 +14,14 @@ public static class KitchenPage
 {
     public sealed record Day(DateOnly Date, IReadOnlyList<MealPlanEntry> Entries, bool DiningOut);
 
-    public static string Tonight(string token, DateOnly today, IReadOnlyList<Day> days, Recipe? tonight, bool leftovers)
+    /// <param name="batch">How much of a recipe to cook for the meal somebody opened, and for which meals that is.</param>
+    public static string Tonight(string token, DateOnly today, IReadOnlyList<Day> days, Recipe? tonight, (Batch Batch, MealPlanEntry Meal)? batch)
     {
         var body = new StringBuilder();
         var label = $"Tonight · {today.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)}";
         if (tonight is not null)
         {
-            Article(body, tonight, leftovers ? $"{label} · leftovers" : label);
+            Article(body, tonight, batch?.Meal.IsLeftover == true ? $"{label} · leftovers" : label, batch);
         }
         else
         {
@@ -30,10 +32,10 @@ public static class KitchenPage
         return Document(tonight is null ? "Tonight" : $"Tonight: {tonight.Name}", body, tonight);
     }
 
-    public static string ForRecipe(string token, Recipe r)
+    public static string ForRecipe(string token, Recipe r, (Batch Batch, MealPlanEntry Meal)? batch)
     {
         var body = new StringBuilder();
-        Article(body, r, null, backHref: $"/kitchen/{token}");
+        Article(body, r, null, batch, backHref: $"/kitchen/{token}");
         return Document(r.Name, body, r);
     }
 
@@ -42,7 +44,7 @@ public static class KitchenPage
         "Open Household settings in Palm &amp; Pine to get the current link.</p></main>"), null);
 
     // Laid out like HomeView's own recipe screen: a full photo with the title and two large buttons at the bottom.
-    private static void Article(StringBuilder sb, Recipe r, string? eyebrow, string? backHref = null)
+    private static void Article(StringBuilder sb, Recipe r, string? eyebrow, (Batch Batch, MealPlanEntry Meal)? batch, string? backHref = null)
     {
         var minutes = r.PrepMinutes + r.CookMinutes;
         var source = RecipeJsonLd.WebUrl(r.SourceUrl);
@@ -64,7 +66,9 @@ public static class KitchenPage
 
         if (r.Ingredients.Count > 0)
         {
-            sb.Append("<section id=\"ingredients\"><h2>Ingredients</h2><ul class=\"card\">");
+            sb.Append("<section id=\"ingredients\"><h2>Ingredients</h2>");
+            if (batch is var (cooked, meal)) sb.Append($"<p class=\"soft\">{E(HowMuch(cooked, meal))}</p>");
+            sb.Append("<ul class=\"card\">");
             foreach (var i in RecipeJsonLd.OrderedIngredients(r)) sb.Append($"<li>{E(RecipeJsonLd.IngredientText(i))}</li>");
             sb.Append("</ul></section>");
         }
@@ -79,6 +83,11 @@ public static class KitchenPage
         sb.Append("</article></main>");
     }
 
+    // The recipe data that Safari reads stays as written, because the amounts are also inside the steps.
+    private static string HowMuch(Batch batch, MealPlanEntry meal) =>
+        meal != batch.Meals[0].Entry || batch.Times == 1 ? $"{batch.About(meal)}."
+        : $"Cook {batch.Times.ToString("0.#", CultureInfo.InvariantCulture)} times these amounts. {batch.About(meal)}.";
+
     private static void Week(StringBuilder sb, string token, DateOnly today, IReadOnlyList<Day> days)
     {
         sb.Append("<nav aria-labelledby=\"week\"><h2 id=\"week\">Next 7 Days</h2><div class=\"card\">");
@@ -88,7 +97,7 @@ public static class KitchenPage
             if (d.DiningOut) { sb.Append($"<p class=\"row\"><b>{name}</b> Dining out</p>"); continue; }
             if (d.Entries.Count == 0) { sb.Append($"<p class=\"row soft\"><b>{name}</b> Nothing planned</p>"); continue; }
             foreach (var e in d.Entries)
-                sb.Append($"<a class=\"row\" href=\"/kitchen/{E(token)}/recipe/{e.RecipeId}\"><b>{name} {e.Slot.ToString().ToLowerInvariant()}</b> {E(e.Recipe!.Name)}{(e.IsLeftover ? " (leftovers)" : "")}</a>");
+                sb.Append($"<a class=\"row\" href=\"/kitchen/{E(token)}/recipe/{e.RecipeId}?meal={e.Id}\"><b>{name} {e.Slot.ToString().ToLowerInvariant()}</b> {E(e.Recipe!.Name)}{(e.IsLeftover ? " (leftovers)" : "")}</a>");
         }
         sb.Append("</div></nav>");
     }

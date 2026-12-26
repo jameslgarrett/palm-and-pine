@@ -1,5 +1,7 @@
 using MealPlanner.ApiService;
+using MealPlanner.ApiService.Backups;
 using MealPlanner.ApiService.Endpoints;
+using MealPlanner.ApiService.Notifications;
 using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService.Scheduling;
 using MealPlanner.Domain.Auth;
@@ -61,7 +63,6 @@ switch (planner)
 }
 builder.Services.AddScoped<MealPlanner.ApiService.Planning.IDraftPlanner,
     MealPlanner.ApiService.Planning.WeekPlanner>();
-builder.Services.AddSingleton<MealPlanner.ApiService.Recipes.PublicWebReader>();
 builder.Services.AddSingleton<MealPlanner.ApiService.Planning.RecipeImageEnricher>();
 
 // Ordering: audited buying decisions + Playwright-driven checkout (disabled until a login session is provided).
@@ -79,6 +80,17 @@ builder.Services.AddSingleton<MealPlanner.ApiService.Planning.GenerationStatus>(
 builder.Services.AddSingleton<MealPlanner.ApiService.Planning.GenerationProgress>();
 builder.Services.AddSingleton<MealPlanner.ApiService.Planning.GenerationQueue>();
 builder.Services.AddHostedService<MealPlanner.ApiService.Planning.GenerationWorker>();
+
+// Tells phones that a plan is ready, or that there is no new backup.
+builder.Services.AddSingleton<Notifier>();
+builder.Services.AddHostedService(services => services.GetRequiredService<Notifier>());
+
+// Backups of the whole database: to download, and every day to Backblaze B2 when somebody has set that up.
+builder.Services.Configure<BackblazeOptions>(builder.Configuration.GetSection("Backblaze"));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<BackblazeStore>();
+builder.Services.AddSingleton<BackupService>();
+builder.Services.AddHostedService<DailyBackup>();
 
 var app = builder.Build();
 
@@ -125,9 +137,17 @@ app.MapInvitations();
 
 // Adding, editing and deleting recipes.
 app.MapRecipeEditing();
+app.MapRecipePhotos();
+app.MapCalendars();
 
 // Each member's own key for Claude Desktop.
 app.MapClaudeKey();
+
+// The devices that get notifications.
+app.MapNotifications();
+
+// Backups of everything, for the master admin.
+app.MapBackups();
 
 // Sign-in-free recipe pages, calendar and grocery list behind the household's secret kitchen link (Apple HomeView).
 app.MapKitchen();

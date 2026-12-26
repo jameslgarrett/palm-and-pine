@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type ApplianceItem, type Profile } from '../api'
 import FamilyMembers from './FamilyMembers'
+import CalendarSettings from '../CalendarSettings'
 import HomeViewSettings from '../HomeViewSettings'
 import ClaudeDesktopSettings from '../ClaudeDesktopSettings'
 import { Chip, Group, Page, Placeholder } from '../ui'
@@ -101,6 +102,7 @@ export default function Settings() {
         <p role="status" className="text-center text-subhead text-green">{msg}</p>
       </div>
 
+      <CalendarSettings />
       <HomeViewSettings />
       <ClaudeDesktopSettings />
       <FamilyMembers />

@@ -24,7 +24,7 @@ orchestrator comes with it). A run takes about a minute once the images are down
 | One test | `--filter-method "*Calendar_feed*"` |
 | Names and full errors | `--output Detailed` |
 
-`dotnet test --project tests/MealPlanner.UnitTests` checks calculations and database queries without starting the app, in about 15
+`dotnet test --project tests/MealPlanner.UnitTests` checks calculations and database queries without starting the app, in about 25
 seconds. Run it too, and first: it is the quickest way to find a mistake.
 
 Start one run per checkout at a time. With two at once the web app of one failed to start, probably because each run
@@ -45,6 +45,8 @@ If a resource never gets healthy, the failure message includes the last lines of
 - **No Claude and no orders.** AI planning would spend the owner's subscription and ordering could spend money. Planning
   runs `claude-stand-in.sh` instead of `claude`: it answers with a fixed plan, so what the app does with a plan can be
   tested. Extend it when a test needs another kind of answer.
+- **No real backup storage.** The owner may have saved the keys of a Backblaze bucket. The fixture sets all four `b2-` parameters
+  itself, and they lead to a container that plays Backblaze. A test checks this.
 - **No web pages from the internet.** `RecipeSite.cs` serves a few recipe pages from the test process. The app refuses
   addresses on this computer, so the fixture lets that one host and port through (`RecipePages__TestSite`). Add a page
   there when a real site writes its recipes in a way we don't read yet.
@@ -57,9 +59,9 @@ real plans.
 If the rule is a calculation or a single query, put the test in `tests/MealPlanner.UnitTests`. `EmptyDatabase` there starts
 Postgres alone, without the volume that holds a household's plans: keep it that way. Everything else needs the whole app:
 
-1. Put it in the class for its area: `AppHostTests` (resources and wiring), `ApiTests`, `RecipeEditingTests`,
-   `KitchenLinkTests`, `McpTests`, `InvitationTests`, `PasswordTests`, `ShoppingTests`, or `WebTests`, `AccountWebTests` and
-   `ShoppingWebTests` (a real browser). Take `MealPlannerApp app` in the constructor; one running copy serves every test.
+1. Put it in the class for its area: `AppHostTests` (resources and wiring), `ApiTests`, `RecipeEditingTests`, `RecipePhotoTests`,
+   `KitchenLinkTests`, `CookingTests`, `CalendarTests`, `NotificationTests`, `McpTests`, `InvitationTests`, `PasswordTests`, `ShoppingTests`, `BackupTests`, or `WebTests`,
+   `AccountWebTests`, `ShoppingWebTests`, `CookingWebTests` and `BackupWebTests` (a real browser). Take `MealPlannerApp app` in the constructor; one running copy serves every test.
 2. Get clients from the fixture, never from a fixed address:
    ```csharp
    using var client = await app.SignInAsync("demo");                    // signed in, in one household

@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223220511_CorrectSavedProteins";
+    public override string LastMigrationId => "20261226145926_RecipePhotos";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -89,6 +89,38 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ClaudeKeys");
             });
 
+        modelBuilder.Entity("MealPlanner.Domain.Entities.CookedDay", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("WasCooked")
+                    .HasColumnType("boolean");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RecipeId", "Date")
+                    .IsUnique();
+
+                b.ToTable("CookedDays");
+            });
+
         modelBuilder.Entity("MealPlanner.Domain.Entities.Household", b =>
             {
                 b.Property<Guid>("Id")
@@ -133,6 +165,36 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Households");
+            });
+
+        modelBuilder.Entity("MealPlanner.Domain.Entities.HouseholdCalendar", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Address")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("HouseholdCalendars");
             });
 
         modelBuilder.Entity("MealPlanner.Domain.Entities.HouseholdInvitation", b =>
@@ -701,9 +763,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsLowCarb")
                     .HasColumnType("boolean");
 
-                b.Property<DateTimeOffset?>("LastCookedAt")
-                    .HasColumnType("timestamp with time zone");
-
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(300)
@@ -714,6 +773,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("Origin")
                     .HasColumnType("integer");
+
+                b.Property<string>("PhotoUrl")
+                    .HasColumnType("text");
 
                 b.Property<int>("PrepMinutes")
                     .HasColumnType("integer");
@@ -733,9 +795,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("TenantId")
                     .HasColumnType("uuid");
-
-                b.Property<int>("TimesCooked")
-                    .HasColumnType("integer");
 
                 b.Property<DateTimeOffset>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
@@ -815,6 +874,44 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("RecipeId");
 
                 b.ToTable("RecipeIngredients");
+            });
+
+        modelBuilder.Entity("MealPlanner.Domain.Entities.RecipePhoto", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<byte[]>("Jpeg")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Token")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RecipeId")
+                    .IsUnique();
+
+                b.HasIndex("Token")
+                    .IsUnique();
+
+                b.ToTable("RecipePhotos");
             });
 
         modelBuilder.Entity("MealPlanner.Domain.Entities.RecipeStep", b =>
@@ -914,6 +1011,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("OnlyNeededItems")
                     .HasColumnType("boolean");
 
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("RemovedByMemberId")
+                    .HasColumnType("uuid");
+
                 b.Property<Guid>("ShoppingListId")
                     .HasColumnType("uuid");
 
@@ -931,6 +1034,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ClaimedByMemberId");
 
                 b.HasIndex("GotByMemberId");
+
+                b.HasIndex("RemovedByMemberId");
 
                 b.HasIndex("ShoppingListId");
 
@@ -985,6 +1090,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Member");
+            });
+
+        modelBuilder.Entity("MealPlanner.Domain.Entities.CookedDay", b =>
+            {
+                b.HasOne("MealPlanner.Domain.Entities.Recipe", "Recipe")
+                    .WithMany()
+                    .HasForeignKey("RecipeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Recipe");
             });
 
         modelBuilder.Entity("MealPlanner.Domain.Entities.HouseholdInvitation", b =>
@@ -1112,6 +1228,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Recipe");
             });
 
+        modelBuilder.Entity("MealPlanner.Domain.Entities.RecipePhoto", b =>
+            {
+                b.HasOne("MealPlanner.Domain.Entities.Recipe", "Recipe")
+                    .WithMany()
+                    .HasForeignKey("RecipeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Recipe");
+            });
+
         modelBuilder.Entity("MealPlanner.Domain.Entities.RecipeStep", b =>
             {
                 b.HasOne("MealPlanner.Domain.Entities.Recipe", "Recipe")
@@ -1144,6 +1271,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("MealPlanner.Domain.Entities.HouseholdMember", null)
                     .WithMany()
                     .HasForeignKey("GotByMemberId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("MealPlanner.Domain.Entities.HouseholdMember", null)
+                    .WithMany()
+                    .HasForeignKey("RemovedByMemberId")
                     .OnDelete(DeleteBehavior.SetNull);
 
                 b.HasOne("MealPlanner.Domain.Entities.ShoppingList", "ShoppingList")

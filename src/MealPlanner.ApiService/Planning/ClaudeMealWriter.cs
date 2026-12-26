@@ -33,6 +33,7 @@ public sealed class ClaudeMealWriter(IOptions<ClaudeCliOptions> options) : IMeal
             "name": { "type": "string" }, "isEasyNight": { "type": "boolean" },
             "prepMinutes": { "type": "integer", "description": "Hands-on prep time (chopping, mixing, assembling), in minutes." },
             "cookMinutes": { "type": "integer", "description": "Unattended cook/bake/simmer time, in minutes (0 if none)." },
+            "servings": { "type": "integer", "description": "How many people the ingredient amounts you return are for, in ONE meal. Do not count leftovers." },
             "leftoverOf": { "type": "string", "description": "If this meal is leftovers, the EXACT name of the earlier dinner it reuses. Omit ingredients/steps/sourceUrl for leftovers." },
             "sourceUrl": { "type": "string", "description": "The REAL URL of the published recipe page this meal is taken from (found via web search). Never invent a URL. Required for non-leftover meals." },
             "ingredients": { "type": "array", "items": {
@@ -48,6 +49,7 @@ public sealed class ClaudeMealWriter(IOptions<ClaudeCliOptions> options) : IMeal
             "properties": {
               "name": { "type": "string" },
               "sourceUrl": { "type": "string", "description": "The REAL recipe page URL. Never invent one." },
+              "servings": { "type": "integer", "description": "How many people the ingredient amounts you return are for." },
               "ingredients": { "type": "array", "items": {
                 "type": "object", "additionalProperties": false, "required": ["name", "category"],
                 "properties": { "name": { "type": "string" }, "amount": { "type": "string" }, "category": { "type": "string" } } } },
@@ -60,6 +62,7 @@ public sealed class ClaudeMealWriter(IOptions<ClaudeCliOptions> options) : IMeal
     private const string Rules = """
         IMPORTANT — use REAL recipes: for each meal, use web search to find a real, published recipe from a reputable cooking site, and return that recipe's actual page URL as sourceUrl. Do NOT invent or guess URLs, and do not use a URL you did not actually find. Take the ingredients and steps from that real recipe (adapt amounts to the household size).
         Each non-leftover meal: name, ISO date, slot, sourceUrl (the real recipe page), ingredients (each with a category), and clear steps. In EVERY step, restate the exact quantity of each ingredient it uses (e.g. 'Add 2 lb chicken and 3 sliced bell peppers') so the cook never has to look back at the ingredient list.
+        Set servings to the number of people those amounts are for in one meal. Never add food for leftovers to them: the app multiplies the recipe by itself.
         For leftover meals (e.g. a lunch that reuses a dinner): set leftoverOf to the EXACT name of that dinner, keep the SAME name (do NOT append '(Leftovers)'), and omit sourceUrl/ingredients/steps.
         """;
 

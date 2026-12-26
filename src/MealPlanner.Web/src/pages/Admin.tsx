@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type ApplianceItem } from '../api'
+import { Backups } from '../Backups'
 import { Icon } from '../Icon'
 import { Group, Page, Placeholder } from '../ui'
 
@@ -64,6 +65,8 @@ export default function Admin() {
         </form>
       </Group>
       {err && <p role="alert" className="px-4 text-subhead text-red">{err}</p>}
+
+      <Backups />
 
       <Group title="Library Maintenance" footer="Removes recipes that have no image. Recipes someone added or edited in the app are kept. Force delete also deletes any plans that use the removed ones.">
         <button type="button" onClick={() => purgeImageless(false)} className="block min-h-12 w-full px-4 text-left text-red">Delete Unused Recipes Without Images</button>

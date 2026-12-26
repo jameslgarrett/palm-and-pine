@@ -5,8 +5,10 @@
 <img src="images/recipes.jpg" width="260" alt="Recipes with search, filters and a heart on each recipe">
 
 **Recipes** (`/recipes`) holds the recipes you added and every recipe Claude has found for your household, including ones it
-looked at but didn't plan. Search by name, or filter by protein, total time (preparation plus cooking), your favorites, or when you last cooked
-it. Sort by name, quickest, recently cooked or most cooked.
+looked at but didn't plan. Search by name, or filter by protein, total time (preparation plus cooking), your favorites, or the
+days you cooked it (**Date Cooked**). Sort by name, quickest, recently cooked or most cooked.
+
+Each recipe says how often you [cooked it](#what-you-cooked), and when you last did.
 
 Tap the heart to make a recipe your favorite. Each person has their own, and the names show on the recipe.
 
@@ -34,16 +36,33 @@ times, servings, ingredients and steps. Check it, change what you like, and tap 
 - An earlier version saved some proteins wrong, such as pork for hamburgers. They are corrected once, when this version starts
   for the first time. Where you had picked another protein yourself, yours stays.
 - Enter after an ingredient's name starts the next ingredient.
-- You can't add a photo of your own. A recipe without a picture shows a food symbol that fits its name.
+- A recipe without a picture shows a food symbol that fits its name, or [a photo of your own](#use-your-own-photo).
 
 You can also ask [Claude Desktop](claude-desktop.md) to save a recipe.
+
+## Use your own photo
+
+<img src="images/own-photo.jpg" width="260" alt="A recipe's form with an own photo at the top, and Change Photo and Remove Photo below it"> <img src="images/own-photo-recipe.jpg" width="260" alt="The recipe with the own photo as its picture">
+
+When you add or change a recipe, tap **Add a Photo** at the top of the form. If the recipe has a picture from its web page, the
+button says **Use Your Own Photo**. Take a photo, or choose one that you have. On a computer you can also drop it there. Then tap
+**Save Recipe**.
+
+Your photo shows wherever the recipe does, also on the [kitchen display](kitchen-display.md). **Remove Photo** brings back the
+picture from the web page, if there was one.
+
+- **Where and when you took it isn't kept.** Phones often save that inside a photo. The app makes a smaller copy before it sends
+  the photo, and leaves it out.
+- **It is saved with the recipe,** in the app's own database, so it is in every [backup](backups.md) too.
+- **Its address can't be guessed.** Anyone who has the address of the photo can open it without signing in, because kitchen
+  screens have to. The address stops working when you change or remove the photo.
 
 ## Change or delete a recipe
 
 <img src="images/recipe-notes.jpg" width="260" alt="The end of a recipe: notes, two tags, and the link to the original page"> <img src="images/delete-recipe.jpg" width="260" alt="Deleting a recipe that is planned lists the day it is planned for">
 
 Open the recipe and tap the pencil at the top (`/recipes/edit`). The change shows wherever the recipe is used, in past weeks
-too. A grocery list you already have stays as it is until you tap **Refresh** on [Groceries](groceries.md).
+too. The [grocery lists](groceries.md) change with it, except for weeks that are over.
 
 **Notes** are for what the page didn't say, and tags are your own labels. Both are shown below the ingredients.
 
@@ -58,13 +77,36 @@ keep a day planned, swap in another recipe on [Meals](planning.md) first.
 Open a recipe (`/cook/…`) and:
 
 1. Check **Ingredients**. **½×**, **1×** and **2×** change the amounts and the number of servings on this screen. They do not change the grocery list or
-   amounts written inside the steps.
+   amounts written inside the steps. While you cook, the top of each step reminds you.
 2. Tap **Start Cooking** to see one step at a time in large type. **Next** and **Back** move between steps.
+
+### Cook a planned meal
+
+<img src="images/planned-amounts.jpg" width="260" alt="Ingredients of a planned dinner at 1½×, for Monday dinner with 2 people and Tuesday lunch with 1 person">
+
+Open the meal from **This Week**, not from **Recipes**. Then the amounts are already right for who is home and for the
+leftovers you planned, and a line above them says for which meals. The [grocery list](groceries.md#how-much-is-bought) buys the
+same amounts. Leftovers say which dinner they are from.
 
 If a step has a time, it is shown next to a clock. It is a reminder, not a running timer. For timers and hands-free cooking,
 use the [kitchen display](kitchen-display.md).
 
 **View Original Recipe** opens the page the recipe came from.
+
+### What you cooked
+
+<img src="images/cooked-days.jpg" width="260" alt="The days a recipe was cooked, each with a button to remove it, and a date with We Cooked It below them">
+
+Below its ingredients, each recipe lists the days you cooked it. You don't have to do anything for that: a planned meal counts
+once its day is over. Leftovers don't count again.
+
+If it went differently, correct it there:
+
+- **You ate something else.** Tap the **×** next to that day.
+- **You cooked it without planning it.** Choose the day and tap **We Cooked It**.
+
+This changes only the history. The plan of that week stays as it was. If you change or delete that plan later, the days that you
+added or removed stay as you left them.
 
 ## Print or save it
 

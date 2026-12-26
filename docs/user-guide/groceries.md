@@ -8,6 +8,8 @@
 
 - **Duplicates are combined.** Two recipes with 2 tablespoons of olive oil each become one line, 4 tbsp. Amounts
   that can't be added up are listed as written, with how often you need them: 2 × 2-3 sprigs.
+- **It buys what you will eat:** for the people who are home each day, and enough for leftovers. See
+  [how much is bought](#how-much-is-bought).
 - **It is sorted the way a store is laid out:** meat, produce, dairy, pantry and so on.
 - **It is split by store.** Meat, frozen food and dry goods of 3 lb or more go to Sam's Club, everything else to Walmart.
 - **Pantry staples are marked Have,** from the list in your [household settings](household.md).
@@ -15,9 +17,34 @@
 **Copy** puts the list on the clipboard as text. The buttons at the top print it (`/print/grocery`) or download a PDF. To
 send it to Apple Reminders, see [kitchen display](kitchen-display.md).
 
-Tap **Refresh** after you change the plan. The list is made once and kept, so a swapped meal's ingredients only appear after
-a refresh. What is in the cart stays checked off, unless the plan now needs a different amount. What you checked off in
+**The list follows the plan by itself.** Swap a meal, mark a day as dining out, tweak the week, edit a recipe or add an
+[away day](household.md), and the list changes too, also on the phone of someone who is already in the store. What you checked off stays checked off, even
+when no meal needs it any more. It only has to be bought again when the plan now needs more of it. Once a week is over, its
+list stays as it was.
+
+**Refresh** starts the list over, for example after you changed your [pantry staples](household.md). What is in the cart and
+still needed stays checked off, and what you [removed](#take-something-off-the-list) stays off. What you checked off in
 [Order](#check-off-and-order) has to be checked off again.
+
+### How much is bought
+
+The list counts who is home for a dinner, adds everyone who eats its leftovers later in the week, and compares that with how many
+people the recipe serves. It buys in halves of a recipe and rounds up, so there is never too little:
+
+| A recipe for 2, and you are | The list buys |
+| --- | --- |
+| 2 for dinner | 1× |
+| 3 for dinner | 1½× |
+| 2 for dinner, and 1 has leftovers for lunch | 1½× |
+| 1 for dinner | ½× |
+
+What is sold whole, such as cans, is rounded up too. When you open the meal from **This Week**, the recipe
+[shows the same amounts](recipes.md#cook-it), so you cook what you bought.
+
+- **The recipe doesn't say how many it serves:** the app takes it to be for your whole household, and never buys less than the
+  recipe says. Set **Servings** in the [recipe's form](recipes.md) to change that.
+- **You expect guests:** the list doesn't know about them. Add more as a [last-minute item](#add-something-else).
+- **Someone is away:** add the day in [Family Members](household.md), and the list follows.
 
 ## In the store
 
@@ -38,6 +65,7 @@ sign-in](household.md#let-someone-sign-in). Without a second one, Groceries show
 
 - **You changed your mind:** tap **You** to give an item back, or **Let Go** for the department.
 - **You are standing in front of something another person is getting:** tap their name, then **I'll Get It Instead**.
+- **Somebody removes an item** while you shop: a message says who removed what.
 - **You both tap at the same moment:** the first one counts, and the other person is told. If you both got the same item, the
   message says that you may have it twice.
 
@@ -60,23 +88,44 @@ Type it under **Add a Last-Minute Item** and tap **Add**. It goes on the list ri
 checked off. If it is already on the list as something you have, it goes back to being something to buy.
 
 The item belongs to that week. It stays when you refresh the list or plan the week again, and it is not on any other week's
-list. **Delete Week & Start Over** deletes it too. If you typed something by mistake, check it off here.
+list. **Delete Week & Start Over** deletes it too. If you typed something by mistake,
+[remove it](#take-something-off-the-list).
 
 ### By voice or camera
 
 <img src="images/shortcut-item.jpg" width="260" alt="Eggs in Order, marked as from a shortcut, with a checkbox">
 
-Items sent with the [voice and camera shortcuts](../apple-shortcut.md) join a list when it is made or when you tap
-**Refresh**. They say **From a shortcut**. Each one is on one week's list at a time, and stays until you have it:
+Items sent with the [voice and camera shortcuts](../apple-shortcut.md) join a list by themselves. They say
+**From a shortcut**. Each one is on one week's list at a time, and stays until you have it:
 
+- **Nobody wants it any more:** [remove it](#take-something-off-the-list). It doesn't move to another list either.
 - **You bought it:** check it off, here or in [Order](#check-off-and-order). It does not come back, even after a refresh.
   Uncheck it if that was a mistake.
 - **You ordered it with [Claude Desktop](claude-desktop.md):** it is checked off when Claude records the order.
-- **Nobody bought it:** once its week has begun, it moves to the next list you make or refresh. If you have lists for several
-  weeks ahead, it is on the first one.
+- **Nobody bought it:** once its week has begun, it moves to the list of the next week you open. If you have lists for
+  several weeks ahead, it is on the first one.
 
 Checking it off in Apple Reminders or on paper does not count, because the app can't see that. If you delete the week, the
 item is kept for another list. The app does not recognize what is in a photo: it is on the list as **(photo)**.
+
+## Take something off the list
+
+<img src="images/remove-item.jpg" width="260" alt="The grocery list after tapping Edit, with a red Remove next to each item"> <img src="images/removed-items.jpg" width="260" alt="Cucumber under Removed at the end of the list, with a Put Back button">
+
+Nobody wants cilantro this week, or you typed an item by mistake?
+
+1. Tap **Edit** above the list.
+2. Tap **Remove** next to the item, then **Done**.
+
+It leaves the list for everyone, also on the phone of someone who is already in the store. It isn't printed or ordered either.
+The recipe stays as it is.
+
+Changed your mind? **Put Back** is under **Removed**, at the end of the list. An item also comes back by itself when:
+
+- somebody adds it as a last-minute item or with a shortcut,
+- the plan changes and now needs **more** of it than when you removed it.
+
+It is only off this week's list. Next week's list has it again if a recipe needs it.
 
 ## Check off and order
 

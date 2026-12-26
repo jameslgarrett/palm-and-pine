@@ -1,8 +1,10 @@
 using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService.Recipes;
+using MealPlanner.Domain.Calendars;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Seeding;
+using MealPlanner.Domain.Web;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -125,6 +127,9 @@ public sealed class WeekPlannerTests(EmptyDatabase database) : IClassFixture<Emp
     private static Task<List<MealPlanEntry>> MealsAsync(AppDbContext db, Guid plan) => db.MealPlanEntries.AsNoTracking()
         .Include(m => m.Recipe!.Ingredients).Where(m => m.MealPlanId == plan).OrderBy(m => m.Date).ToListAsync(Ct);
 
-    private static WeekPlanner Planner(AppDbContext db, IMealWriter writer) => new(db, writer,
-        new RecipeImageEnricher(new PublicWebReader(new ConfigurationManager(), NullLogger<PublicWebReader>.Instance)), NullLogger<WeekPlanner>.Instance);
+    internal static WeekPlanner Planner(AppDbContext db, IMealWriter writer)
+    {
+        var (settings, web) = (new ConfigurationManager(), new PublicWebReader(new ConfigurationManager(), NullLogger<PublicWebReader>.Instance));
+        return new(db, writer, new RecipeImageEnricher(web), new HouseholdCalendars(db, web, settings, NullLogger<HouseholdCalendars>.Instance), NullLogger<WeekPlanner>.Instance);
+    }
 }

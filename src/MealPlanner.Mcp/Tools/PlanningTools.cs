@@ -89,13 +89,13 @@ public static class PlanningTools
                 .OrderBy(e => e.Date).ThenBy(e => e.Slot.DayOrder())
                 .Select(e => new { date = e.Date.ToString("yyyy-MM-dd"), slot = e.Slot.ToString(), recipe = e.Recipe!.Name, e.IsEasyNight })
                 .ToList(),
-            suggestions = plan.Suggestions
+            suggestions = plan.Suggestions.Where(s => s.Status != SuggestionStatus.Rejected)
                 .Select(s => new { type = s.Type.ToString(), s.Text, s.TargetEntryId, s.ProposedRecipeId })
                 .ToList(),
         };
     }
 
-    [McpServerTool(Name = "review_grocery_list"), Description("Review the weekly GROCERY LIST for a plan: the built shopping list grouped by store then zone/category. Use this for the 'review the list' step — separate from the meal plan. Call build_shopping_list first if none exists.")]
+    [McpServerTool(Name = "review_grocery_list"), Description("Review the weekly GROCERY LIST for a plan: the built shopping list grouped by store then zone/category. \"removed\" is what somebody took off the list. Use this for the 'review the list' step — separate from the meal plan. It is as it was when somebody last opened it in the app, so call build_shopping_list first if none exists or if the plan has changed since.")]
     public static async Task<object> ReviewGroceryList(AppDbContext db, [Description("Meal plan id (GUID)")] Guid planId)
     {
         var list = await db.ShoppingLists.AsNoTracking()
@@ -105,7 +105,7 @@ public static class PlanningTools
             .FirstOrDefaultAsync();
         if (list is null) return new { exists = false, note = "No shopping list yet — call build_shopping_list for this planId first." };
 
-        var grouped = list.Lines
+        var grouped = list.Lines.Where(l => l.RemovedAt is null)
             .GroupBy(l => l.Store)
             .OrderBy(sg => sg.Key.ToString())
             .Select(sg => new
@@ -120,24 +120,22 @@ public static class PlanningTools
                     }).ToList(),
             }).ToList();
 
-        return new { exists = true, listId = list.Id, planId, grouped };
+        return new { exists = true, listId = list.Id, planId, grouped, removed = list.Lines.Where(l => l.RemovedAt is not null).Select(l => l.Name) };
     }
 
-    [McpServerTool(Name = "get_meeting_nights"), Description("Evening-meeting nights for a week (need easy crockpot/≤20-min dinners), read from the household's calendars.")]
-    public static async Task<object> GetMeetingNights(ICalendarService calendar, ITenantContext tenant,
+    [McpServerTool(Name = "get_meeting_nights"), Description("Evenings of a week that are busy between 5 and 8 PM (need easy crockpot/≤20-min dinners), read from the household's calendars.")]
+    public static async Task<object> GetMeetingNights(HouseholdCalendars calendars, AppDbContext db, ITenantContext tenant,
         [Description("ISO date (yyyy-MM-dd) of the week start")] string weekStart)
     {
         var week = DateOnly.Parse(weekStart);
-        var nights = tenant.TenantId is { } tid
-            ? await calendar.GetMeetingNightsAsync(tid, week)
-            : [];
+        var evenings = await calendars.EveningsAsync(tenant.TenantId ?? Guid.Empty, week, days: 7);
         return new
         {
             weekStart,
-            meetingNights = nights.Select(d => d.ToString("yyyy-MM-dd")).ToArray(),
-            note = nights.Count == 0
-                ? "No meeting nights returned (calendar OAuth not configured yet, or none this week) — confirm with the user."
-                : null,
+            meetingNights = evenings.Busy.Select(d => d.ToString("yyyy-MM-dd")).ToArray(),
+            note = evenings.Unreadable.Count > 0 ? "Not every calendar could be read, so there may be more. Confirm with the user."
+                : await db.HouseholdCalendars.AnyAsync() ? null
+                : "No calendar is connected. The user can add one in Household settings. Ask them which evenings are busy.",
         };
     }
 }

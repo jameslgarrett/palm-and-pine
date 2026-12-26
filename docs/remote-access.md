@@ -4,6 +4,8 @@ The app is **edge-agnostic** — it runs on the LAN as-is. To reach it remotely 
 `*.mealplan.<yourdomain>` with one wildcard (so adding a household never needs infra changes),
 pick one path. To only try the app away from home, start with [Option C](#option-c--dev-tunnel-quickest-for-trying-it-out).
 
+An address that starts with `https://` is also what [notifications](user-guide/household.md#notifications) need.
+
 ## Option A — Cloudflare Tunnel (recommended)
 No open ports on the UniFi router, handles a dynamic home IP, free wildcard TLS.
 See `deploy/cloudflared-config.example.yml`. One wildcard route covers every tenant subdomain.

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using MealPlanner.Domain.Seeding;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -63,6 +64,62 @@ public sealed class McpTests(MealPlannerApp app)
         Assert.Equal(["Breakfast", "Dinner"], plan.GetProperty("meals").EnumerateArray().Select(m => m.GetProperty("slot").GetString()));
         Assert.Contains("Paper towels", list.GetProperty("grouped").GetRawText());
     }
+
+    [Fact]
+    public async Task Claude_plans_leftovers_and_buys_enough_for_them()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var person = await app.SignInAsync(seeded.Email, seeded.Password);
+        await using var claude = await ConnectAsync(person, []);
+        var recipe = (await CallAsync(claude, "upsert_recipe", new()
+        {
+            ["name"] = "Soup for One",
+            ["ingredients"] = new[] { new { name = "Carrots", amount = "3", category = "Produce" } },
+            ["steps"] = new[] { "Simmer the carrots." },
+            ["servings"] = 1,
+        })).GetProperty("id").GetGuid();
+        var saved = await CallAsync(claude, "save_plan", new()
+        {
+            ["weekStart"] = "2031-08-04",
+            ["entries"] = new object[]
+            {
+                new { date = "2031-08-04", slot = "Dinner", recipeId = recipe, isEasyNight = false },
+                new { date = "2031-08-05", slot = "Lunch", recipeId = recipe, isEasyNight = false, isLeftover = true },
+            },
+        });
+        var planId = saved.GetProperty("planId").GetGuid();
+
+        Assert.Contains("2 × 3", JsonNode.Parse(await BuildListAsync(claude, planId))!.ToJsonString(Readable));
+        Assert.Equal("6", (await ApiTests.GroceriesAsync(person, planId))["Carrots"].GetProperty("amount").GetString());
+        Assert.Equal(1, (await CallAsync(claude, "get_recipe", new() { ["id"] = recipe })).GetProperty("servings").GetInt32());
+    }
+
+    [Fact]
+    public async Task Claude_does_not_buy_what_was_removed_from_the_list()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 5, 22));
+        await using var claude = await ConnectAsync("demo");
+        await trip.EditDishAsync(new("Tomatoes", "4", "Produce"), new("Fresh tomatoes, diced", "2", "Produce"), new("Milk", "1 gal", "Refrigerated"));
+        await ApiTests.AddLastMinuteItemAsync(trip.Demo, trip.Plan, "Candles");
+        foreach (var name in new[] { "Tomatoes", "Candles" }) await trip.RemoveAsync(trip.Robin, name);
+
+        foreach (var tool in new[] { "build_shopping_list", "review_grocery_list" })
+        {
+            var list = await CallAsync(claude, tool, new() { ["planId"] = trip.Plan });
+            Assert.Contains("Milk", list.GetProperty("grouped").GetRawText());
+            Assert.DoesNotContain("omato", list.GetProperty("grouped").GetRawText());
+            Assert.DoesNotContain("Candles", list.GetProperty("grouped").GetRawText());
+            Assert.Equal(["Candles", "Tomatoes"], list.GetProperty("removed").EnumerateArray().Select(name => name.GetString()).Order());
+        }
+        Assert.DoesNotContain("Candles", (await CallAsync(claude, "review_meal_plan", new() { ["weekStart"] = "2034-05-22" })).GetRawText());
+
+        // Claude made a new list, and the app goes on with that one.
+        Assert.Equal(["Milk"], (await trip.ItemsAsync(trip.Demo)).Keys);
+        Assert.Equal("6", (await trip.PutBackAsync(trip.Demo, "Tomatoes"))["Tomatoes"].GetProperty("amount").GetString());
+        Assert.Contains("Candles", (await trip.PutBackAsync(trip.Demo, "Candles")).Keys);
+    }
+
+    private static readonly JsonSerializerOptions Readable = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     [Fact]
     public async Task Claude_gets_the_households_own_notes_with_the_grocery_list()
@@ -143,6 +200,7 @@ public sealed class McpTests(MealPlannerApp app)
 
         await CheckOffLineAsync(demo, planId, lines[0]);
         Assert.Single(await WaitingPhotosAsync(claude));
+        Assert.Equal(lines.Order(), (await PhotoLinesAsync(demo, planId)).Order());
         await CheckOffLineAsync(demo, planId, lines[1]);
         Assert.Empty(await WaitingPhotosAsync(claude));
     }
@@ -300,6 +358,22 @@ public sealed class McpTests(MealPlannerApp app)
 
     private static async Task CheckOffLineAsync(HttpClient client, Guid planId, Guid lineId) =>
         (await client.PutAsJsonAsync($"/api/plans/{planId}/shopping-list/have", new { lineId, alreadyHave = true }, Ct)).EnsureSuccessStatusCode();
+
+    [Fact]
+    public async Task Claude_knows_the_busy_evenings_and_nothing_else_from_the_calendar()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        await using var claude = await ConnectAsync(alex, []);
+        var week = new Dictionary<string, object?> { ["weekStart"] = $"{seeded.WeekStart:yyyy-MM-dd}" };
+        Assert.Contains("No calendar is connected", (await CallAsync(claude, "get_meeting_nights", week)).GetProperty("note").GetString());
+
+        (await CalendarTests.AddAsync(alex, CalendarTests.Link(app, seeded.WeekStart.AddDays(3)))).EnsureSuccessStatusCode();
+        var answer = await CallAsync(claude, "get_meeting_nights", week);
+
+        Assert.Equal([$"{seeded.WeekStart.AddDays(3):yyyy-MM-dd}"], answer.GetProperty("meetingNights").EnumerateArray().Select(d => d.GetString()));
+        Assert.DoesNotContain("Choir", answer.ToString());
+    }
 
     private static async Task<JsonElement> CallAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {

@@ -10,7 +10,11 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
 
     /// <summary>What an account without a household may still use: its own name, photo and list of households, and an invitation it was given.</summary>
     private static readonly string[] OwnAccount =
-        ["/api/me", "/api/me/photo", "/api/my-tenants", "/api/invitations/open", "/api/invitations/accept"];
+        ["/api/me", "/api/me/photo", "/api/my-tenants", "/api/invitations/open", "/api/invitations/accept",
+         "/api/notifications/key", "/api/notifications/devices", "/api/notifications/devices/{id}", "/api/notifications/devices/{id}/test"];
+
+    /// <summary>A picture on a page can't send a sign-in, so a photo opens for whoever has its address, which can't be guessed.</summary>
+    private const string OpenToWhoeverHasIt = "/api/photos/{token}";
 
     [Theory]
     [InlineData("X-Tenant", "demo")]
@@ -171,6 +175,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
     private static async Task<HouseholdData> AddDataAsync(HttpClient client)
     {
         var recipe = await RecipeEditingTests.AddAsync(client, RecipeEditingTests.Recipe("Private Stew"));
+        await RecipePhotoTests.SaveAsync(client, recipe, [0xFF, 0xD8, 0xFF, 1]);
         var plan = await ApiTests.CreatePlanAsync(client, DateOnly.Parse(HouseholdData.Week), (0, recipe));
         var entry = (await client.GetFromJsonAsync<JsonElement>($"/api/plans/{plan}", Ct)).GetProperty("entries")[0].GetProperty("id").GetGuid();
         await ApiTests.AddLastMinuteItemAsync(client, plan, "Private Shampoo");
@@ -221,6 +226,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("GET", $"/api/recipes/{d.Recipe}/pdf", null),
         ("GET", $"/api/recipes/{d.Recipe}/jsonld", null),
         ("GET", $"/api/recipes/{d.Recipe}/meals", null),
+        ("GET", $"/api/recipes/{d.Recipe}/cooked", null),
+        ("GET", "/api/calendars", null),
         ("GET", $"/api/plans/{d.Plan}", null),
         ("GET", $"/api/plans/{d.Plan}/pdf", null),
         ("GET", $"/api/plans/{d.Plan}/menu-pdf", null),
@@ -229,9 +236,13 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("GET", $"/api/plans/{d.Plan}/shopping-list/live", null),
 
         ("PUT", $"/api/recipes/{d.Recipe}", RecipeEditingTests.Recipe("Changed")),
+        ("PUT", $"/api/recipes/{d.Recipe}/cooked/2026-01-05", new { cooked = true }),
+        ("PUT", $"/api/recipes/{d.Recipe}/photo", "not a photo"),
+        ("DELETE", $"/api/recipes/{d.Recipe}/photo", null),
         ("PUT", $"/api/plans/{d.Plan}/shopping-list/have", new { lineId = d.Line, alreadyHave = true }),
         ("PUT", $"/api/plans/{d.Plan}/shopping-list/got", new { lineId = d.Line, got = true }),
         ("PUT", $"/api/plans/{d.Plan}/shopping-list/claims", new { lineIds = new[] { d.Line }, claimed = true, takeOver = true }),
+        ("PUT", $"/api/plans/{d.Plan}/shopping-list/removed", new { lineId = d.Line, removed = true }),
         ("PUT", $"/api/plans/{d.Plan}/entries/{d.Entry}/recipe", new { recipeId = d.Recipe }),
         ("POST", $"/api/plans/{d.Plan}/suggestions", new { type = "AddItem", text = "Changed" }),
         ("POST", $"/api/plans/{d.Plan}/submit-review", null),
@@ -270,11 +281,12 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
     {
         var description = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json", Ct);
         var addresses = (from path in description.GetProperty("paths").EnumerateObject()
-                         where path.Name.StartsWith("/api/") && (ownAccountToo || !OwnAccount.Contains(path.Name))
+                         where path.Name.StartsWith("/api/") && path.Name != OpenToWhoeverHasIt && (ownAccountToo || !OwnAccount.Contains(path.Name))
                          from method in path.Value.EnumerateObject()
                          select (method.Name.ToUpperInvariant(), path.Name
                              .Replace("{weekStart}", HouseholdData.Week).Replace("{date}", HouseholdData.Week)
-                             .Replace("{id}", $"{Guid.NewGuid()}").Replace("{entryId}", $"{Guid.NewGuid()}"))).ToList();
+                             .Replace("{id}", $"{Guid.NewGuid()}").Replace("{entryId}", $"{Guid.NewGuid()}")
+                             .Replace("{name}", "2026-12-25T120000Z_1a2b3c4d.zip"))).ToList();
         Assert.True(addresses.Count > 40, $"Only {addresses.Count} addresses found.");
         Assert.DoesNotContain(addresses, a => a.Item2.Contains('{'));
         return addresses;

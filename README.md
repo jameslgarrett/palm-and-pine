@@ -91,7 +91,7 @@ your own copy. AI planning and ordering are switched off. Needs Google Chrome as
 dotnet test --project tests/MealPlanner.UnitTests
 ```
 
-Checks calculations and database queries in about 15 seconds.
+Checks calculations and database queries in about 25 seconds.
 
 **[Testing, step by step](docs/user-guide/testing-walkthrough.md)** walks through both, and through trying things by hand with the Aspire
 CLI and a stand-in for Claude, with code and pictures.
@@ -102,20 +102,28 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 ## Features
 
 - **Plan a week** — AI-generated from household + per-member preferences, or **hand-pick** meals
-  (`/pick`) filtered by protein, cook time, last-cooked date, title, and who favorited them.
+  (`/pick`) filtered by protein, cook time, title, and who favorited them.
 - **Real recipes + images** — every meal is taken from a real recipe page; its source URL and
   `og:image` are saved. Recipes Claude finds but doesn't use are saved too (crawl time isn't wasted).
 - **Your own recipes** — save one from its link (the page's schema.org data fills in a form to check first), type one in, edit
-  or delete it. The server only opens public web addresses, also after redirects.
+  or delete it, and give it a photo of your own. The server only opens public web addresses, also after redirects.
 - **Leftovers** are plan *entries* that reuse a dinner's recipe (tagged "leftovers"), never separate recipes.
+- **The right amount** — each dinner is cooked and bought for the people who are home that day and for its leftovers. The
+  grocery list and the cooking screen use the same number.
+- **Busy evenings** — connect a Google, Outlook or Apple calendar by its private link, and evenings with something on around
+  dinner get a quick meal. Only the days are used, never what the events are.
+- **What you cooked** — planned meals count as cooked once their day is over, and anyone can correct that on the recipe. The
+  library sorts and filters by it.
 - **Dining out** — mark any day dining out/away (independent of member profiles); it's dropped from the
   plan and grocery list.
 - **Live streaming progress** — generation/tweak shows what Claude is doing (searching → reviewing →
   composing), survives refresh/navigation, dismissible popup; one job per household (server-enforced lock).
 - **Tweak** the plan with plain text ("replace Tuesday dinner with salmon"); only that meal changes.
-- **Review** meals (per-day, who's away) and the **grocery list** (store → zone) as separate screens.
+- **Review** meals (per-day, who's away) and the **grocery list** (store → zone) as separate screens. The list follows every
+  change of the plan by itself, and keeps what was checked off.
 - **Shop together** — tag what you'll get, tick off what you got, and see on every phone at once what the others do
-  (server-sent events, passed on by Redis). Ticks made without reception are sent later.
+  (server-sent events, passed on by Redis). Ticks made without reception are sent later. What nobody wants this week can be
+  **removed**, and put back.
 - **Smart shopping list** — duplicate ingredients across the week are **consolidated into one
   line with summed quantities** (unit-aware: tsp/tbsp/cup convert and add up; lb/oz too).
   Items are **re-categorized into real store zones** (Produce, Meat, Dairy, Spices, Pantry…),
@@ -125,6 +133,8 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Ready to order** — check off what's on hand, then start the audited order run (logs store + brand + why).
 - **Apple HomeView** — an optional private kitchen link with tonight's recipe for Safari's step-by-step cooking view,
   a meal calendar feed, and a grocery list for Reminders. See `docs/homeview.md`.
+- **Backups** — download everything as one file, restore it on this or another computer, and have one a day sent to your own
+  Backblaze B2 storage. See [Backups](docs/user-guide/backups.md).
 - **Multi-tenant** — households, members with their own prefs/away-days, tenant switcher, master-admin section.
 - **Invitations** — a member makes a link for one family member, which works once and expires after 7 days.
 - **Favorites** per member; **profiles** with first/last name, editable email, password change, drag-and-drop avatar.
@@ -142,12 +152,17 @@ a separate `AppIdentityDbContext` (own migrations-history table, same Postgres d
 apart from the tenant-filtered domain model. Endpoints under `/auth` (`MapIdentityApi`). The **tenant is
 derived from the signed-in user's memberships** (`HouseholdMember.IdentityUserId`); `X-Active-Tenant` lets a
 multi-household user switch between them. Everything under `/api` needs a sign-in, in development mode too, and an account
-without a household gets a 403 from everything but `/api/me`, `/api/my-tenants` and `/api/invitations`. An account becomes a
+without a household gets a 403 from everything but `/api/me`, `/api/my-tenants`, `/api/invitations` and `/api/notifications`. An account becomes a
 member only by accepting an invitation (`InvitationEndpoints.cs`). Two things work without that sign-in, each with a secret of
 its own: the [kitchen link](docs/homeview.md), which can only read, and the MCP server, which needs the
 [key a member made](docs/claude-desktop.md#your-key) for Claude Desktop. Nothing goes by a household's name alone.
 The access token lasts an hour and the web app renews it with the refresh token, which lasts 14 days (the framework's
 defaults). `signIn.ts` does that for every request and every tab.
+
+## Notifications
+
+`Notifier.cs` sends web push messages, encrypted for the device and signed with a key that each copy of the app makes for itself
+(`NotificationKeys`). `public/sw.js` shows them. Devices belong to an account and are in `AppIdentityDbContext`.
 
 ## Key conventions / gotchas
 
@@ -191,7 +206,7 @@ Migrations apply automatically on startup via `DbInitializer`, which also seeds 
 - `docs/claude-desktop.md` — wire Claude Desktop to the MCP server
 - `docs/apple-shortcut.md` — voice + camera inventory intake
 - `docs/homeview.md` — cooking, calendar and groceries on Apple HomeView
-- `docs/calendars.md` — going live with Google + Outlook calendars
+- `docs/calendars.md` — how busy evenings are read from a calendar's private link
 - `docs/remote-access.md` + `deploy/` — a dev tunnel started by Aspire, Cloudflare Tunnel, or UniFi+Caddy
 
 ## Contributing and license

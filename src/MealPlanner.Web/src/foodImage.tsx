@@ -23,18 +23,20 @@ function foodEmoji(name: string) {
   return '🍽️'
 }
 
-/** Fills its box with the recipe's photo, or an emoji tile when there is no photo or it can't load. */
-export function FoodImage({ name, imageUrl, className = 'h-24', emojiClass = 'text-5xl' }: {
-  name: string; imageUrl?: string | null; className?: string; emojiClass?: string
+/** Fills its box with the household's own photo, the picture from the recipe's page, or an emoji tile: the first that loads. */
+export function FoodImage({ recipe, className = 'h-24', emojiClass = 'text-5xl' }: {
+  recipe?: { name: string; photoUrl?: string | null; imageUrl?: string | null }; className?: string; emojiClass?: string
 }) {
-  const [failedUrl, setFailedUrl] = useState('')
-  if (imageUrl && imageUrl !== failedUrl) {
+  const [failed, setFailed] = useState<string[]>([])
+  const url = [recipe?.photoUrl, recipe?.imageUrl].find((u) => u && !failed.includes(u))
+  if (url) {
     return (
       <div className={`${className} overflow-hidden bg-fill`}>
-        <img src={imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setFailedUrl(imageUrl)} />
+        <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setFailed((before) => [...before, url])} />
       </div>
     )
   }
+  const name = recipe?.name ?? ''
   const tile = TILES[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % TILES.length]
   return (
     <div className={`${className} flex items-center justify-center overflow-hidden bg-gradient-to-br ${tile}`}>

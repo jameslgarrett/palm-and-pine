@@ -20,12 +20,40 @@
 
 Tap **Save Settings** when you're done.
 
+## Busy evenings
+
+<img src="images/busy-evenings.jpg" width="260" alt="Busy Evenings with a connected calendar, the busy evenings of the next 14 days, and fields for a name and a private link">
+
+Connect a calendar, and Claude plans a quick dinner for each evening that has something in it between 5 and 8 PM. Under **Busy
+Evenings**, type a name, paste the calendar's private link and tap **Add Calendar**. You can add up to 10, such as one for
+each person.
+
+Where to find the link:
+
+| Calendar | Where |
+| --- | --- |
+| Google | On a computer, open the calendar's **Settings and sharing**. Under **Integrate calendar**, copy the **Secret address in iCal format** |
+| Outlook | On the web, open **Settings**, **Calendar**, **Shared calendars**. Under **Publish a calendar**, publish it and copy the **ICS** link |
+| Apple | On an iPhone, open **Calendar**, **Calendars**, and tap the info button next to an iCloud calendar. Turn on **Public Calendar** and tap **Share Link** |
+
+A work or school account may not offer the link.
+
+> **Keep the link to yourself.** Whoever has it can read the whole calendar. Palm & Pine doesn't show it again after you add it, but it
+> is in your [backups](backups.md).
+
+The app shows the busy evenings of the next 14 days, so you can check that it reads the calendar correctly. Only the days are used:
+what the events are is never saved, shown or sent to Claude. All-day events, cancelled ones and ones marked as free don't count.
+
+The calendar is read again each time you plan or change a week. A week that is already planned stays as it is when your calendar
+changes. If a calendar can't be read, planning goes on without it, and the reason appears under its name.
+
 ## Family members
 
 <img src="images/family-members.jpg" width="260" alt="A family member with likes, dislikes, restrictions and away days">
 
 Give each person their likes, dislikes and dietary restrictions. They count only on days that person is home. Add an **Away
-Day** for each date someone is gone. **Meals** then shows who is away, and planning leaves out their preferences.
+Day** for each date someone is gone. **Meals** then shows who is away, planning leaves out their preferences, and
+the [grocery list](groceries.md#how-much-is-bought) buys less.
 
 Each person has their own save button. Under each name you see whether that person can sign in, and with which email.
 
@@ -69,10 +97,33 @@ device. Your other devices are signed out within an hour, and a [shortcut](../ap
 password needs the new one. A [Claude Desktop key](claude-desktop.md#who-can-use-it) keeps working until you turn it off. The
 app has no way to reset a password you forgot.
 
+## Notifications
+
+<img src="images/notifications.jpg" width="260" alt="Notifications in Your Profile: this device is on, with buttons to send a test and to turn it off">
+
+Your phone can tell you something while the app is closed:
+
+- A week you asked for is planned or changed, or couldn't be.
+- Someone sent a week to the household for review.
+- For master admins: the [daily backup](backups.md#what-happens-from-then-on) keeps failing.
+
+Tapping it opens the right page. In **Your Profile** (`/me`), tap **Turn On Notifications** and allow them. That counts for this phone
+or computer only, so do the same on the others. **Send a Test** shows whether it works. Signing out turns them off for that device.
+
+**It needs an address that starts with `https://`.** Browsers allow notifications only there, and on the computer that runs the app.
+The address you use at home, `http://<computer-name>.local:18115`, isn't enough. [Remote access](../remote-access.md) gives you one
+that is.
+
+**On an iPhone or iPad** the app has to be on the Home Screen. Open the `https://` address in Safari, tap **Share**, then **Add to Home
+Screen**. Open Palm & Pine from there, sign in, and turn notifications on.
+
+A notification travels through the maker of your browser: Apple, Google, Mozilla or Microsoft. It is encrypted on the way, so they
+can see that there is one, but not what it says.
+
 ## Master admin
 
-<img src="images/master-admin.jpg" width="260" alt="Master Admin with the appliance catalog and library maintenance">
+<img src="images/master-admin.jpg" width="260" alt="Master Admin with the appliance catalog and backups">
 
-Administrators also see **Master Admin** (`/admin`). It holds the list of appliances every household can choose from, and
-clean-up for recipes without a picture. Recipes that someone added or edited in the app are kept. **Force Delete, Including
+Administrators also see **Master Admin** (`/admin`). It holds the list of appliances every household can choose from,
+[backups](backups.md) of everything in the app, and clean-up for recipes without a picture. Recipes that someone added or edited in the app are kept. **Force Delete, Including
 Their Plans** also deletes the plans that use the removed recipes, and can't be undone.

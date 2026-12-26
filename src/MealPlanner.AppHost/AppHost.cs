@@ -1,5 +1,9 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
+// The web app's port says which copy this is: the one the family uses, or a second one that somebody tries something in.
+const int usualWebPort = 18115;
+var webPort = int.TryParse(builder.Configuration["WEB_PORT"], out var port) ? port : usualWebPort;
+
 // Postgres (Aspire-managed container) with a persistent data volume.
 var postgres = builder.AddPostgres("postgres")
     .WithDataVolume();
@@ -42,6 +46,26 @@ var mcp = builder.AddDotnetProject("mcp", "../MealPlanner.Mcp/MealPlanner.Mcp.cs
 
 apiService.WithReference(mcp);   // Household settings shows the MCP server's address to set up Claude Desktop with
 
+// A backup every day in your own Backblaze B2 storage, once these have a value. All are optional: without them the app starts as
+// usual, and Master Admin says what is missing. Aspire keeps them with this computer's other secrets, which every checkout reads.
+// So only the family's copy gets them, or a second copy would put its try-outs among the family's backups.
+if (webPort == usualWebPort || builder.Configuration["BACKBLAZE"] == "true")
+{
+    var endpoint = builder.AddParameter("b2-endpoint").AsOptional()
+        .WithDescription("Daily backups: the bucket's Endpoint on Backblaze's website, such as s3.us-west-004.backblazeb2.com.");
+    var bucket = builder.AddParameter("b2-bucket").AsOptional()
+        .WithDescription("Daily backups: the name of your private Backblaze B2 bucket.");
+    var keyId = builder.AddParameter("b2-key-id").AsOptional()
+        .WithDescription("Daily backups: the keyID of an application key that can read and write in that bucket.");
+    var applicationKey = builder.AddParameter("b2-application-key", secret: true).AsOptional()
+        .WithDescription("Daily backups: the applicationKey that Backblaze showed once, when you made the key.");
+    apiService
+        .WithEnvironment("Backblaze__Endpoint", endpoint)
+        .WithEnvironment("Backblaze__Bucket", bucket)
+        .WithEnvironment("Backblaze__KeyId", keyId)
+        .WithEnvironment("Backblaze__ApplicationKey", applicationKey);
+}
+
 // Ready-made households for trying things out. Off unless asked for, and not tied to the Development environment, because the
 // copy a family uses runs with `aspire run` too.
 if (builder.Configuration["SEED_COMMAND"] == "true")
@@ -51,8 +75,6 @@ if (builder.Configuration["SEED_COMMAND"] == "true")
 // The port is fixed and unproxied: a page pinned on Apple HomeView and calendar subscriptions need the same address after
 // every restart, and Aspire's proxy only listens on this computer while Vite also serves the home network.
 // Set WEB_PORT to run a second checkout at the same time.
-const int usualWebPort = 18115;
-var webPort = int.TryParse(builder.Configuration["WEB_PORT"], out var port) ? port : usualWebPort;
 var web = builder.AddJavaScriptApp("web", "../MealPlanner.Web", "dev")
     .WithReference(apiService)
     .WaitFor(apiService)

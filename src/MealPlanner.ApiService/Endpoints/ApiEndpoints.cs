@@ -1,11 +1,13 @@
 using System.Security.Claims;
 using MealPlanner.ApiService.Kitchen;
+using MealPlanner.ApiService.Notifications;
 using MealPlanner.ApiService.Pdf;
 using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService.Shopping;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 using MealPlanner.Domain.Seeding;
 using MealPlanner.Domain.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -22,6 +24,7 @@ public static class ApiEndpoints
     public sealed record RefineDto(string Feedback);
     public sealed record MemberDto(string Name, string? Email, string[] Likes, string[] Dislikes, string[] DietaryRestrictions);
     public sealed record AwayDto(string Date);
+    public sealed record CookedDto(bool Cooked);
     public sealed record PhotoDto(string? Photo);
     public sealed record ApplianceDto(string Name);
     public sealed record ProfileDto(bool LowCarb, bool IncludeLunch, bool IncludeBreakfast,
@@ -59,15 +62,19 @@ public static class ApiEndpoints
         return today.AddDays(delta == 0 ? 7 : delta);
     }
 
-    // The weekly grocery list for a plan: return the persisted list, or build + persist one.
-    // Shared by the JSON endpoint, the PDF export and the kitchen link so all see identical, consolidated lines.
+    // The weekly grocery list for a plan, as the plan is now. Everything that shows the list asks here, so it follows every
+    // change of the plan, its recipes, the staples and the shortcut items, and nobody has to remember to update it.
+    // Rebuild starts it over: that also forgets what was checked off as being at home. The lines don't include what somebody removed.
     internal static async Task<(Guid listId, List<ShoppingListLine> lines)?> GetOrBuildShoppingListAsync(
         AppDbContext db, Guid planId, bool rebuild)
     {
         // One at a time: a page that asks twice at once would otherwise build two lists, with the shortcut items on
         // the one nobody sees.
         await BuildingList.WaitAsync();
-        try { return await GetOrBuildShoppingListCoreAsync(db, planId, rebuild); }
+        try
+        {
+            return await GetOrBuildShoppingListCoreAsync(db, planId, rebuild) is var (id, lines) ? (id, lines.FindAll(l => l.RemovedAt is null)) : null;
+        }
         finally { BuildingList.Release(); }
     }
 
@@ -96,28 +103,55 @@ public static class ApiEndpoints
             existing = null;
         }
 
-        if (existing is not null) return (existing.Id, existing.Lines.ToList());
+        // A week that is over keeps the list it was shopped with, also when somebody changes one of its recipes later. A day
+        // later than that, because it is still Sunday in some places.
+        if (existing is not null && plan.WeekStart.AddDays(7) < DateOnly.FromDateTime(DateTime.UtcNow))
+            return (existing.Id, existing.Lines.ToList());
 
         var profile = await db.Profiles.AsNoTracking().FirstOrDefaultAsync();
         var storeBrand = profile?.StoreBrandByDefault ?? true;
         IEnumerable<string> pantry = profile is { PantryStaples.Count: > 0 } ? profile.PantryStaples : ShoppingListConsolidator.DefaultPantry;
+        // Only seasonings/dry-goods can be "on hand" — never produce/meat/bread (e.g. bell peppers ≠ pepper).
+        bool IsPantry(ShoppingListLine l) => l.Category is ItemCategory.SpicesSeasonings or ItemCategory.PantryDry or ItemCategory.Other
+            && ShoppingListConsolidator.IsPantry(l.Name, pantry);
         var raw = new List<ShoppingListConsolidator.RawItem>();
-        // Only buy for days that are actually being cooked (dining-out days are already entry-free).
-        foreach (var ing in plan.Entries.Where(e => e.Recipe != null).SelectMany(e => e.Recipe!.Ingredients))
-            raw.Add(new(ing.Name, ing.Amount, ing.Category, Store.Walmart));
-        foreach (var s in await db.Staples.AsNoTracking().Where(s => s.IsActive).ToListAsync())
+        // Only buy for days that are actually being cooked (dining-out days are already entry-free), and as much as the people who
+        // are home will eat. Always in the same order, because names and amounts are put together in it.
+        foreach (var batch in await db.BatchesAsync(plan))
+            foreach (var ing in batch.Recipe.Ingredients.OrderBy(i => i.Order).ThenBy(i => i.Id))
+                raw.Add(new(ing.Name, ing.Amount, ing.Category, Store.Walmart, batch.Times));
+        foreach (var s in await db.Staples.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync())
             raw.Add(new(s.Name, s.DefaultAmount, s.Category, s.PreferredStore));
 
         var lines = ShoppingListConsolidator.Consolidate(raw, storeBrand);   // merge duplicates, sum quantities
         ShoppingListConsolidator.RouteBulkToSams(lines);                      // bulk proteins (≥3 lb) → Sam's
-        // Pantry staples: only seasonings/dry-goods can be "on hand" — never produce/meat/bread (e.g. bell peppers ≠ pepper).
-        foreach (var l in lines)
-            if (l.Category is ItemCategory.SpicesSeasonings or ItemCategory.PantryDry or ItemCategory.Other
-                && ShoppingListConsolidator.IsPantry(l.Name, pantry)) l.AlreadyHave = true;
+        foreach (var l in lines.Where(IsPantry)) l.AlreadyHave = true;
         foreach (var text in await db.LastMinuteItems(plan.WeekStart).ToListAsync())
             ShoppingListConsolidator.AddRequested(lines, text, storeBrand);
         var needed = (await db.NeededItemsForListAsync(plan.WeekStart))
             .Select(n => (Item: n, Line: ShoppingListConsolidator.AddNeeded(lines, n, storeBrand))).ToList();
+
+        if (existing is not null)
+        {
+            var known = new Dictionary<ShoppingListLine, ShoppingListLine>();
+            foreach (var (item, line) in needed)
+                if (item.ShoppingListLine is { } on && on.ShoppingListId == existing.Id) known.TryAdd(line, on);
+            // What somebody checked off stays, although nothing needs it any more: it is in the cart, or was a mistake to undo.
+            // What somebody removed stays too, or it would be back as soon as another change of the plan needs it again.
+            var (onList, gone) = ShoppingListConsolidator.Follow(existing.Lines, lines, known,
+                askedAgain: needed.Where(n => n.Item.ShoppingListLine?.ShoppingListId != existing.Id).Select(n => n.Line).ToHashSet(),
+                stays: l => l.RemovedAt is not null || l.AlreadyHave && (l.GotByMemberId is not null || l.OnlyNeededItems || !IsPantry(l)));
+            foreach (var line in onList.Values.Except(existing.Lines).ToList())
+            {
+                line.ShoppingListId = existing.Id;
+                db.ShoppingListLines.Add(line);
+            }
+            foreach (var (item, line) in needed) db.PutOnList(item, onList[line]);
+            db.ShoppingListLines.RemoveRange(gone);
+            await db.SaveChangesAsync();
+            return (existing.Id, existing.Lines.ToList());
+        }
+
         ShoppingListConsolidator.KeepShopping(lines, before, askedAgain: needed.Select(n => n.Line).ToHashSet());
 
         var list = new ShoppingList { MealPlanId = planId, GeneratedAt = DateTimeOffset.UtcNow, Lines = lines };
@@ -265,8 +299,8 @@ public static class ApiEndpoints
             Results.Ok(await db.Staples.AsNoTracking().Where(s => s.IsActive)
                 .OrderBy(s => s.Category).ThenBy(s => s.Name).ToListAsync()));
 
-        // Recipe library — browse/search/filter by name, tag, primary protein, total time (prep + cook), last-cooked range, favorited-by.
-        api.MapGet("/recipes", async (AppDbContext db, string? query, string? tag, string? protein,
+        // Recipe library — browse/search/filter by name, tag, primary protein, total time (prep + cook), days it was cooked, favorited-by.
+        api.MapGet("/recipes", async (AppDbContext db, IConfiguration cfg, string? query, string? tag, string? protein,
             int? maxMinutes, DateOnly? cookedFrom, DateOnly? cookedTo, Guid? favoritedBy) =>
         {
             // Leftovers are plan entries now, not library recipes — never show legacy "(Leftovers)" rows.
@@ -275,16 +309,43 @@ public static class ApiEndpoints
             if (!string.IsNullOrWhiteSpace(tag)) q = q.Where(r => r.Tags.Contains(tag));
             if (!string.IsNullOrWhiteSpace(protein)) q = q.Where(r => r.PrimaryProtein == protein);
             if (maxMinutes is { } mm and > 0) q = q.Where(r => r.PrepMinutes + r.CookMinutes > 0 && r.PrepMinutes + r.CookMinutes <= mm);
-            if (cookedFrom is { } cf) q = q.Where(r => r.LastCookedAt != null && r.LastCookedAt >= new DateTimeOffset(cf.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
-            if (cookedTo is { } cto) q = q.Where(r => r.LastCookedAt != null && r.LastCookedAt < new DateTimeOffset(cto.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
+            var cooked = await db.CookedDaysAsync(KitchenClock.Today(cfg[KitchenClock.Setting]));
+            if (cookedFrom is not null || cookedTo is not null)
+            {
+                var between = cooked.Where(r => r.Any(day => day >= (cookedFrom ?? day) && day <= (cookedTo ?? day))).Select(r => r.Key).ToList();
+                q = q.Where(r => between.Contains(r.Id));
+            }
             if (favoritedBy is { } fb) q = q.Where(r => db.RecipeFavorites.Any(f => f.RecipeId == r.Id && f.MemberId == fb));
-            return Results.Ok(await q.OrderBy(r => r.Name)
+            return Results.Ok((await q.OrderBy(r => r.Name)
                 .Select(r => new
                 {
-                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.TimesCooked, r.LastCookedAt, r.SourceUrl, r.ImageUrl,
+                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl,
                     favoritedBy = db.RecipeFavorites.Where(f => f.RecipeId == r.Id).Select(f => f.Member!.Name).ToList(),
                 })
-                .ToListAsync());
+                .ToListAsync())
+                .Select(r => new
+                {
+                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.favoritedBy,
+                    timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
+                }));
+        });
+
+        // The days a recipe was cooked, the latest first.
+        api.MapGet("/recipes/{id:guid}/cooked", async (AppDbContext db, IConfiguration cfg, Guid id, CancellationToken ct) =>
+            await db.Recipes.AnyAsync(r => r.Id == id, ct)
+                ? Results.Ok((await db.CookedDaysAsync(KitchenClock.Today(cfg[KitchenClock.Setting]), id, ct))[id]) : Results.NotFound());
+
+        // Say that it was cooked on a day it wasn't planned for, or wasn't on one it was.
+        api.MapPut("/recipes/{id:guid}/cooked/{date}", async (AppDbContext db, IConfiguration cfg, Guid id, DateOnly date, CookedDto dto, CancellationToken ct) =>
+        {
+            var today = KitchenClock.Today(cfg[KitchenClock.Setting]);
+            if (date > today) return Results.BadRequest("That day is still to come.");
+            if (!await db.Recipes.AnyAsync(r => r.Id == id, ct)) return Results.NotFound();
+            var said = await db.CookedDays.FirstOrDefaultAsync(c => c.RecipeId == id && c.Date == date, ct);
+            if (said is null) db.CookedDays.Add(said = new() { RecipeId = id, Date = date });
+            said.WasCooked = dto.Cooked;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok((await db.CookedDaysAsync(today, id, ct))[id]);
         });
 
         // Recipe ids the current user's member has favorited (to render filled hearts).
@@ -325,7 +386,7 @@ public static class ApiEndpoints
         // With ?force=true, also delete the plans that reference the deleted ones.
         api.MapDelete("/recipes/without-image", async (AppDbContext db, bool? force) =>
         {
-            var imageless = await db.Recipes.Where(r => r.ImageUrl == null && r.Origin != RecipeOrigin.Custom).Select(r => r.Id).ToListAsync();
+            var imageless = await db.Recipes.Where(r => r.ImageUrl == null && r.PhotoUrl == null && r.Origin != RecipeOrigin.Custom).Select(r => r.Id).ToListAsync();
             var plansDeleted = 0;
             if (force == true)
             {
@@ -395,10 +456,10 @@ public static class ApiEndpoints
                 : Results.NotFound());
 
         // schema.org Recipe data, which cook mode adds to its page so Safari can recognize the recipe.
-        api.MapGet("/recipes/{id:guid}/jsonld", async (AppDbContext db, Guid id) =>
+        api.MapGet("/recipes/{id:guid}/jsonld", async (AppDbContext db, HttpRequest request, Guid id) =>
             await db.Recipes.AsNoTracking().Include(r => r.Ingredients).Include(r => r.Steps)
                 .FirstOrDefaultAsync(r => r.Id == id) is { } r
-                ? Results.Content(RecipeJsonLd.Build(r), "application/ld+json") : Results.NotFound());
+                ? Results.Content(RecipeJsonLd.Build(r.WithOwnPhoto(request)), "application/ld+json") : Results.NotFound());
 
         // Meal history — filter by week (from) / recipe name; backs "review past meals + cook again".
         api.MapGet("/history", async (AppDbContext db, DateOnly? from, string? recipe) =>
@@ -455,7 +516,7 @@ public static class ApiEndpoints
 
         // Autonomously generate a Draft plan via the headless claude CLI (subscription).
         // Kick off generation in the background; the Redis lock lets a refresh keep showing progress.
-        api.MapPost("/plans/generate", async (GenerationQueue queue, GenerationStatus status, ITenantContext tenant, GenerateDto? dto, CancellationToken ct) =>
+        api.MapPost("/plans/generate", async (GenerationQueue queue, GenerationStatus status, ITenantContext tenant, ClaimsPrincipal user, GenerateDto? dto, CancellationToken ct) =>
         {
             if (tenant.TenantId is not { } tid) return Results.BadRequest("No tenant resolved.");
             var weekStart = !string.IsNullOrWhiteSpace(dto?.WeekStart) ? DateOnly.Parse(dto.WeekStart) : NextMonday();
@@ -465,7 +526,7 @@ public static class ApiEndpoints
                 return Results.Accepted(value: new { generating = true, weekStart = ws, note = "already generating" });
 
             await status.SetAsync(tid, ws, ct);
-            await queue.EnqueueAsync(new GenerationJob(tid, weekStart, dto?.Instructions), ct);
+            await queue.EnqueueAsync(new GenerationJob(tid, weekStart, user.FindFirstValue(ClaimTypes.NameIdentifier)!, dto?.Instructions), ct);
             return Results.Accepted(value: new { generating = true, weekStart = ws });
         });
 
@@ -503,7 +564,7 @@ public static class ApiEndpoints
         });
 
         // Refine a plan with free-text feedback — runs in the background worker with the same live progress + lock as generate.
-        api.MapPost("/plans/{id:guid}/refine", async (AppDbContext db, GenerationQueue queue, GenerationStatus status, ITenantContext tenant, Guid id, RefineDto dto, CancellationToken ct) =>
+        api.MapPost("/plans/{id:guid}/refine", async (AppDbContext db, GenerationQueue queue, GenerationStatus status, ITenantContext tenant, ClaimsPrincipal user, Guid id, RefineDto dto, CancellationToken ct) =>
         {
             if (tenant.TenantId is not { } tid) return Results.BadRequest("No tenant resolved.");
             if (await status.GetAsync(tid, ct) is not null)
@@ -513,7 +574,7 @@ public static class ApiEndpoints
             if (ws is null) return Results.NotFound();
 
             await status.SetAsync(tid, ws.Value.ToString("yyyy-MM-dd"), ct);
-            await queue.EnqueueAsync(new GenerationJob(tid, ws.Value, null, RefinePlanId: id, Feedback: dto.Feedback), ct);
+            await queue.EnqueueAsync(new GenerationJob(tid, ws.Value, user.FindFirstValue(ClaimTypes.NameIdentifier)!, null, RefinePlanId: id, Feedback: dto.Feedback), ct);
             return Results.Accepted(value: new { generating = true, planId = id });
         });
 
@@ -526,7 +587,7 @@ public static class ApiEndpoints
                 .ToListAsync()));
 
         // Swap a single meal to a chosen library recipe (direct, deterministic — picked from the recipe picker).
-        api.MapPut("/plans/{id:guid}/entries/{entryId:guid}/recipe", async (AppDbContext db, Guid id, Guid entryId, SwapDto dto) =>
+        api.MapPut("/plans/{id:guid}/entries/{entryId:guid}/recipe", async (AppDbContext db, ShoppingListUpdates updates, Guid id, Guid entryId, SwapDto dto) =>
         {
             var entry = await db.MealPlanEntries.FirstOrDefaultAsync(e => e.Id == entryId && e.MealPlanId == id);
             if (entry is null) return Results.NotFound();
@@ -536,11 +597,18 @@ public static class ApiEndpoints
             entry.IsLeftover = false;
             entry.IsEasyNight = recipe.IsEasyWeeknight;
             await db.SaveChangesAsync();
+            updates.Changed(id);
             return Results.Ok(new { entry.Id, recipe = recipe.Name });
         });
 
+        // How much of the recipe to cook for this meal: the same as the grocery list buys.
+        api.MapGet("/meals/{id:guid}/batch", async (AppDbContext db, Guid id, CancellationToken ct) =>
+            await db.BatchOfAsync(id, ct) is var (batch, meal)
+                ? Results.Ok(new { batch.Times, about = batch.About(meal), isLeftover = meal != batch.Meals[0].Entry })
+                : Results.NotFound());
+
         // Mark/unmark a specific day as dining-out/away (independent of member profiles).
-        api.MapPost("/plans/{id:guid}/dining-out", async (AppDbContext db, Guid id, DiningOutDto dto) =>
+        api.MapPost("/plans/{id:guid}/dining-out", async (AppDbContext db, ShoppingListUpdates updates, Guid id, DiningOutDto dto) =>
         {
             if (!DateOnly.TryParse(dto.Date, out var day)) return Results.BadRequest("Bad date.");
             var plan = await db.MealPlans.Include(p => p.Entries).FirstOrDefaultAsync(p => p.Id == id);
@@ -557,6 +625,7 @@ public static class ApiEndpoints
                 plan.DiningOutDates.Remove(day);
             }
             await db.SaveChangesAsync();
+            updates.Changed(id);
             return Results.Ok(new { date = dto.Date, diningOut = dto.DiningOut });
         });
 
@@ -647,7 +716,7 @@ public static class ApiEndpoints
         });
 
         // Submit a Draft to the household review window.
-        api.MapPost("/plans/{id:guid}/submit-review", async (AppDbContext db, Guid id) =>
+        api.MapPost("/plans/{id:guid}/submit-review", async (AppDbContext db, Notifier notifier, ClaimsPrincipal user, Guid id) =>
         {
             var plan = await db.MealPlans.FindAsync(id);
             if (plan is null) return Results.NotFound();
@@ -657,6 +726,7 @@ public static class ApiEndpoints
             plan.ReviewOpensAt = DateTimeOffset.UtcNow;
             plan.ReviewClosesAt = DateTimeOffset.UtcNow.AddHours(hours);
             await db.SaveChangesAsync();
+            notifier.TellOthers(plan.TenantId, user.FindFirstValue(ClaimTypes.NameIdentifier), Notice.ReadyToReview(plan.WeekStart));
             return Results.Ok(new { plan.Id, status = plan.Status.ToString(), plan.ReviewClosesAt });
         });
 
@@ -690,6 +760,7 @@ public static class ApiEndpoints
                 return Results.BadRequest($"This week starts {plan.WeekStart:MMM d} — ordering opens about a week before to avoid food waste. You can review the grocery list now.");
             try
             {
+                await GetOrBuildShoppingListAsync(db, id, rebuild: false);
                 var runId = await placer.StartAsync(tid, id, ct);
                 return Results.Ok(new { runId });
             }
@@ -732,18 +803,23 @@ public static class ApiEndpoints
                 ProposedRecipeId = dto.ProposedRecipeId,
                 MemberId = dto.MemberId,
             };
-            if (s.Type == SuggestionType.AddItem)
-            {
-                if (string.IsNullOrWhiteSpace(s.Text)) return Results.BadRequest("Name the item.");
-                var storeBrand = (await db.Profiles.AsNoTracking().FirstOrDefaultAsync())?.StoreBrandByDefault ?? true;
-                // Straight onto the list that is there, because building it again would clear what was checked off.
-                var list = await db.ShoppingLists.Include(l => l.Lines).Where(l => l.MealPlanId == id)
-                    .OrderByDescending(l => l.GeneratedAt).FirstOrDefaultAsync();
-                if (list is not null && ShoppingListConsolidator.AddRequested(list.Lines, s.Text, storeBrand) is { } line)
-                    db.ShoppingListLines.Add(line);
-            }
+            if (s.Type == SuggestionType.AddItem && string.IsNullOrWhiteSpace(s.Text)) return Results.BadRequest("Name the item.");
             db.PlanSuggestions.Add(s);
-            await db.SaveChangesAsync();
+            await BuildingList.WaitAsync();   // or a list that is updated right now would get the item a second time
+            try
+            {
+                if (s.Type == SuggestionType.AddItem)
+                {
+                    var storeBrand = (await db.Profiles.AsNoTracking().FirstOrDefaultAsync())?.StoreBrandByDefault ?? true;
+                    // Straight onto the list that is there: only now is it known that somebody wants it although it may be checked off.
+                    var list = await db.ShoppingLists.Include(l => l.Lines).Where(l => l.MealPlanId == id)
+                        .OrderByDescending(l => l.GeneratedAt).FirstOrDefaultAsync();
+                    if (list is not null && ShoppingListConsolidator.AddRequested(list.Lines, s.Text!, storeBrand) is { } line)
+                        db.ShoppingListLines.Add(line);
+                }
+                await db.SaveChangesAsync();
+            }
+            finally { BuildingList.Release(); }
             updates.Changed(id);
             return Results.Ok(new { s.Id });
         });
@@ -769,7 +845,7 @@ public static class ApiEndpoints
             return Results.Created($"/api/needed-items/{item.Id}", new { item.Id });
         });
 
-        // In-app inbox (derived — no outbound notifications).
+        // In-app inbox (derived from what is there, so nothing in it has to be marked as read).
         api.MapGet("/inbox", async (AppDbContext db) =>
         {
             var inReview = await db.MealPlans.AsNoTracking()

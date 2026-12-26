@@ -332,24 +332,35 @@ public sealed class ApiTests(MealPlannerApp app)
     }
 
     /// <summary>Has the stand-in for Claude plan a week, and returns the week's plan when it is done.</summary>
-    private static async Task<JsonElement> PlanWithClaudeAsync(HttpClient client, DateOnly weekStart)
+    internal static async Task<JsonElement> PlanWithClaudeAsync(HttpClient client, DateOnly weekStart, string? instructions = null)
     {
-        var monday = $"{weekStart:yyyy-MM-dd}";
-        (await client.PostAsJsonAsync("/api/plans/generate", new { weekStart = monday }, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/plans/generate", new { weekStart = $"{weekStart:yyyy-MM-dd}", instructions }, Ct)).EnsureSuccessStatusCode();
+        return await WhenPlannedAsync(client, weekStart);
+    }
+
+    /// <summary>The same for a change to a week.</summary>
+    internal static async Task<JsonElement> ChangeWithClaudeAsync(HttpClient client, DateOnly weekStart, Guid plan, string feedback)
+    {
+        (await client.PostAsJsonAsync($"/api/plans/{plan}/refine", new { feedback }, Ct)).EnsureSuccessStatusCode();
+        return await WhenPlannedAsync(client, weekStart);
+    }
+
+    private static async Task<JsonElement> WhenPlannedAsync(HttpClient client, DateOnly weekStart)
+    {
         for (var tries = 0; tries < 60; tries++)
         {
             if (!(await client.GetFromJsonAsync<JsonElement>("/api/plans/generation-status", Ct)).GetProperty("generating").GetBoolean()) break;
             await Task.Delay(500, Ct);
         }
-        return await client.GetFromJsonAsync<JsonElement>($"/api/plans/week/{monday}", Ct);
+        return await client.GetFromJsonAsync<JsonElement>($"/api/plans/week/{weekStart:yyyy-MM-dd}", Ct);
     }
 
     /// <summary>Every line of a plan's grocery list, by name.</summary>
     internal static async Task<Dictionary<string, JsonElement>> GroceriesAsync(HttpClient client, Guid planId, bool rebuild = false) =>
         ItemsByName(await client.GetFromJsonAsync<JsonElement>($"/api/plans/{planId}/shopping-list?rebuild={rebuild}", Ct));
 
-    internal static Dictionary<string, JsonElement> ItemsByName(JsonElement list) =>
-        list.GetProperty("grouped").EnumerateArray()
+    internal static Dictionary<string, JsonElement> ItemsByName(JsonElement list, string which = "grouped") =>
+        list.GetProperty(which).EnumerateArray()
             .SelectMany(s => s.GetProperty("categories").EnumerateArray())
             .SelectMany(c => c.GetProperty("items").EnumerateArray())
             .ToDictionary(i => i.GetProperty("name").GetString()!);

@@ -31,7 +31,7 @@ async function send(address: string, init?: RequestInit): Promise<Response> {
 /** The server answered, but not with what was asked for. When it can't be reached at all, fetch throws an error of its own. */
 export class HttpError extends Error {
   status: number
-  constructor(res: Response) { super(`${res.status} ${res.statusText}`); this.status = res.status }
+  constructor(res: Response, words?: string) { super(words ?? `${res.status} ${res.statusText}`); this.status = res.status }
 }
 
 async function http<T>(path: string, init?: RequestInit): Promise<T> {
@@ -69,6 +69,16 @@ async function download(path: string, fallback: string): Promise<void> {
   const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd)
   const name = m ? decodeURIComponent(m[1]) : fallback
   saveBlob(name, await res.blob())
+}
+
+/** Sends a file as it is. When the server refuses it, the error has the server's own words. */
+async function upload<T>(path: string, file: File): Promise<T> {
+  return explained<T>(await send(`/api${path}`, { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file }))
+}
+
+async function explained<T>(res: Response): Promise<T> {
+  if (!res.ok) throw new HttpError(res, (await res.json().catch(() => null))?.detail)
+  return res.status === 204 ? (undefined as T) : await res.json()
 }
 
 // ---- auth helpers ----
@@ -141,7 +151,8 @@ export type Tenant = { id: string; name: string; subdomain: string; isActive: bo
 export type RecipeSummary = {
   id: string; name: string; prepMinutes: number; cookMinutes: number; isLowCarb: boolean
   tags: string[]; timesCooked: number; sourceUrl?: string | null
-  imageUrl?: string | null; primaryProtein?: string | null; lastCookedAt?: string | null
+  imageUrl?: string | null; photoUrl?: string | null   // from the recipe's page, and the household's own
+  primaryProtein?: string | null; lastCooked?: string | null
   favoritedBy?: string[]
 }
 export type RecipeFilters = { query?: string; tag?: string; protein?: string; maxMinutes?: number; cookedFrom?: string; cookedTo?: string; favoritedBy?: string }
@@ -163,6 +174,10 @@ export type RecipeInput = {
   notes: string | null; tags: string[]; sourceUrl: string | null; imageUrl: string | null
 }
 export type RecipeImport = { sourceUrl: string; recipe: RecipeInput | null; alreadySaved: { id: string; name: string } | null; problem: string | null }
+// How much of the recipe to cook for a planned meal. `about` says for whom, and which leftovers are in it.
+/** The links themselves are never sent back. Evenings are the busy ones of the next two weeks. */
+export type Calendars = { calendars: { id: string; name: string; host: string; problem?: string | null }[]; evenings: string[] }
+export type MealBatch = { times: number; about: string; isLeftover: boolean }
 export type RecipeMeal = { date: string; slot: string; isLeftover: boolean }
 export type PlanEntry = { id: string; date: string; slot: string; recipeId: string; recipe?: RecipeSummary; isEasyNight: boolean; isLeftover: boolean }
 export type Plan = { id: string; weekStart: string; status: string; entries: PlanEntry[]; diningOutDates: string[] }
@@ -180,18 +195,23 @@ export type Member = {
 export type InvitationLink = { token: string; expiresAt: string; lanHost: string | null }
 export type Invitation = { household: string; member: string; alreadyMember: boolean }
 export type MemberInput = { name: string; email?: string | null; likes: string[]; dislikes: string[]; dietaryRestrictions: string[] }
+// A backup in Backblaze. `fromHere`: made by this copy of the app, not by another one that uses the same bucket.
+export type StoredBackup = { name: string; madeAt: string; bytes: number; fromHere: boolean }
+export type Backblaze = { isSetUp: boolean; missing: string[]; bucket: string; problem: string | null; backups: StoredBackup[] }
+export type BackupSummary = { madeAt: string; households: string[]; recipes: number; weeks: number }
 export type ApplianceItem = { id: string; name: string }
 // Someone in the household, for the person who is signed in. `claimedBy` is getting the item, `gotBy` has it in the cart.
 export type Shopper = { name: string; you: boolean }
 export type ShoppingItem = {
   id: string; name: string; amount?: string | null; storeBrand: boolean; alreadyHave: boolean; fromShortcut: boolean
-  claimedBy?: Shopper | null; gotBy?: Shopper | null
+  claimedBy?: Shopper | null; gotBy?: Shopper | null; removedBy?: Shopper | null
 }
 export type ShoppingCategory = { category: string; items: ShoppingItem[] }
 export type ShoppingStore = { store: string; categories: ShoppingCategory[] }
 export type ShoppingItemFull = ShoppingItem & { id: string; category: string; store: string; alreadyHave: boolean }
 // `readAt` tells which of two answers is the later one. `together`: more than one person can sign in to this household.
-export type ShoppingList = { listId: string; readAt: number; together: boolean; grouped: ShoppingStore[] }
+// `removed`: what somebody took off the list, and can put back.
+export type ShoppingList = { listId: string; readAt: number; together: boolean; grouped: ShoppingStore[]; removed: ShoppingStore[] }
 export type OrderDecision = { itemName: string; store: string; choseStoreBrand: boolean; price?: number | null; reason: string }
 export type OrderRun = { runId: string; status: string; startedAt: string; finishedAt?: string | null; summary?: string | null; decisions: OrderDecision[] }
 
@@ -225,15 +245,31 @@ export const api = {
   importRecipe: (url: string) => http<RecipeImport>('/recipes/import', { method: 'POST', body: JSON.stringify({ url }) }),
   addRecipe: (r: RecipeInput) => http<{ id: string }>('/recipes', { method: 'POST', body: JSON.stringify(r) }),
   updateRecipe: (id: string, r: RecipeInput) => http<{ id: string }>(`/recipes/${id}`, { method: 'PUT', body: JSON.stringify(r) }),
+  setRecipePhoto: async (id: string, jpeg: Blob) =>
+    explained<{ photoUrl: string }>(await send(`/api/recipes/${id}/photo`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: jpeg })),
+  removeRecipePhoto: (id: string) => http(`/recipes/${id}/photo`, { method: 'DELETE' }),
   recipeMeals: (id: string) => http<RecipeMeal[]>(`/recipes/${id}/meals`),
   deleteRecipe: (id: string, removeMeals: boolean) => http(`/recipes/${id}?removeMeals=${removeMeals}`, { method: 'DELETE' }),
   recipeJsonLd: (id: string) => http<object>(`/recipes/${id}/jsonld`),
+  cookedDays: (id: string) => http<string[]>(`/recipes/${id}/cooked`),
+  sayCooked: (id: string, date: string, cooked: boolean) =>
+    http<string[]>(`/recipes/${id}/cooked/${date}`, { method: 'PUT', body: JSON.stringify({ cooked }) }),
+  mealBatch: (mealId: string) => http<MealBatch>(`/meals/${mealId}/batch`),
+  calendars: () => http<Calendars>('/calendars'),
+  addCalendar: async (name: string, address: string) => explained(await send('/api/calendars',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, address }) })),
+  removeCalendar: (id: string) => http(`/calendars/${id}`, { method: 'DELETE' }),
   kitchenLink: () => http<KitchenLink>('/kitchen-link'),
   createKitchenLink: () => http<KitchenLink>('/kitchen-link', { method: 'POST' }),   // also replaces an existing link
   deleteKitchenLink: () => http('/kitchen-link', { method: 'DELETE' }),
   claudeKey: () => http<ClaudeKey>('/claude-key'),
   createClaudeKey: () => http<ClaudeKey>('/claude-key', { method: 'POST' }),   // also replaces an existing key
   deleteClaudeKey: () => http('/claude-key', { method: 'DELETE' }),
+  notificationKey: () => http<{ publicKey: string }>('/notifications/key'),
+  addNotificationDevice: (device: { address: string; publicKey: string; secret: string; site: string }) =>
+    http<{ id: string }>('/notifications/devices', { method: 'POST', body: JSON.stringify(device) }),
+  notificationDevice: (id: string) => http<{ id: string }>(`/notifications/devices/${id}`),
+  testNotification: async (id: string) => explained<void>(await send(`/api/notifications/devices/${id}/test`, { method: 'POST' })),   // 502 says why not
   generate: (weekStart?: string, instructions?: string) =>
     http<{ generating: boolean; weekStart: string }>('/plans/generate', { method: 'POST', body: JSON.stringify({ weekStart, instructions }) }),
   generationStatus: () => http<{ generating: boolean; weekStart: string | null; progress: string[]; failed: boolean }>('/plans/generation-status'),
@@ -259,6 +295,8 @@ export const api = {
     http<ShoppingList>(`/plans/${planId}/shopping-list/got`, { method: 'PUT', body: JSON.stringify({ lineId, got }), signal: AbortSignal.timeout(10_000) }),
   setClaims: (planId: string, lineIds: string[], claimed: boolean, takeOver: boolean) =>
     http<ShoppingList>(`/plans/${planId}/shopping-list/claims`, { method: 'PUT', body: JSON.stringify({ lineIds, claimed, takeOver }), signal: AbortSignal.timeout(10_000) }),
+  setRemoved: (planId: string, lineId: string, removed: boolean) =>
+    http<ShoppingList>(`/plans/${planId}/shopping-list/removed`, { method: 'PUT', body: JSON.stringify({ lineId, removed }), signal: AbortSignal.timeout(10_000) }),
   watchShoppingList: (planId: string, signal: AbortSignal) => events(`/plans/${planId}/shopping-list/live`, signal),
   startOrder: (planId: string) => http<{ runId: string }>(`/plans/${planId}/order`, { method: 'POST' }),
   orderRun: (planId: string) => http<OrderRun | undefined>(`/plans/${planId}/order`),
@@ -283,4 +321,15 @@ export const api = {
   appliances: () => http<ApplianceItem[]>('/appliances'),
   addAppliance: (name: string) => http('/appliances', { method: 'POST', body: JSON.stringify({ name }) }),
   deleteAppliance: (id: string) => http(`/appliances/${id}`, { method: 'DELETE' }),
+  // Backups of everything, for the master admin. A restore replaces it all, sign-ins included.
+  downloadBackup: () => download('/backups/download', 'palm-and-pine.zip'),
+  checkBackupFile: (file: File) => upload<BackupSummary>('/backups/file/check', file),
+  // Unless told not to, both first save what is there now in Backblaze, and answer 502 when that isn't possible.
+  restoreBackupFile: (file: File, saveFirst: boolean) => upload<BackupSummary>(`/backups/file/restore?saveFirst=${saveFirst}`, file),
+  backblaze: () => http<Backblaze>('/backups'),
+  backUpNow: async () => explained<StoredBackup>(await send('/api/backups', { method: 'POST' })),
+  checkStoredBackup: async (name: string) => explained<BackupSummary>(await send(`/api/backups/${name}`)),
+  downloadStoredBackup: (name: string) => download(`/backups/${name}/download`, 'palm-and-pine.zip'),
+  restoreStoredBackup: async (name: string, saveFirst: boolean) =>
+    explained<BackupSummary>(await send(`/api/backups/${name}/restore?saveFirst=${saveFirst}`, { method: 'POST' })),
 }

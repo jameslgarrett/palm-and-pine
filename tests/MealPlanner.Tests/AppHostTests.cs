@@ -93,10 +93,36 @@ public sealed class AppHostTests(MealPlannerApp app)
     [Fact]
     public void The_tests_never_open_a_tunnel() => Assert.Empty(app.Resources.OfType<DevTunnelResource>());
 
-    /// <summary>What the AppHost would start with these settings. Nothing is started.</summary>
+    /// <summary>The app must start without them, and a try-out copy must not write into the family's bucket.</summary>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(0, "WEB_PORT=18116")]
+    [InlineData(4, "WEB_PORT=18116", "BACKBLAZE=true")]
+    public async Task Backblaze_has_four_optional_settings_but_not_in_a_second_copy(int count, params string[] settings)
+    {
+        var parameters = (await ModelAsync(settings)).OfType<ParameterResource>().Where(p => p.Name.StartsWith("b2-")).ToList();
+
+        Assert.Equal(count, parameters.Count);
+        Assert.All(parameters, p => Assert.False(p.Required));
+        Assert.All(parameters, p => Assert.Equal(p.Name == "b2-application-key", p.Secret));   // the only one to hide
+    }
+
+    /// <summary>This computer may have the settings of a real bucket saved. The tests bring their own.</summary>
+    [Fact]
+    public async Task The_tests_never_reach_a_real_bucket()
+    {
+        var api = await app.App.ResourceNotifications.WaitForResourceHealthyAsync("apiservice", TestContext.Current.CancellationToken);
+        var settings = api.Snapshot.EnvironmentVariables.Where(v => v.Name.StartsWith("Backblaze__")).ToDictionary(v => v.Name, v => v.Value);
+
+        Assert.StartsWith("http://localhost:", settings["Backblaze__Endpoint"]);
+        Assert.Equal((MealPlannerApp.BackblazeBucket, "stand-in", "stand-in-key"),
+            (settings["Backblaze__Bucket"], settings["Backblaze__KeyId"], settings["Backblaze__ApplicationKey"]));
+    }
+
     private static async Task<IEnumerable<RequiredCommandAnnotation>> RequiredCommandsAsync(params string[] settings) =>
         (await ModelAsync(settings)).Single(r => r.Name == "apiservice").Annotations.OfType<RequiredCommandAnnotation>();
 
+    /// <summary>What the AppHost would start with these settings. Nothing is started.</summary>
     private static async Task<IReadOnlyList<IResource>> ModelAsync(params string[] settings)
     {
         await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MealPlanner_AppHost>(settings);

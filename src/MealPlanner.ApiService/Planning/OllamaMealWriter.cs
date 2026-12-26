@@ -15,6 +15,7 @@ public sealed class OllamaMealWriter(HttpClient http, IConfiguration config) : I
 
     private const string System = """
         Respect all dietary restrictions. No web access or links. Give concise steps and ingredient quantities.
+        Set servings to the number of people those quantities are for in one meal. Never add food for leftovers: the app makes more of the recipe by itself.
         For unchanged existing meals return {"keep":true}. For optional slots return {"empty":true} unless explicitly asked to fill them.
         For leftovers return {"leftoverOf":"the key of the earlier dinner"}. Never reuse a future dinner.
         """;
@@ -22,11 +23,12 @@ public sealed class OllamaMealWriter(HttpClient http, IConfiguration config) : I
     private const string RecipeSchema = """
         {
           "type":"object", "additionalProperties":false,
-          "required":["name","ingredients","steps"],
+          "required":["name","servings","ingredients","steps"],
           "properties":{
             "name":{"type":"string"},
             "prepMinutes":{"type":"integer"},
             "cookMinutes":{"type":"integer"},
+            "servings":{"type":"integer","minimum":1},
             "isEasyNight":{"type":"boolean"},
             "ingredients":{"type":"array","minItems":1,"items":{
               "type":"object","additionalProperties":false,"required":["name","amount","category"],
@@ -41,7 +43,7 @@ public sealed class OllamaMealWriter(HttpClient http, IConfiguration config) : I
     private sealed record Place(string Key, DateOnly Date, MealSlot Slot, MealPlanEntry? Current = null, bool Optional = false);
 
     private sealed record Answer(bool Keep, bool Empty, string? LeftoverOf, string? Name, bool IsEasyNight, int? PrepMinutes, int? CookMinutes,
-        WrittenIngredient[]? Ingredients, string[]? Steps);
+        int? Servings, WrittenIngredient[]? Ingredients, string[]? Steps);
 
     private readonly string _model = config["OLLAMA_MODEL"] is { Length: > 0 } model ? model.Trim() : "qwen3:14b";
 
@@ -185,7 +187,7 @@ public sealed class OllamaMealWriter(HttpClient http, IConfiguration config) : I
         return leftoverOf is not null
             ? new(Date(place), place.Slot.ToString(), name, LeftoverOf: leftoverOf)
             : new(Date(place), place.Slot.ToString(), name, IsEasyNight: answer.IsEasyNight, PrepMinutes: answer.PrepMinutes, CookMinutes: answer.CookMinutes,
-                Ingredients: answer.Ingredients, Steps: answer.Steps);
+                Ingredients: answer.Ingredients, Steps: answer.Steps, Servings: answer.Servings);
     }
 
     private static string Date(Place place) => place.Date.ToString("yyyy-MM-dd");

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -9,13 +10,13 @@ namespace MealPlanner.Mcp.Tools;
 [McpServerToolType]
 public static class OrderingTools
 {
-    public sealed record PlanEntryInput(string Date, string Slot, Guid RecipeId, bool IsEasyNight);
+    public sealed record PlanEntryInput(string Date, string Slot, Guid RecipeId, bool IsEasyNight, bool IsLeftover = false);
     public sealed record PurchasedItemInput(string Name, string Category, decimal? Price);
 
     [McpServerTool(Name = "save_plan"), Description("Save a weekly meal plan as a Draft. Entries reference existing recipe ids (call upsert_recipe first for new recipes).")]
     public static async Task<object> SavePlan(AppDbContext db,
         [Description("ISO date (yyyy-MM-dd) of the week start")] string weekStart,
-        [Description("Planned meals: date, slot (Breakfast/Lunch/Dinner), recipeId, isEasyNight")] PlanEntryInput[] entries,
+        [Description("Planned meals: date, slot (Breakfast/Lunch/Dinner), recipeId, isEasyNight, isLeftover (true when it is eaten from an earlier dinner this week, with that dinner's recipeId)")] PlanEntryInput[] entries,
         [Description("ISO delivery date (optional)")] string? deliveryDate = null)
     {
         var plan = new MealPlan
@@ -29,6 +30,7 @@ public static class OrderingTools
                 Slot = Enum.TryParse<MealSlot>(e.Slot, ignoreCase: true, out var s) ? s : MealSlot.Dinner,
                 RecipeId = e.RecipeId,
                 IsEasyNight = e.IsEasyNight,
+                IsLeftover = e.IsLeftover,
             }).ToList(),
         };
 
@@ -37,7 +39,7 @@ public static class OrderingTools
         return new { saved = true, planId = plan.Id, status = plan.Status.ToString() };
     }
 
-    [McpServerTool(Name = "build_shopping_list"), Description("Generate a shopping list for a plan: aggregates recipe ingredients + active staples + needed-items nobody has bought yet (each is on one week's list at a time) + last-minute items added for that week, splits Walmart vs Sam's, applies store-brand default, grouped by store then category/zone. Includes the household's own notes, which can say something about ordering.")]
+    [McpServerTool(Name = "build_shopping_list"), Description("Generate a shopping list for a plan: aggregates recipe ingredients (as much as the people who are home eat, leftovers included; \"1.5 × 2 lb\" means 3 lb) + active staples + needed-items nobody has bought yet (each is on one week's list at a time) + last-minute items added for that week, splits Walmart vs Sam's, applies store-brand default, grouped by store then category/zone. \"removed\" is what somebody took off the list: don't order it. Includes the household's own notes, which can say something about ordering.")]
     public static async Task<object> BuildShoppingList(AppDbContext db, [Description("Meal plan id (GUID)")] Guid planId)
     {
         var plan = await db.MealPlans.AsNoTracking()
@@ -50,11 +52,22 @@ public static class OrderingTools
 
         var lines = new List<ShoppingListLine>();
 
-        foreach (var ing in plan.Entries.Where(e => e.Recipe != null).SelectMany(e => e.Recipe!.Ingredients))
-            lines.Add(new ShoppingListLine { Name = ing.Name, Amount = ing.Amount, Category = ing.Category, Store = Store.Walmart, IsStoreBrand = storeBrand });
+        foreach (var batch in await db.BatchesAsync(plan))
+            foreach (var ing in batch.Recipe.Ingredients)
+                lines.Add(new ShoppingListLine { Name = ing.Name, Amount = Times(batch.Times, ing.Amount), Category = ing.Category, Store = Store.Walmart, IsStoreBrand = storeBrand });
 
         foreach (var s in await db.Staples.AsNoTracking().Where(s => s.IsActive).ToListAsync())
             lines.Add(new ShoppingListLine { Name = s.Name, Amount = s.DefaultAmount, Category = s.Category, Store = s.PreferredStore, IsStoreBrand = storeBrand });
+
+        // What somebody removed stays off, however the recipes call it. The new list remembers it, so that it can be put back there.
+        var before = await db.ShoppingLists.AsNoTracking().Include(l => l.Lines).Where(l => l.MealPlanId == planId)
+            .OrderByDescending(l => l.GeneratedAt).FirstOrDefaultAsync();
+        var removed = (before?.Lines ?? []).Where(l => l.RemovedAt is not null).Select(l => new ShoppingListLine
+        {
+            Name = l.Name, Amount = l.Amount, Category = l.Category, Store = l.Store, IsStoreBrand = l.IsStoreBrand, AlreadyHave = l.AlreadyHave,
+            RemovedAt = l.RemovedAt, RemovedByMemberId = l.RemovedByMemberId,
+        }).ToList();
+        lines.RemoveAll(l => removed.Exists(r => GroceryName.IsSameThing(r.Name, l.Name)));
 
         foreach (var text in await db.LastMinuteItems(plan.WeekStart).ToListAsync())
             lines.Add(new ShoppingListLine { Name = text.Trim(), Store = Store.Walmart, IsStoreBrand = storeBrand });
@@ -65,7 +78,7 @@ public static class OrderingTools
         })).ToList();
         lines.AddRange(needed.Select(n => n.Line));
 
-        var list = new ShoppingList { MealPlanId = planId, GeneratedAt = DateTimeOffset.UtcNow, Lines = lines };
+        var list = new ShoppingList { MealPlanId = planId, GeneratedAt = DateTimeOffset.UtcNow, Lines = [.. lines, .. removed] };
         db.ShoppingLists.Add(list);
         foreach (var (item, line) in needed) db.PutOnList(item, line);
         await db.SaveChangesAsync();
@@ -89,8 +102,13 @@ public static class OrderingTools
             listId = list.Id,
             householdNotes = profile?.Notes,
             grouped,
+            removed = removed.Select(l => l.Name),
         };
     }
+
+    /// <summary>Like "1.5 × 2 lb", which is how the app itself writes an amount it can't add up.</summary>
+    private static string? Times(double times, string? amount) => times == 1 || string.IsNullOrWhiteSpace(amount) ? amount
+        : $"{times.ToString("0.#", CultureInfo.InvariantCulture)} × {amount}";
 
     [McpServerTool(Name = "record_order"), Description("Record an order the user has placed (store, items, total) for purchase history. Bought needed-items leave the grocery lists: those with the same name as a purchased item, and those in neededItemIds.")]
     public static async Task<object> RecordOrder(AppDbContext db,

@@ -17,9 +17,9 @@ export default defineConfig({
     // Lets other devices at home open the app by this computer's name (my-mac.local).
     allowedHosts: ['.local'],
     proxy: {
-      '/api': { target: apiTarget, changeOrigin: true, secure: false },
+      // xfwd passes on the address the visitor used, for the links in the calendar feed and in the data of a recipe.
+      '/api': { target: apiTarget, changeOrigin: true, secure: false, xfwd: true },
       '/auth': { target: apiTarget, changeOrigin: true, secure: false },
-      // xfwd passes on the address the visitor used, so the calendar feed can link back to it.
       '/kitchen': { target: apiTarget, changeOrigin: true, secure: false, xfwd: true },
     },
   },

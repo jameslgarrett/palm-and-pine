@@ -17,6 +17,11 @@ function toNumber(q: string): number {
   return parseFloat(q)
 }
 
+/** A number of times, as in "1½×". Meals are cooked in halves. */
+export function timesLabel(times: number): string {
+  return `${times < 1 ? '' : Math.floor(times)}${times % 1 ? '½' : ''}×`
+}
+
 const FRACTIONS: [number, string][] = [[0, ''], [0.25, '1/4'], [0.33, '1/3'], [0.5, '1/2'], [0.67, '2/3'], [0.75, '3/4']]
 
 function fmt(v: number): string {

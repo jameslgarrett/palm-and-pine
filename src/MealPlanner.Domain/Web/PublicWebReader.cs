@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
-namespace MealPlanner.ApiService.Recipes;
+namespace MealPlanner.Domain.Web;
 
 /// <summary>
 /// Reads web pages whose address a person typed or saved. Such an address could point back into the home network, so
@@ -22,6 +24,7 @@ public sealed class PublicWebReader : IDisposable
     private sealed class NotPublicException(string host) : IOException($"{host} is not a public address.");
 
     private const int MaxBytes = 4 * 1024 * 1024;   // recipe pages can be over 1 MB, with the recipe data near the end
+    private const int MaxSecretBytes = 16 * 1024 * 1024;   // a calendar holds every event since it was made
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
     // Everything that is not an ordinary public address: https://www.iana.org/assignments/iana-ipv4-special-registry
@@ -37,7 +40,7 @@ public sealed class PublicWebReader : IDisposable
     private static readonly IPNetwork[] ReservedV6 = [.. new[] { "2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20" }.Select(n => IPNetwork.Parse(n))];
     private static readonly IPNetwork Nat64 = IPNetwork.Parse("64:ff9b::/96");   // an IPv4 address in its last 4 bytes
 
-    private readonly HttpClient _http;
+    private readonly HttpClient _http, _untraced;
     private readonly ILogger<PublicWebReader> _logger;
     private readonly string? _testSite;
 
@@ -47,8 +50,18 @@ public sealed class PublicWebReader : IDisposable
         // The tests serve their recipe pages from this computer. Only this one host and port is let through.
         _testSite = config["RecipePages:TestSite"];
 
+        _http = Client(traced: true);
+        _http.DefaultRequestHeaders.Accept.ParseAdd("text/html, application/xhtml+xml");
+        _untraced = Client(traced: false);
+    }
+
+    /// <summary>For sending something to an address that is a secret. It can't lead into the home network either, and is in no trace.</summary>
+    public HttpClient SecretClient => _untraced;
+
+    private HttpClient Client(bool traced)
+    {
         // Not from IHttpClientFactory: its defaults add retries, and service discovery that knows our own services' names.
-        _http = new HttpClient(new SocketsHttpHandler
+        var handler = new SocketsHttpHandler
         {
             ConnectCallback = ConnectAsync,
             UseProxy = false,      // a proxy would connect for us, past the check
@@ -56,10 +69,11 @@ public sealed class PublicWebReader : IDisposable
             MaxAutomaticRedirections = 5,
             AutomaticDecompression = DecompressionMethods.All,
             PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-        })
-        { Timeout = System.Threading.Timeout.InfiniteTimeSpan };   // ReadAsync has its own, which includes the page's content
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; MealPlannerBot/1.0; +https://mealplanner.local)");
-        _http.DefaultRequestHeaders.Accept.ParseAdd("text/html, application/xhtml+xml");
+        };
+        if (!traced) handler.ActivityHeadersPropagator = null;   // a trace has the whole address in it, and this turns tracing off
+        var client = new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };   // ReadAsync has its own, which includes the page's content
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; MealPlannerBot/1.0; +https://mealplanner.local)");
+        return client;
     }
 
     /// <summary>The web address someone typed, with or without https:// in front, or null when it isn't one.</summary>
@@ -72,21 +86,30 @@ public sealed class PublicWebReader : IDisposable
             && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) ? uri : null;
     }
 
-    public async Task<Page> ReadAsync(Uri address, CancellationToken ct)
+    public Task<Page> ReadAsync(Uri address, CancellationToken ct) => ReadAsync(address, secret: false, ct);
+
+    /// <summary>
+    /// Reads a file whose address is a secret, such as a private calendar. The address is in no log and no trace, and a file that
+    /// is too long is refused instead of cut off.
+    /// </summary>
+    public Task<Page> ReadSecretAsync(Uri address, CancellationToken ct) => ReadAsync(address, secret: true, ct);
+
+    private async Task<Page> ReadAsync(Uri address, bool secret, CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(Timeout);
         try
         {
-            using var response = await _http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+            using var response = await (secret ? _untraced : _http).GetAsync(address, HttpCompletionOption.ResponseHeadersRead, limit.Token);
             var found = response.RequestMessage?.RequestUri ?? address;
             if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
                 return new(Outcome.Failed, found, Problem: $"{found.Host} has no page at that address. Check it for typing mistakes.");
             if (!response.IsSuccessStatusCode)
                 return new(Outcome.Failed, found, Problem: $"{found.Host} didn’t let Palm & Pine read that page (error {(int)response.StatusCode}).");
-            if (response.Content.Headers.ContentType?.MediaType is { } type && !type.Contains("html", StringComparison.OrdinalIgnoreCase))
+            if (!secret && response.Content.Headers.ContentType?.MediaType is { } type && !type.Contains("html", StringComparison.OrdinalIgnoreCase))
                 return new(Outcome.Failed, found, Problem: "That address is a file, not a web page.");
-            return new(Outcome.Ok, found, await ReadTextAsync(response.Content, limit.Token));
+            var (text, whole) = await ReadTextAsync(response.Content, secret ? MaxSecretBytes : MaxBytes, limit.Token);
+            return secret && !whole ? new(Outcome.Failed, found, Problem: "That file is too big to read.") : new(Outcome.Ok, found, text);
         }
         catch (Exception ex) when (IsNotPublic(ex))
         {
@@ -95,7 +118,7 @@ public sealed class PublicWebReader : IDisposable
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
-            _logger.LogInformation(ex, "Could not read {Address}", address);
+            _logger.LogInformation(ex, "Could not read {Address}", secret ? address.Host : address);
             return new(Outcome.Failed, address, Problem: $"{address.Host} didn’t answer. Check the address, or try again later.");
         }
     }
@@ -137,14 +160,14 @@ public sealed class PublicWebReader : IDisposable
     }
 
     /// <summary>The page's text, up to the size limit. A longer page is cut off, which its recipe data usually survives.</summary>
-    private static async Task<string> ReadTextAsync(HttpContent content, CancellationToken ct)
+    private static async Task<(string Text, bool Whole)> ReadTextAsync(HttpContent content, int maxBytes, CancellationToken ct)
     {
         await using var body = await content.ReadAsStreamAsync(ct);
         using var bytes = new MemoryStream();
         var buffer = new byte[81920];
         int read;
-        while (bytes.Length < MaxBytes && (read = await body.ReadAsync(buffer, ct)) > 0) bytes.Write(buffer, 0, read);
-        return Charset(content).GetString(bytes.GetBuffer(), 0, (int)bytes.Length);
+        while (bytes.Length < maxBytes && (read = await body.ReadAsync(buffer, ct)) > 0) bytes.Write(buffer, 0, read);
+        return (Charset(content).GetString(bytes.GetBuffer(), 0, (int)bytes.Length), bytes.Length < maxBytes);
     }
 
     private static Encoding Charset(HttpContent content)
@@ -153,5 +176,9 @@ public sealed class PublicWebReader : IDisposable
         return name is "iso-8859-1" or "windows-1252" or "latin1" ? Encoding.Latin1 : Encoding.UTF8;
     }
 
-    public void Dispose() => _http.Dispose();
+    public void Dispose()
+    {
+        _http.Dispose();
+        _untraced.Dispose();
+    }
 }

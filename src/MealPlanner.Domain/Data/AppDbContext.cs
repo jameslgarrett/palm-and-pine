@@ -1,5 +1,6 @@
 using System.Reflection;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 using MealPlanner.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
@@ -40,11 +41,15 @@ public sealed class AppDbContext : DbContext
     public DbSet<OrderRun> OrderRuns => Set<OrderRun>();
     public DbSet<OrderDecision> OrderDecisions => Set<OrderDecision>();
     public DbSet<RecipeFavorite> RecipeFavorites => Set<RecipeFavorite>();
+    public DbSet<RecipePhoto> RecipePhotos => Set<RecipePhoto>();
+    public DbSet<CookedDay> CookedDays => Set<CookedDay>();
+    public DbSet<HouseholdCalendar> HouseholdCalendars => Set<HouseholdCalendar>();
     public DbSet<PlanRevision> PlanRevisions => Set<PlanRevision>();
 
     /// <summary>
     /// What people typed in "Add a Last-Minute Item" for a week. It goes with the week and not with one plan, so it stays
-    /// when the week is planned again and never turns up on another week's list after it was bought.
+    /// when the week is planned again and never turns up on another week's list after it was bought. Removing it from the list
+    /// rejects it.
     /// </summary>
     public IQueryable<string> LastMinuteItems(DateOnly weekStart) =>
         PlanSuggestions.AsNoTracking()
@@ -75,6 +80,38 @@ public sealed class AppDbContext : DbContext
     {
         if (item.ShoppingListLine is { OnlyNeededItems: true } old && old != line) ShoppingListLines.Remove(old);
         item.ShoppingListLine = line;
+    }
+
+    /// <summary>What is cooked for a plan, and how much of it. The plan has to be loaded with its meals and their recipes.</summary>
+    public async Task<List<Batch>> BatchesAsync(MealPlan plan, CancellationToken ct = default) =>
+        Batch.Of(plan.Entries, await Members.AsNoTracking().Include(m => m.AwayDays).ToListAsync(ct));
+
+    /// <summary>What is cooked for one meal, which can be an earlier meal that it is the leftovers of.</summary>
+    public async Task<(Batch Batch, MealPlanEntry Meal)?> BatchOfAsync(Guid mealId, CancellationToken ct = default)
+    {
+        var plan = await MealPlans.AsNoTracking().Include(p => p.Entries).ThenInclude(e => e.Recipe)
+            .FirstOrDefaultAsync(p => p.Entries.Any(e => e.Id == mealId), ct);
+        if (plan is null) return null;
+        foreach (var batch in await BatchesAsync(plan, ct))
+            foreach (var (meal, _) in batch.Meals)
+                if (meal.Id == mealId) return (batch, meal);
+        return null;
+    }
+
+    /// <summary>
+    /// The days on which each recipe was cooked. A planned meal counts once its day is over, unless somebody said that it wasn't
+    /// cooked. Leftovers don't count, and neither does a plan that was replaced by a newer one for the same week.
+    /// </summary>
+    public async Task<ILookup<Guid, DateOnly>> CookedDaysAsync(DateOnly today, Guid? recipeId = null, CancellationToken ct = default)
+    {
+        var said = CookedDays.AsNoTracking().Where(c => recipeId == null || c.RecipeId == recipeId);
+        var planned = MealPlanEntries.AsNoTracking().Where(e => (recipeId == null || e.RecipeId == recipeId)
+            && !e.IsLeftover && e.Date < today && e.MealPlan!.Status != PlanStatus.Archived
+            && !MealPlans.Any(p => p.WeekStart == e.MealPlan.WeekStart && p.Status != PlanStatus.Archived && p.CreatedAt > e.MealPlan.CreatedAt)
+            && !said.Any(c => c.RecipeId == e.RecipeId && c.Date == e.Date && !c.WasCooked));
+        var days = await planned.Select(e => new { e.RecipeId, e.Date })
+            .Union(said.Where(c => c.WasCooked).Select(c => new { c.RecipeId, c.Date })).ToListAsync(ct);
+        return days.OrderByDescending(d => d.Date).ToLookup(d => d.RecipeId, d => d.Date);
     }
 
     /// <summary>Referenced by the per-entity tenant query filter; re-evaluated per query.</summary>
@@ -148,6 +185,7 @@ public sealed class AppDbContext : DbContext
         {
             e.HasOne<HouseholdMember>().WithMany().HasForeignKey(l => l.ClaimedByMemberId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne<HouseholdMember>().WithMany().HasForeignKey(l => l.GotByMemberId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<HouseholdMember>().WithMany().HasForeignKey(l => l.RemovedByMemberId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<NeededItem>()                  // deleting a list must not lose what nobody bought
@@ -177,6 +215,26 @@ public sealed class AppDbContext : DbContext
             e.HasIndex(f => new { f.RecipeId, f.MemberId }).IsUnique();
             e.HasOne(f => f.Recipe).WithMany().HasForeignKey(f => f.RecipeId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(f => f.Member).WithMany().HasForeignKey(f => f.MemberId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RecipePhoto>(e =>
+        {
+            e.HasIndex(p => p.RecipeId).IsUnique();
+            e.HasIndex(p => p.Token).IsUnique();
+            e.Property(p => p.Token).HasMaxLength(64);
+            e.HasOne(p => p.Recipe).WithMany().HasForeignKey(p => p.RecipeId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<HouseholdCalendar>(e =>
+        {
+            e.Property(c => c.Name).HasMaxLength(100);
+            e.Property(c => c.Address).HasMaxLength(2000);
+        });
+
+        modelBuilder.Entity<CookedDay>(e =>
+        {
+            e.HasIndex(c => new { c.RecipeId, c.Date }).IsUnique();   // the last word counts
+            e.HasOne(c => c.Recipe).WithMany().HasForeignKey(c => c.RecipeId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Apply a tenant isolation filter to every TenantEntity-derived type.

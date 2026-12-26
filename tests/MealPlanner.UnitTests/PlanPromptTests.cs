@@ -51,4 +51,15 @@ public sealed class PlanPromptTests
         Assert.Contains("USER FEEDBACK: Something else on Monday", lines);
         Assert.Contains("Still avoid: olives.", lines);
     }
+
+    [Fact]
+    public void Busy_evenings_are_named()
+    {
+        const string line = "Evening-meeting nights this week, from the household's calendar: 2026-12-29 (Tuesday), 2026-12-31 (Thursday).";
+        DateOnly[] busy = [Monday.AddDays(1), Monday.AddDays(3)];
+
+        Assert.Contains(line, PlanPrompt.For(Week() with { BusyEvenings = busy }, "Answer briefly.", canOpenLinks: true).Split('\n'));
+        Assert.Contains(line, PlanPrompt.For(new WeekChange(Monday, Profile, [], [], [], "More soup") { BusyEvenings = busy }, "Answer briefly.", canOpenLinks: true).Split('\n'));
+        Assert.DoesNotContain("this week, from the household's calendar", PlanPrompt.For(Week(), "Answer briefly.", canOpenLinks: true));
+    }
 }

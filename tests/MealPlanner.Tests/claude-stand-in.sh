@@ -2,13 +2,22 @@
 # Stands in for the `claude` command in the tests, so planning can be tested without using a subscription. It answers
 # like `claude -p "<prompt>" --output-format stream-json`: a dinner for the first day, and a breakfast if asked for one.
 # With "Use http://…" in the last-minute instructions, the dinner comes from that page, as from one that Claude found.
+# "Leftovers on Tuesday" makes the dinner one for two people, with amounts, and the next day's lunch its leftovers.
 # "Pretend to fail" makes it answer the way `claude` does when nobody has signed in to it.
 case "$2" in *"Pretend to fail"*) echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'; exit 1 ;; esac
 day=$(printf '%s\n' "$2" | sed -n 's/.*Week starts \([0-9-]*\).*/\1/p' | head -n 1)
 page=$(printf '%s\n' "$2" | sed -n 's/^IMPORTANT one-off instructions.*Use \(http[^ ]*\).*/\1/p' | head -n 1)
 dinner='"name":"Stand-In Stew"'
 [ -z "$page" ] || dinner="\"name\":\"Stand-In Dinner From a Page\",\"sourceUrl\":\"$page\""
-meals="{\"date\":\"$day\",\"slot\":\"Dinner\",$dinner}"
+leftovers=
+case "$2" in *"Leftovers on Tuesday"*)
+  tuesday=$(printf '%s\n' "$2" | sed -n 's/^- \([0-9-]*\) (Tuesday).*/\1/p' | head -n 1)
+  dinner="$dinner,\"servings\":2,\"ingredients\":[{\"name\":\"Carrots\",\"amount\":\"1 lb\",\"category\":\"Produce\"},{\"name\":\"Bay leaves\",\"amount\":\"2-3\",\"category\":\"SpicesSeasonings\"}],\"steps\":[\"Simmer 1 lb carrots with 2-3 bay leaves.\"]"
+  leftovers=",{\"date\":\"$tuesday\",\"slot\":\"Lunch\",\"name\":\"Stand-In Stew\",\"leftoverOf\":\"Stand-In Stew\"}" ;;
+esac
+# The first day is an easy night when the household's calendar says that its evening is busy.
+printf '%s\n' "$2" | grep -q "^Evening-meeting nights this week.*$day" && dinner="$dinner,\"isEasyNight\":true"
+meals="{\"date\":\"$day\",\"slot\":\"Dinner\",$dinner}$leftovers"
 case "$2" in
   *breakfasts*) meals="$meals,{\"date\":\"$day\",\"slot\":\"Breakfast\",\"name\":\"Stand-In Omelet\"}" ;;
 esac

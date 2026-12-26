@@ -26,16 +26,23 @@
 | An invitation link doesn't open on the other person's phone | A link with `.local` in it only works on your home Wi-Fi. [Make it at the remote address](household.md#let-someone-sign-in) |
 | Planning ends without a plan | Run `claude` in a terminal on the computer running the app and check that it is signed in. If it is, the [trace of the failed plan](aspire-tour.md#our-own-steps-in-a-trace) gives the reason. With [Ollama](planning.md#plan-without-claude), check that it is running and has the model |
 | A recipe site "didn't let Palm & Pine read that page" | The site refuses automated readers. Tap **Type It In**. The [link is kept](recipes.md#add-a-recipe) with the recipe |
-| A swapped meal's ingredients aren't on the grocery list | Tap **Refresh** on [Groceries](groceries.md) |
-| An item you added by voice is not on the grocery list | Tap **Refresh** on [Groceries](groceries.md#by-voice-or-camera), and look at the first week still to come |
+| "This file could not be read as a photo" | This browser doesn't know that kind of file, such as an iPhone's HEIC file on a computer. [Add the photo](recipes.md#use-your-own-photo) on the iPhone itself, or save it as a JPEG first |
+| A swapped meal's ingredients aren't on the grocery list | Look at the dates above the list: it may be another week's. The list of a week that is over only changes when you tap **Refresh** |
+| An item you added by voice is not on the grocery list | It is on [one week's list](groceries.md#by-voice-or-camera) at a time. Look at the first week still to come |
+| An ingredient isn't on the grocery list | Somebody may have removed it. Look under **Removed** at the end of the list, and tap [**Put Back**](groceries.md#take-something-off-the-list) |
 | An item you added by voice comes back after you bought it | Check it off in **Groceries** or **Order** |
 | Groceries has no **I'll get it** buttons | Only one person in the household can sign in. [Invite the other one](household.md#let-someone-sign-in) |
 | Groceries says **No connection** | Keep the page open. It [sends your changes](groceries.md#without-reception) when it can reach the app again |
 | The app doesn't open in the store | At home it works over your Wi-Fi. Elsewhere it needs [remote access](../remote-access.md) |
+| There is no **Turn On Notifications** button | The page says what is missing, such as an [`https://` address](household.md#notifications) |
+| Notifications stopped coming | Open **Your Profile** on that device. If it says they are off, turn them on again. If not, **Send a Test** gives the reason |
 | A dev tunnel's address doesn't let you in | Sign in there with the Microsoft or GitHub account that owns the tunnel. Your Palm & Pine sign-in comes after that |
 | A voice or camera shortcut stopped adding items | It has to [sign in first](../apple-shortcut.md#first-in-both-shortcuts-sign-in), with your current password |
 | The phone can't open `http://<computer-name>.local:18115` | Use the same Wi-Fi as the computer, and allow Node through its firewall |
 | Claude Desktop can't reach Palm & Pine | Check that the app is running. If it is, your key was replaced or turned off: [connect it again](claude-desktop.md#connect-it) |
+| **Master Admin** has a red line under **Backblaze B2** | The last backup didn't arrive, and the line says why. After changing a [`b2-` value](backups.md#every-day-to-backblaze-b2), restart `apiservice` |
+| "This backup was made by a newer version" | [Update](backups.md#restore-one) this copy of the app, then restore it |
+| Nobody can sign in after a restore | Accounts are the ones [from the day of the backup](backups.md#restore-one). Use the email and password you had then |
 | A pinned kitchen page or calendar stopped working | The kitchen link was replaced or turned off. [Get the new one](kitchen-display.md) |
 
 ## Running the tests

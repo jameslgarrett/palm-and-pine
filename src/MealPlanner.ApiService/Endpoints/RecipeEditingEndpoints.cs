@@ -2,6 +2,7 @@ using MealPlanner.ApiService.Recipes;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Tenancy;
+using MealPlanner.Domain.Web;
 using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.ApiService.Endpoints;
@@ -72,7 +73,7 @@ public static class RecipeEditingEndpoints
             var meals = await db.MealPlanEntries.Where(e => e.RecipeId == id).ToListAsync(ct);
             if (meals.Count > 0 && removeMeals != true) return Results.Conflict($"{meals.Count} planned or past meals use this recipe.");
             db.MealPlanEntries.RemoveRange(meals);
-            db.Recipes.Remove(recipe);   // its ingredients, steps and favorites go with it
+            db.Recipes.Remove(recipe);   // its ingredients, steps, favorites and photo go with it
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         });

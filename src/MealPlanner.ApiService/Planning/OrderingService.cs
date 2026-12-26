@@ -39,7 +39,7 @@ public sealed class OrderPlacer(
             .FirstOrDefaultAsync(ct)
             ?? throw new InvalidOperationException("No shopping list for this plan — build one first.");
 
-        var toBuy = list.Lines.Where(l => !l.AlreadyHave).ToList();
+        var toBuy = list.Lines.Where(l => !l.AlreadyHave && l.RemovedAt is null).ToList();
 
         var run = new OrderRun
         {

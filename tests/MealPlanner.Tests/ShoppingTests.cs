@@ -1,3 +1,5 @@
+using MealPlanner.Domain.Seeding;
+
 namespace MealPlanner.Tests;
 
 /// <summary>Several people shopping from one grocery list: who gets what, what is in the cart, and live updates.</summary>
@@ -120,6 +122,133 @@ public sealed class ShoppingTests(MealPlannerApp app)
     }
 
     [Fact]
+    public async Task The_list_follows_an_edited_recipe_and_keeps_what_was_checked_off()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 3, 20));
+        await trip.ClaimAsync(trip.Robin, ["Tomatoes"]);
+        foreach (var name in new[] { "Milk", "Feta", "Lettuce" }) await trip.GotAsync(trip.Robin, name);
+        await ApiTests.CheckOffAsync(trip.Demo, trip.Plan, "Rice");   // on the Order page: it is at home
+        var before = await trip.ItemsAsync(trip.Demo);
+
+        await trip.EditDishAsync(new("Lettuce", "1 head", "Produce"), new("Tomatoes", "6", "Produce"), new("Milk", "2 gal", "Refrigerated"),
+            new("Feta", "4 oz", "Refrigerated"), new("Rice", "1 lb", "PantryDry"), new("Croutons", "1 bag", "Bread"));
+
+        var after = await trip.ItemsAsync(trip.Demo);
+        Assert.Equal(["Croutons", "Feta", "Lettuce", "Milk", "Rice", "Tomatoes"], after.Keys.Order());   // no cucumber, no chicken
+        Assert.Equal(["Feta", "Lettuce", "Rice"], after.Where(i => i.Value.GetProperty("alreadyHave").GetBoolean()).Select(i => i.Key).Order());
+        Assert.Equal(("2 gallons", "6 oz"), (after["Milk"].GetProperty("amount").GetString(), after["Feta"].GetProperty("amount").GetString()));   // 6 oz is what Robin bought
+        Assert.Equal("Robin", Shopper(after["Feta"], "gotBy"));
+        Assert.Equal("Robin", Shopper(after["Tomatoes"], "claimedBy"));
+        Assert.Null(Shopper(after["Milk"], "claimedBy"));   // Robin is done with the first gallon, so anyone can get the second
+        // A tick that was on its way still finds its item.
+        Assert.Equal(before["Tomatoes"].GetProperty("id").GetGuid(), after["Tomatoes"].GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task A_swapped_meal_reaches_the_other_phone_at_once_and_swapping_back_loses_nothing()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 3, 27));
+        var soup = await RecipeEditingTests.AddAsync(trip.Demo, new("Shopping Trip Soup")
+        {
+            Ingredients = [new("Leeks", "3", "Produce"), new("Milk", "1 cup", "Refrigerated")],
+        });
+        await using var phone = await LivePhone.OpenAsync(trip.Demo, trip.Plan);
+        await phone.NextListAsync();
+        await trip.GotAsync(trip.Robin, "Milk");
+        await trip.GotAsync(trip.Robin, "Feta");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        await trip.SwapAsync(soup);
+
+        var swapped = await phone.NextListAsync(with: "Leeks");
+        Assert.InRange(clock.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10));   // it also looks every 15 seconds by itself
+        Assert.Equal(["Feta", "Leeks", "Milk"], swapped.Keys.Order());            // the feta is in the cart already
+        Assert.Equal("Robin", Shopper(swapped["Milk"], "gotBy"));                 // a gallon is enough for a cup
+
+        await trip.SwapAsync(trip.Recipe);
+
+        var back = await phone.NextListAsync(with: "Lettuce");
+        Assert.Equal(trip.Dish.Ingredients.Select(i => i.Name).Order(), back.Keys.Order());
+        Assert.All(["Milk", "Feta"], name => Assert.Equal("Robin", Shopper(back[name], "gotBy")));
+        (await trip.Demo.DeleteAsync($"/api/recipes/{soup}", Ct)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task Dining_out_takes_the_days_ingredients_off_the_list()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 4, 3));
+        await ApiTests.AddLastMinuteItemAsync(trip.Demo, trip.Plan, "Paper towels");
+        await trip.GotAsync(trip.Robin, "Milk");
+
+        (await trip.Demo.PostAsJsonAsync($"/api/plans/{trip.Plan}/dining-out", new { date = "2034-04-03", diningOut = true }, Ct)).EnsureSuccessStatusCode();
+
+        Assert.Equal(["Milk", "Paper towels"], (await trip.ItemsAsync(trip.Demo)).Keys.Order());
+        Assert.Equal(["Paper towels"], (await trip.ItemsAsync(trip.Demo, rebuild: true)).Keys);   // starting over forgets the milk
+    }
+
+    [Fact]
+    public async Task A_shortcut_item_joins_the_list_by_itself_and_can_be_unticked()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 4, 10));
+        await trip.ItemsAsync(trip.Demo);
+        await ApiTests.AddByShortcutAsync(trip.Demo, "Night-light");
+        Assert.True((await trip.ItemsAsync(trip.Demo))["Night-light"].GetProperty("fromShortcut").GetBoolean());
+
+        await trip.GotAsync(trip.Robin, "Night-light");
+        Assert.Equal("Robin", Shopper((await trip.ItemsAsync(trip.Demo))["Night-light"], "gotBy"));
+        Assert.False((await trip.GotAsync(trip.Robin, "Night-light", got: false))["Night-light"].GetProperty("alreadyHave").GetBoolean());
+
+        await ApiTests.CheckOffAsync(trip.Demo, trip.Plan, "Night-light");
+        Assert.True((await trip.ItemsAsync(trip.Demo))["Night-light"].GetProperty("alreadyHave").GetBoolean());
+        await ApiTests.AddByShortcutAsync(trip.Demo, "Night-light");   // another one
+        Assert.False((await trip.ItemsAsync(trip.Demo))["Night-light"].GetProperty("alreadyHave").GetBoolean());
+        await ApiTests.CheckOffAsync(trip.Demo, trip.Plan, "Night-light");
+    }
+
+    [Fact]
+    public async Task A_staple_somebody_is_out_of_stays_on_the_list_when_the_plan_changes()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 4, 17));
+        RecipeEditingTests.Ingredient[] dish = [new("Olive oil", "2 tbsp", "PantryDry"), new("Milk", "1 gal", "Refrigerated")];
+        await trip.EditDishAsync(dish);
+        Assert.True((await trip.ItemsAsync(trip.Demo))["Olive oil"].GetProperty("alreadyHave").GetBoolean());
+        await ApiTests.CheckOffAsync(trip.Demo, trip.Plan, "Olive oil", have: false);
+
+        await trip.EditDishAsync([.. dish, new("Croutons", "1 bag", "Bread")]);
+
+        var after = await trip.ItemsAsync(trip.Demo);
+        Assert.Contains("Croutons", after.Keys);
+        Assert.False(after["Olive oil"].GetProperty("alreadyHave").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_week_that_is_over_keeps_the_list_it_was_shopped_with()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2020, 3, 2));
+        var before = (await trip.ItemsAsync(trip.Demo)).Keys.Order().ToArray();
+
+        await trip.EditDishAsync(new RecipeEditingTests.Ingredient("Croutons", "1 bag", "Bread"));
+
+        Assert.Equal(before, (await trip.ItemsAsync(trip.Demo)).Keys.Order());
+        Assert.Contains("Croutons", (await trip.ItemsAsync(trip.Demo, rebuild: true)).Keys);
+    }
+
+    [Fact]
+    public async Task The_list_follows_a_tweak()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var person = await app.SignInAsync(seeded.Email, seeded.Password);
+        await ApiTests.AddLastMinuteItemAsync(person, seeded.PlanId, "Paper towels");
+        await using var phone = await LivePhone.OpenAsync(person, seeded.PlanId);
+        Assert.True((await phone.NextListAsync()).Count > 1);
+
+        // The stand-in for Claude answers with a stew that has no ingredients.
+        (await person.PostAsJsonAsync($"/api/plans/{seeded.PlanId}/refine", new { feedback = "Only a stew" }, Ct)).EnsureSuccessStatusCode();
+
+        Assert.Equal(["Paper towels"], (await phone.NextListAsync()).Keys);
+    }
+
+    [Fact]
     public async Task A_change_reaches_the_other_phone_at_once()
     {
         await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 2, 13));
@@ -179,14 +308,124 @@ public sealed class ShoppingTests(MealPlannerApp app)
         foreach (var (path, body) in new (string, object)[]
         {
             ("got", new { lineId = milk, got = true }), ("claims", new { lineIds = new[] { milk }, claimed = true }), ("claims", new { claimed = true }),
-            ("have", new { lineId = milk, alreadyHave = true }),
+            ("have", new { lineId = milk, alreadyHave = true }), ("removed", new { lineId = milk, removed = true }),
         })
             Assert.Equal(HttpStatusCode.NotFound, (await trip.Demo.PutAsJsonAsync($"/api/plans/{other}/shopping-list/{path}", body, Ct)).StatusCode);
 
-        var unchanged = (await trip.ItemsAsync(trip.Demo))["Milk"];
+        var unchanged = (await trip.ItemsAsync(trip.Demo))["Milk"];   // still on the list, too
         Assert.False(unchanged.GetProperty("alreadyHave").GetBoolean());
         Assert.Null(Shopper(unchanged, "claimedBy"));
         (await trip.Demo.DeleteAsync($"/api/plans/{other}", Ct)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task A_removed_item_is_off_the_list_for_everyone_until_somebody_puts_it_back()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 4, 24));
+        await using var phone = await LivePhone.OpenAsync(trip.Demo, trip.Plan);
+        var feta = (await phone.NextListAsync())["Feta"].GetProperty("id").GetGuid();
+        await trip.ClaimAsync(trip.Demo, ["Feta"]);
+        await phone.NextListAsync();
+
+        await trip.RemoveAsync(trip.Robin, "Feta");
+
+        Assert.DoesNotContain("Feta", (await phone.NextListAsync()).Keys);
+        Assert.Equal("Robin", Shopper((await trip.RemovedAsync(trip.Demo))["Feta"], "removedBy"));
+        await trip.PutAsync(trip.Demo, "removed", new { lineId = feta, removed = true });   // at the same moment: the first one counts
+        Assert.Equal("Robin", Shopper((await trip.RemovedAsync(trip.Demo))["Feta"], "removedBy"));
+
+        // Somebody who still sees it is told that it is gone, and the rest of what they do counts.
+        var got = await trip.Demo.PutAsJsonAsync($"/api/plans/{trip.Plan}/shopping-list/got", new { lineId = feta, got = true }, Ct);
+        Assert.Equal(HttpStatusCode.NotFound, got.StatusCode);
+        var milk = (await trip.ItemsAsync(trip.Robin))["Milk"].GetProperty("id").GetGuid();
+        Assert.True(IsYou((await trip.PutAsync(trip.Robin, "claims", new { lineIds = new[] { feta, milk }, claimed = true, takeOver = true }))["Milk"], "claimedBy"));
+
+        var back = await trip.PutAsync(trip.Robin, "removed", new { lineId = feta, removed = false });
+        Assert.Equal((false, "6 oz"), (back["Feta"].GetProperty("alreadyHave").GetBoolean(), back["Feta"].GetProperty("amount").GetString()));
+        Assert.False(IsYou(back["Feta"], "claimedBy"));   // it is still Demo's
+        Assert.NotNull(Shopper(back["Feta"], "claimedBy"));
+        Assert.Empty(await trip.RemovedAsync(trip.Demo));
+    }
+
+    [Fact]
+    public async Task A_removed_item_stays_off_when_the_plan_changes_and_when_its_remover_leaves()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 5, 1));
+        foreach (var name in new[] { "Milk", "Feta", "Cucumber" }) await trip.RemoveAsync(trip.Robin, name);
+
+        await trip.EditDishAsync(new("Milk", "2 gal", "Refrigerated"), new("Feta, crumbled", "4 oz", "Refrigerated"));   // no cucumber
+
+        Assert.Equal(["Milk"], (await trip.ItemsAsync(trip.Demo)).Keys);   // more than Robin knew of
+        Assert.Equal(["Cucumber", "Feta"], (await trip.RemovedAsync(trip.Demo)).Keys.Order());
+
+        await trip.EditDishAsync(trip.Dish.Ingredients);
+        Assert.DoesNotContain("Cucumber", (await trip.ItemsAsync(trip.Demo)).Keys);
+        Assert.DoesNotContain("Feta", (await trip.ItemsAsync(trip.Demo, rebuild: true)).Keys);
+        await trip.RemoveRobinAsync();
+        Assert.DoesNotContain("Feta", (await trip.ItemsAsync(trip.Demo)).Keys);
+        Assert.Null(Shopper((await trip.RemovedAsync(trip.Demo))["Feta"], "removedBy"));
+
+        // No meal needs it any more, but whoever puts it back wants it.
+        await trip.EditDishAsync(new RecipeEditingTests.Ingredient("Milk", "1 gal", "Refrigerated"));
+        Assert.Contains("Cucumber", (await trip.PutBackAsync(trip.Demo, "Cucumber")).Keys);
+        Assert.Contains("Cucumber", (await trip.ItemsAsync(trip.Demo, rebuild: true)).Keys);
+    }
+
+    [Fact]
+    public async Task A_removed_last_minute_item_does_not_come_back_when_the_week_is_planned_again()
+    {
+        var monday = new DateOnly(2034, 5, 8);
+        await using var trip = await ShoppingTrip.StartAsync(app, monday);
+        foreach (var typed in new[] { " paper towles", "Candles" }) await ApiTests.AddLastMinuteItemAsync(trip.Demo, trip.Plan, typed);
+        foreach (var name in new[] { "Paper towles", "Candles" }) await trip.RemoveAsync(trip.Demo, name);
+        await trip.PutBackAsync(trip.Robin, "Candles");
+        Assert.Contains("Candles", (await trip.ItemsAsync(trip.Demo)).Keys);
+
+        var again = await ApiTests.CreatePlanAsync(trip.Demo, monday, (0, trip.Recipe));
+
+        var items = await ApiTests.GroceriesAsync(trip.Demo, again);
+        Assert.Contains("Candles", items.Keys);
+        Assert.DoesNotContain("Paper towles", items.Keys);
+        await ApiTests.AddLastMinuteItemAsync(trip.Demo, again, "Paper towles");   // it wasn't a mistake
+        Assert.Contains("Paper towles", (await ApiTests.GroceriesAsync(trip.Demo, again)).Keys);
+        (await trip.Demo.DeleteAsync($"/api/plans/{again}", Ct)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task A_removed_shortcut_item_does_not_move_to_another_week()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 5, 15));
+        await ApiTests.AddByShortcutAsync(trip.Demo, "Birdseed");
+        await trip.RemoveAsync(trip.Demo, "Birdseed");
+
+        var sooner = await ApiTests.CreatePlanAsync(trip.Demo, new(2034, 5, 1), (0, trip.Recipe));   // where it would go otherwise
+        Assert.DoesNotContain("Birdseed", (await ApiTests.GroceriesAsync(trip.Demo, sooner)).Keys);
+        Assert.True((await trip.PutBackAsync(trip.Demo, "Birdseed"))["Birdseed"].GetProperty("fromShortcut").GetBoolean());
+
+        await trip.RemoveAsync(trip.Demo, "Birdseed");
+        await ApiTests.AddByShortcutAsync(trip.Demo, "Birdseed");
+        Assert.Contains("Birdseed", (await trip.ItemsAsync(trip.Demo)).Keys);
+        await trip.RemoveAsync(trip.Demo, "Birdseed");
+        (await trip.Demo.DeleteAsync($"/api/plans/{sooner}", Ct)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task What_was_removed_is_not_ordered_and_not_sent_to_reminders()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var person = await app.SignInAsync(seeded.Email, seeded.Password);
+        var recipe = await RecipeEditingTests.AddAsync(person, new("Two Things") { Ingredients = [new("Leeks", "3", "Produce"), new("Cream", "1 cup", "Refrigerated")] });
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var plan = await ApiTests.CreatePlanAsync(person, today.AddDays(8 - (int)today.DayOfWeek), (0, recipe));   // the latest week there is
+        var leeks = (await ApiTests.GroceriesAsync(person, plan))["Leeks"].GetProperty("id").GetGuid();
+
+        (await person.PutAsJsonAsync($"/api/plans/{plan}/shopping-list/removed", new { lineId = leeks, removed = true }, Ct)).EnsureSuccessStatusCode();
+
+        (await person.PostAsync($"/api/plans/{plan}/order", null, Ct)).EnsureSuccessStatusCode();
+        var order = await person.GetFromJsonAsync<JsonElement>($"/api/plans/{plan}/order", Ct);
+        Assert.Equal(["Cream"], order.GetProperty("decisions").EnumerateArray().Select(d => d.GetProperty("itemName").GetString()));
+        var link = await (await person.PostAsync("/api/kitchen-link", null, Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("Cream (1 cup)", await person.GetStringAsync($"/kitchen/{link.GetProperty("token").GetString()}/groceries.txt", Ct));
     }
 
     private static string? Shopper(JsonElement item, string what) =>
@@ -217,6 +456,13 @@ public sealed class ShoppingTests(MealPlannerApp app)
                 Pings++;
             }
             throw new InvalidOperationException("The server stopped sending.");
+        }
+
+        /// <summary>The next list that has this item.</summary>
+        public async Task<Dictionary<string, JsonElement>> NextListAsync(string with)
+        {
+            while (true)
+                if (await NextListAsync() is var list && list.ContainsKey(with)) return list;
         }
 
         /// <summary>Whether the server stops sending, without another list.</summary>
@@ -295,11 +541,33 @@ internal sealed class ShoppingTrip : IAsyncDisposable
     public async Task<Dictionary<string, JsonElement>> GotAsync(HttpClient shopper, string name, bool got = true) =>
         await PutAsync(shopper, "got", new { lineId = (await ItemsAsync(shopper))[name].GetProperty("id").GetGuid(), got });
 
-    private async Task<Dictionary<string, JsonElement>> PutAsync(HttpClient shopper, string what, object body)
+    /// <summary>What "Remove" sends, once the list is in edit mode. Answers with the items that are left.</summary>
+    public async Task<Dictionary<string, JsonElement>> RemoveAsync(HttpClient shopper, string name) =>
+        await PutAsync(shopper, "removed", new { lineId = (await ItemsAsync(shopper))[name].GetProperty("id").GetGuid(), removed = true });
+
+    /// <summary>What "Put Back" sends. Answers with the items as they are afterwards.</summary>
+    public async Task<Dictionary<string, JsonElement>> PutBackAsync(HttpClient shopper, string name) =>
+        await PutAsync(shopper, "removed", new { lineId = (await RemovedAsync(shopper))[name].GetProperty("id").GetGuid(), removed = false });
+
+    public async Task<Dictionary<string, JsonElement>> RemovedAsync(HttpClient shopper) =>
+        ApiTests.ItemsByName(await shopper.GetFromJsonAsync<JsonElement>($"/api/plans/{Plan}/shopping-list", Ct), "removed");
+
+    public async Task<Dictionary<string, JsonElement>> PutAsync(HttpClient shopper, string what, object body)
     {
         var answer = await shopper.PutAsJsonAsync($"/api/plans/{Plan}/shopping-list/{what}", body, Ct);
         answer.EnsureSuccessStatusCode();
         return ApiTests.ItemsByName(await answer.Content.ReadFromJsonAsync<JsonElement>(Ct));
+    }
+
+    /// <summary>What "Save" on the recipe page sends, with these ingredients.</summary>
+    public async Task EditDishAsync(params RecipeEditingTests.Ingredient[] ingredients) =>
+        (await Demo.PutAsJsonAsync($"/api/recipes/{Recipe}", Dish with { Ingredients = ingredients }, Ct)).EnsureSuccessStatusCode();
+
+    /// <summary>What picking another recipe for the week's only meal sends.</summary>
+    public async Task SwapAsync(Guid recipeId)
+    {
+        var entry = (await Demo.GetFromJsonAsync<JsonElement>($"/api/plans/{Plan}", Ct)).GetProperty("entries")[0].GetProperty("id").GetGuid();
+        (await Demo.PutAsJsonAsync($"/api/plans/{Plan}/entries/{entry}/recipe", new { recipeId }, Ct)).EnsureSuccessStatusCode();
     }
 
     public Task RemoveRobinAsync() => InvitationTests.RemoveOthersWhoSignInAsync(Demo, MealPlannerApp.DemoEmail);

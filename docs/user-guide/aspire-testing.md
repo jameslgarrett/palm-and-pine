@@ -23,7 +23,7 @@ There is no second description of the app to maintain for tests. What changes is
 
 ## Safe by design
 
-[`MealPlannerApp.cs`](../../tests/MealPlanner.Tests/MealPlannerApp.cs) makes eight changes:
+[`MealPlannerApp.cs`](../../tests/MealPlanner.Tests/MealPlannerApp.cs) makes nine changes:
 
 | Change | Why |
 | --- | --- |
@@ -34,7 +34,18 @@ There is no second description of the app to maintain for tests. What changes is
 | Serves a few recipe pages itself | Saving a recipe from its link is tested without the internet |
 | Turns the [tunnel](aspire-tour.md#a-way-in-from-outside) off | A test never opens the app to the internet, whatever this computer has saved |
 | Sets the [first account's password](aspire-tour.md#a-password-nobody-has-to-think-of) | The tests know it, and none is saved on this computer |
+| Sends [backups](backups.md) to a container that plays Backblaze | A test never reads or fills your real storage, whatever this computer has saved |
 | Turns the [seed command](aspire-tour.md#a-command-of-our-own) on | A test can start from a [ready-made household](seeding.md), made the way you would make one |
+
+The container that plays Backblaze is a resource that only the tests add. It is another program that understands the same requests and
+checks the key, [Versity S3 Gateway](https://github.com/versity/versitygw):
+
+```csharp
+var backblaze = builder.AddContainer("backblaze-stand-in", "versity/versitygw", "v1.12.0")
+    .WithHttpEndpoint(port: backblazePort, targetPort: 7070, isProxied: false)
+    .WithHttpHealthCheck("/health");
+builder.CreateResourceBuilder<IResourceWithWaitSupport>("apiservice").WaitFor(backblaze);
+```
 
 Resources are data, so the first change is only a loop:
 
@@ -84,19 +95,26 @@ These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations
 
 | Tests | Prove that |
 | --- | --- |
-| `AppHostTests` | Every resource becomes healthy, no test database is ever a saved one, the first account's password is made up, the seed command is off unless asked for, and Aspire checks for the `claude` command |
+| `AppHostTests` | Every resource becomes healthy, no test database is ever a saved one, the first account's password is made up, the seed command is off unless asked for, a second copy has no access to the backup storage, and Aspire checks for the `claude` command |
 | `ApiTests` | Sign-in works, households stay apart, amounts are added up, last-minute and shortcut items reach the right list and leave it once bought, planned breakfasts are breakfasts, a deleted week is empty, PDFs are PDFs, also with emoji and other scripts in a recipe, an order run buys nothing |
 | `HouseholdAccessTests` | Every address of the API needs a sign-in, and a new account can't read, change or delete a household's data, whatever household it asks for. Starting the app again adds no accounts, members or households |
 | `InvitationTests` | Only a member can invite, and a link lets one person in, once, until it expires, is cancelled or its maker is removed. To let a week pass, the test changes the date in its own throwaway database |
 | `PasswordTests` | A changed password works, the old one doesn't, and other devices can't stay signed in with it |
 | `SeedTests` | Every ready-made household is what [the list](seeding.md#the-scenarios) says, works with the endpoints that name it, and has a week and groceries that nobody else sees. A week becomes final once the time for its review is over |
+| `BackupTests` | What was changed after a backup is undone by restoring it, from a file and from Backblaze. The first backup is made without asking, and no second one on the same day. Only the master admin can use backups. Without a connection the app says so, and a file can still be restored |
 | `TraceTests` | Planning or changing a week is one trace, from the request to the saved meals, and it gives the reason when Claude fails |
 | `RecipeEditingTests` | Recipe pages are read correctly, missing times are filled in from them, addresses inside your network are refused, also after a redirect, and nobody can change another household's recipe |
+| `RecipePhotoTests` | An own photo takes the place of the page's picture until it is removed, a replaced one can't be opened any more, only real photos are kept, and kitchen screens get them too |
+| `CookingTests` | The grocery list buys for who is home and for leftovers, and the recipe and the kitchen display say to cook the same amount. Past meals count as cooked, and only their own household sees or corrects that |
+| `CalendarTests` | A busy evening gets an easy dinner. A calendar is seen only by its own household, a link that leads anywhere else is refused, and the link is in no answer, log or trace |
+| `NotificationTests` | Who asked for a week hears when it is planned or couldn't be, and the others when it is up for review, on each of their devices. Someone who left the household hears nothing. A pretend phone checks the signature and decrypts the message itself. Nothing is sent into the home network, and a phone's address is in no log or trace |
 | `KitchenLinkTests` | The sign-in-free link opens only its own household, and stops working when turned off |
 | `McpTests` | Claude Desktop's tools work through a real MCP client, but only with a member's key and only for the household it was made in. The grocery list brings the household's own notes, and recording an order takes what was bought off it |
-| `ShoppingTests` | Of two people who want the same item only the first one gets it, a change reaches the other phone at once, a refresh keeps what people got, and someone who was removed from the household sees nothing more |
+| `ShoppingTests` | Of two people who want the same item only the first one gets it, a change reaches the other phone at once, the list follows a swapped meal, a day of dining out, a tweak and an edited recipe without losing what people got, and someone who was removed from the household sees nothing more |
 | `WebTests` | In Chrome, a person can save, type in, change, delete and cook a recipe, pick a breakfast, see the cooking times of a meal that Claude planned, hear that planning failed and try again, add to the grocery list, check off what they bought, and connect Claude Desktop with what Household settings shows. Late answers never put another week's plan, list or order on screen, so a change only ever reaches the week you are looking at, and they never replace the results of the recipe search you typed last. An expired sign-in is renewed once, also with two tabs open, or leads to the sign-in page, and a slow or failing server signs nobody out |
-| `AccountWebTests` | In Chrome, a person can change their password, invite a family member, and join from the link with a new account. The app shows the same name everywhere, and its icon has the size and corners that a Home Screen and a browser tab need |
+| `AccountWebTests` | In Chrome, a person can change their password, invite a family member, join from the link with a new account, and turn notifications on and off. Chrome shows a notification and opens its page. The app shows the same name everywhere, and its icon has the size and corners that a Home Screen and a browser tab need |
+| `BackupWebTests` | In Chrome, the master admin downloads a backup, sees what is in it, restores it and signs in again. The page says what is missing when Backblaze isn't set up |
+| `CookingWebTests` | In Chrome, a planned meal opens with the amounts that the grocery list buys, a person corrects the days a recipe was cooked, connects a calendar, and gives a recipe a photo, which arrives upright and without the camera's data |
 | `ShoppingWebTests` | In two Chrome windows, two people split the store and see each other's progress. What one of them checks off without reception is sent later, and never as somebody else |
 
 ## The guide is a test too

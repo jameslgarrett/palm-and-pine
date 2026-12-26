@@ -7,7 +7,8 @@ namespace MealPlanner.ApiService;
 /// <summary>Merges duplicate ingredients across a week into one shopping line each, summing compatible quantities.</summary>
 public static partial class ShoppingListConsolidator
 {
-    public sealed record RawItem(string Name, string? Amount, ItemCategory Category, Store Store);
+    /// <param name="Times">How often the amount is needed, in halves: a recipe for two is cooked 1.5 times for three people.</param>
+    public sealed record RawItem(string Name, string? Amount, ItemCategory Category, Store Store, double Times = 1);
 
     /// <summary>Common items most kitchens keep on hand — auto-marked "have" unless the household overrides.</summary>
     public static readonly string[] DefaultPantry =
@@ -21,11 +22,11 @@ public static partial class ShoppingListConsolidator
     /// <summary>True if the ingredient name matches a pantry staple as a whole word (you likely already have it).</summary>
     public static bool IsPantry(string name, IEnumerable<string> pantry)
     {
-        var n = NormalizeName(name);
+        var n = GroceryName.Normalize(name);
         if (n.Length == 0) return false;
         foreach (var p in pantry)
         {
-            var pn = NormalizeName(p);
+            var pn = GroceryName.Normalize(p);
             if (pn.Length < 3) continue;
             if (n == pn || Regex.IsMatch(n, $@"\b{Regex.Escape(pn)}\b")) return true;   // whole-word, not "ice" in "rice"
         }
@@ -44,17 +45,17 @@ public static partial class ShoppingListConsolidator
     {
         // Group by store + normalized name so "Garlic, minced" and "garlic cloves" collapse together.
         return items
-            .GroupBy(i => (i.Store, Key: NormalizeName(i.Name)))
+            .GroupBy(i => (i.Store, Key: GroceryName.Normalize(i.Name)))
             .Select(g =>
             {
                 var first = g.First();
                 var display = DisplayName(first.Name);
-                var amounts = g.Select(x => x.Amount).Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!.Trim()).ToList();
+                var amounts = g.Where(x => !string.IsNullOrWhiteSpace(x.Amount)).Select(x => (x.Amount!.Trim(), x.Times)).ToList();
                 var modelCat = g.Select(x => x.Category).FirstOrDefault(c => c != ItemCategory.Other, first.Category);
                 return new ShoppingListLine
                 {
                     Name = display,
-                    Amount = MergeAmounts(amounts, g.Count()),
+                    Amount = MergeAmounts(amounts, g.Sum(x => WholeTimes(x.Times))),
                     Category = Categorize(display) ?? modelCat,   // fix "everything in Other" → real store zones
                     Store = first.Store,
                     IsStoreBrand = storeBrand,
@@ -98,7 +99,7 @@ public static partial class ShoppingListConsolidator
     /// <summary>
     /// Making the list again must not undo what people are doing in the store. An item keeps its id, so that a tick which is
     /// still on its way finds it, and it keeps who is getting it and who got it. Somebody has to get it again only when the
-    /// plan now needs another amount, or when it is in <paramref name="askedAgain"/>.
+    /// plan now needs more of it, or when it is in <paramref name="askedAgain"/>.
     /// </summary>
     public static void KeepShopping(List<ShoppingListLine> lines, IEnumerable<ShoppingListLine> before, ISet<ShoppingListLine> askedAgain)
     {
@@ -106,10 +107,89 @@ public static partial class ShoppingListConsolidator
         {
             if (lines.Find(l => l.Name == old.Name && l.Store == old.Store) is not { } line) continue;
             line.Id = old.Id;
-            if (old.GotByMemberId is not null && (line.Amount != old.Amount || askedAgain.Contains(line))) continue;
+            var again = askedAgain.Contains(line) || NeedsMore(old.Amount, line.Amount);
+            if (!again) (line.RemovedAt, line.RemovedByMemberId) = (old.RemovedAt, old.RemovedByMemberId);
+            if (old.GotByMemberId is not null && again) continue;
             line.ClaimedByMemberId = old.ClaimedByMemberId;
             if (old.GotByMemberId is { } member) (line.AlreadyHave, line.GotByMemberId) = (true, member);
         }
+    }
+
+    /// <summary>
+    /// Changes the lines of a list into what the plan needs now, and leaves alone what people did with them. An item that is
+    /// checked off or removed has to be bought again only when the plan needs more of it, or when it is in <paramref name="askedAgain"/>.
+    /// </summary>
+    /// <param name="wanted">The lines that a new list would have.</param>
+    /// <param name="known">Wanted lines of which the caller knows already which line of the list they are.</param>
+    /// <param name="stays">Whether a line stays on the list although nothing needs it any more.</param>
+    /// <returns>For every wanted line the one on the list, which is itself when it is new, and the lines to take off the list.</returns>
+    public static (Dictionary<ShoppingListLine, ShoppingListLine> OnList, List<ShoppingListLine> Gone) Follow(
+        IEnumerable<ShoppingListLine> lines, List<ShoppingListLine> wanted, IReadOnlyDictionary<ShoppingListLine, ShoppingListLine> known,
+        ISet<ShoppingListLine> askedAgain, Func<ShoppingListLine, bool> stays)
+    {
+        var onList = known.ToDictionary();
+        var left = lines.Except(known.Values).ToList();
+        // The same name first. But the name can change with the recipe that comes first ("Tomato", "Fresh tomatoes"), and the
+        // store with the amount.
+        foreach (var isSame in (Func<ShoppingListLine, ShoppingListLine, bool>[])
+            [(a, b) => a.Store == b.Store && a.Name == b.Name, (a, b) => a.Store == b.Store && IsSameThing(a, b), IsSameThing])
+            foreach (var line in wanted.Where(w => !onList.ContainsKey(w) && w.Name != Photo))
+                if (left.Find(l => isSame(l, line)) is { } old)
+                {
+                    onList[line] = old;
+                    left.Remove(old);
+                }
+
+        foreach (var (now, line) in onList)
+        {
+            var checkedOff = line.AlreadyHave && !now.AlreadyHave;   // by a person, not because it is a pantry staple
+            var needsMore = NeedsMore(line.Amount, now.Amount);
+            if (askedAgain.Contains(now) || (checkedOff && needsMore))
+            {
+                line.BuyAgain();
+                checkedOff = false;
+            }
+            else if (needsMore) line.PutBack();   // also a pantry staple, which stays marked as being at home
+            (line.Name, line.Category) = (now.Name, now.Category);
+            (line.IsStoreBrand, line.OnlyNeededItems) = (now.IsStoreBrand, now.OnlyNeededItems);
+            // What was bought stays what it was. Otherwise a gallon of milk would turn into the cup that is needed now, and
+            // have to be bought again when the plan is changed back. The same goes for what was removed.
+            if (!checkedOff && line.RemovedAt is null) (line.Amount, line.Store) = (now.Amount, now.Store);
+        }
+        foreach (var line in wanted) onList.TryAdd(line, line);
+        return (onList, left.FindAll(l => !stays(l)));
+    }
+
+    /// <summary>The name of every item that was sent as a photo, whatever is in it.</summary>
+    private const string Photo = "(photo)";
+
+    private static bool IsSameThing(ShoppingListLine a, ShoppingListLine b) => GroceryName.IsSameThing(a.Name, b.Name);
+
+    /// <summary>
+    /// Whether what was bought for the first amount is not enough for the second one. Amounts that can't be compared count as
+    /// more, because an item too many on the list is better than one that is missing in the kitchen.
+    /// </summary>
+    public static bool NeedsMore(string? before, string? now)
+    {
+        if (string.IsNullOrWhiteSpace(now) || now == before) return false;
+        var had = Parts(before);
+        return !Parts(now).TrueForAll(part => had.Exists(h => Covers(h, part)));
+    }
+
+    /// <summary>Takes apart what <see cref="MergeAmounts"/> made: "2 × 2-3 sprigs + 1 tbsp" is twice "2-3 sprigs" and once "1 tbsp".</summary>
+    private static List<(double Times, string Each)> Parts(string? amount) =>
+    [
+        .. (amount ?? "").Split(" + ", StringSplitOptions.RemoveEmptyEntries).Select(part =>
+            part.Split(" × ", 2) is [var times, var each] && double.TryParse(times, CultureInfo.InvariantCulture, out var n) ? (n, each)
+            : part[0] == 'x' && double.TryParse(part[1..], CultureInfo.InvariantCulture, out n) ? (n, "")
+            : (1, part)),
+    ];
+
+    private static bool Covers((double Times, string Each) had, (double Times, string Each) needed)
+    {
+        if (Parse(had.Each) is { } h && Parse(needed.Each) is { } n && (h.unit == n.unit || (Family(h.unit) == Family(n.unit) && Family(h.unit) != "other")))
+            return had.Times * h.qty * BaseFactor(h.unit) + 0.001 >= needed.Times * n.qty * BaseFactor(n.unit);
+        return had.Each == needed.Each && had.Times >= needed.Times;
     }
 
     private static ShoppingListLine? Find(List<ShoppingListLine> lines, string text) =>
@@ -151,38 +231,6 @@ public static partial class ShoppingListConsolidator
         return null;
     }
 
-    // Prep/quality words that don't change what you buy — stripped so variants merge into one line.
-    private static readonly HashSet<string> Modifiers =
-    [
-        "extra", "virgin", "fresh", "ground", "boneless", "skinless", "shredded", "chopped", "diced", "minced",
-        "sliced", "finely", "roughly", "peeled", "deveined", "large", "medium", "small", "organic", "raw", "whole",
-        "ripe", "lean", "cold", "packed", "halved", "cubed", "grated", "crushed", "drained", "undrained", "thinly",
-        "thick", "thin", "cooked", "uncooked", "of", "the", "a", "for",
-    ];
-
-    private static string Singular(string w)
-    {
-        if (w.EndsWith("ies") && w.Length > 4) return w[..^3] + "y";   // berries -> berry
-        if (w.EndsWith("oes") && w.Length > 4) return w[..^2];          // tomatoes -> tomato
-        if (w.EndsWith("ss")) return w;                                 // glass stays
-        if (w.EndsWith("s") && w.Length > 3) return w[..^1];            // beans -> bean, breasts -> breast
-        return w;
-    }
-
-    private static string NormalizeName(string name)
-    {
-        var n = name.Trim().ToLowerInvariant();
-        var comma = n.IndexOf(',');
-        if (comma > 0) n = n[..comma];                       // "garlic, minced" -> "garlic"
-        n = Regex.Replace(n, @"\(.*?\)", " ");               // drop parentheticals
-        n = Regex.Replace(n, @"[^a-z\s-]", " ");             // drop numbers/punctuation
-        var words = n.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(w => !Modifiers.Contains(w))
-            .Select(Singular)
-            .Where(w => w.Length > 0);
-        return string.Join(' ', words);
-    }
-
     private static string DisplayName(string name)
     {
         var n = name.Trim();
@@ -191,11 +239,14 @@ public static partial class ShoppingListConsolidator
         return n.Length == 0 ? name.Trim() : char.ToUpperInvariant(n[0]) + n[1..];
     }
 
-    private static string? MergeAmounts(List<string> amounts, int occurrences)
+    /// <summary>What is sold whole can't be bought one and a half times.</summary>
+    private static int WholeTimes(double times) => (int)Math.Ceiling(times);
+
+    private static string? MergeAmounts(List<(string Text, double Times)> amounts, int occurrences)
     {
         if (amounts.Count == 0) return occurrences > 1 ? $"x{occurrences}" : null;
 
-        var parsed = amounts.Select(Parse).ToList();
+        var parsed = amounts.Select(a => Parse(a.Text) is { } p ? (qty: p.qty * a.Times, p.unit) : ((double qty, string unit)?)null).ToList();
         if (parsed.All(p => p is not null))
         {
             var families = parsed.Select(p => Family(p!.Value.unit)).Distinct().ToList();
@@ -204,24 +255,35 @@ public static partial class ShoppingListConsolidator
             // quarts stays in quarts: nobody buys milk by the cup.
             if (families.Count == 1 && families[0] is "vol" or "weight" && units is not ["pint" or "quart" or "gallon" or "l"])
             {
-                var baseTotal = parsed.Sum(p => p!.Value.qty * BaseFactor(p!.Value.unit));
-                return families[0] == "vol" ? FormatVolume(baseTotal) : FormatWeight(baseTotal);
+                return Format(families[0], parsed.Sum(p => p!.Value.qty * BaseFactor(p!.Value.unit)));
             }
             // Same exact unit (counts like cloves/cans, or unitless) → plain sum.
             if (units.Count == 1)
             {
                 var total = parsed.Sum(p => p!.Value.qty);
-                var unit = units[0];
-                return string.IsNullOrEmpty(unit) ? Fmt(total) : $"{Fmt(total)} {Pluralize(unit, total)}";
+                return Count(amounts.Exists(a => a.Times != 1) ? Math.Ceiling(total) : total, units[0]);
             }
         }
 
         // Mixed families / unparseable → list the distinct amounts, and how often each is needed.
-        var distinct = amounts.GroupBy(a => a).Select(g => g.Count() > 1 && char.IsDigit(g.Key[0]) ? $"{g.Count()} × {g.Key}" : g.Key).ToList();
+        var distinct = amounts.GroupBy(a => a.Text).Select(g => Several(g.Key, g.Sum(a => a.Times))).ToList();
         var joined = string.Join(" + ", distinct.Take(4));
         if (distinct.Count > 4) joined += " + …";
         return joined;
     }
+
+    /// <summary>One amount that several meals need, on its own: 1.5 times "2 cups" is "3 cups", and twice "2-3 sprigs" is "2 × 2-3 sprigs".</summary>
+    private static string Several(string amount, double times)
+    {
+        if (times == 1 || !char.IsDigit(amount[0])) return amount;
+        if (times != Math.Floor(times) && Parse(amount) is { } p)
+            return Family(p.unit) is "other" ? Count(Math.Ceiling(p.qty * times), p.unit) : Format(Family(p.unit), p.qty * times * BaseFactor(p.unit));
+        return WholeTimes(times) is > 1 and var n ? $"{n} × {amount}" : amount;
+    }
+
+    private static string Count(double total, string unit) => unit.Length == 0 ? Fmt(total) : $"{Fmt(total)} {Pluralize(unit, total)}";
+
+    private static string Format(string family, double total) => family == "vol" ? FormatVolume(total) : FormatWeight(total);
 
     // Categories where buying in bulk at Sam's makes sense; produce/refrigerated stay at Walmart (freshness + delivery).
     private static readonly HashSet<ItemCategory> BulkRoutable =

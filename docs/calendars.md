@@ -1,20 +1,30 @@
-# Calendar integration (meeting nights)
+# Calendars: busy evenings
 
-`get_meeting_nights` calls `ICalendarService` (DI'd in `MealPlanner.Mcp`). The current
-`StubCalendarService` returns none. To go live, implement and register a real service that
-reads a **work Google Calendar** + a **personal Outlook calendar** and returns the dates
-that have evening events (those become easy crockpot/≤20-min nights).
+People connect a calendar in **Household** with its private link. [The user guide](user-guide/household.md#busy-evenings) says how.
+This page is about how it works.
 
-## What to build
-A `CompositeCalendarService : ICalendarService` that queries both providers for the week and
-returns the union of dates with an evening event (e.g. after 5pm):
+## Why a link and not a sign-in
 
-- **Google** — `Google.Apis.Calendar.v3` NuGet. OAuth: create a Google Cloud project + OAuth
-  client, store the refresh token per tenant. `Events.List` with `timeMin/timeMax` for the week.
-- **Outlook** — `Microsoft.Graph` NuGet. Register an app in Entra ID; `/me/calendarView`
-  with `startDateTime/endDateTime`. Per-tenant token.
+Google, Outlook and Apple all offer a link to a calendar in the iCalendar format (`.ics`). Reading one needs no app registration
+with Google or Microsoft, no approval and no tokens to renew, so it works for anyone who runs their own copy. The price is that
+the link is a secret, and that the calendar's owner has to make it.
 
-## Credentials (per tenant)
-Store provider tokens per household (a `CalendarConnection` table keyed by `TenantId`, or a
-secrets store). These require **your** Google Cloud + Entra app registrations — that's the only
-remaining step; the seam (interface, DI, MCP tool) is already in place.
+## What happens with it
+
+1. `POST /api/calendars` reads the link once, and refuses it when there is no calendar behind it.
+2. When a week is planned or changed, `HouseholdCalendars` reads every calendar of the household again. Planning gets a list of
+   dates and nothing else, and so does `get_meeting_nights` in Claude Desktop.
+3. A calendar that can't be read doesn't stop the planning. **Household** then shows what is wrong with it.
+
+`CalendarFile` decides which evenings are busy: those with an event at any time between 5 and 8 PM on the kitchen's clock
+(`Kitchen:TimeZone`, or else the server's). All-day events, cancelled ones and ones marked as free don't count.
+[Ical.Net](https://github.com/ical-org/ical.net) works out repeating events. It gets the events one at a time, so a broken one can't
+hide the others. A time zone that nobody knows counts as the kitchen's.
+
+## Keeping the link secret
+
+- The app never shows it again, only the name of its website.
+- It is in no log and no trace. `PublicWebReader.ReadSecretAsync` reads it without tracing, because a trace has the whole address in
+  it. [A test](../tests/MealPlanner.Tests/CalendarTests.cs) looks through both.
+- It is saved in the database as it is, so it is also in a [backup](user-guide/backups.md).
+- Like every address that people type, it can't lead into the home network.

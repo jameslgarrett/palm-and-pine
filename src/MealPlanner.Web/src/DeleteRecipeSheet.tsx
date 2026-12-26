@@ -35,7 +35,7 @@ export function DeleteRecipeSheet({ id, name, onDeleted, onClose }: { id: string
             <Meals title="Past Meals" meals={past} />
             <p className="px-1 text-subhead text-secondary">
               {planned.length > 0 && `To keep ${planned.length === 1 ? 'that day' : 'those days'}, swap in another recipe on Meals first. `}
-              Grocery lists already made stay as they are until you refresh them.
+              The grocery list changes too, except for weeks that are over.
             </p>
           </>
         ) : meals && <p className="px-1">No plan uses this recipe. Deleting it can’t be undone.</p>}

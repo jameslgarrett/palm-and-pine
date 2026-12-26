@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -8,9 +9,13 @@ namespace MealPlanner.Tests;
 /// <summary>A few recipe pages, written the different ways real sites write them, for "save from a link" to read.</summary>
 public sealed class RecipeSite : IAsyncDisposable
 {
+    public sealed record Push(string Authorization, string Encoding, byte[] Body);
+
     private WebApplication? _site;
+    private readonly ConcurrentDictionary<string, ConcurrentQueue<Push>> _pushed = new();
 
     public string HostAndPort { get; private set; } = "";
+    public IReadOnlyCollection<Push> Pushed(string phone) => _pushed.TryGetValue(phone, out var arrived) ? arrived : [];
     public string Url(string path) => $"http://{HostAndPort}/{path}";
 
     public async Task StartAsync(int port)
@@ -27,6 +32,30 @@ public sealed class RecipeSite : IAsyncDisposable
         _site.MapGet("/about-us", () => Html("<title>About us</title><p>We love food.</p>"));
         _site.MapGet("/photo.svg", () => Results.Text(Photo, "image/svg+xml"));
         _site.MapGet("/moved", () => Results.Redirect("/lemon-chicken"));
+        // The private link of somebody's calendar, with something at 6:30 PM on this day of every week.
+        _site.MapGet("/calendar/{secret}/basic.ics", (string secret, DateOnly busy) => Results.Text($"""
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            UID:choir
+            SUMMARY:Choir with Kim
+            DTSTART:{busy.AddDays(-7000):yyyyMMdd}T183000Z
+            DTEND:{busy.AddDays(-7000):yyyyMMdd}T200000Z
+            RRULE:FREQ=WEEKLY
+            END:VEVENT
+            END:VCALENDAR
+            """, "text/calendar"));
+        _site.MapGet("/calendar/{secret}/breaks-off", (HttpContext visit) => visit.Abort());
+        // Where the maker of a phone takes in notifications for it.
+        _site.MapPost("/push/{phone}", async (string phone, HttpRequest request) =>
+        {
+            if (phone.StartsWith("gone")) return Results.StatusCode(StatusCodes.Status410Gone);
+            if (phone.StartsWith("refuses")) return Results.StatusCode(StatusCodes.Status403Forbidden);
+            using var body = new MemoryStream();
+            await request.Body.CopyToAsync(body);
+            _pushed.GetOrAdd(phone, _ => new()).Enqueue(new($"{request.Headers.Authorization}", $"{request.Headers.ContentEncoding}", body.ToArray()));
+            return Results.StatusCode(StatusCodes.Status201Created);
+        });
         // Sends the visitor wherever the test says, the way an attacker's page would.
         _site.MapGet("/send-to", (string address) => Results.Redirect(address));
         await _site.StartAsync();

@@ -21,7 +21,11 @@ public interface IMealWriter
 }
 
 /// <summary>What there is to know about the household for the week that starts on this Monday.</summary>
-public abstract record PlanRequest(DateOnly WeekStart, HouseholdProfile? Profile, IReadOnlyList<HouseholdMember> Members);
+public abstract record PlanRequest(DateOnly WeekStart, HouseholdProfile? Profile, IReadOnlyList<HouseholdMember> Members)
+{
+    /// <summary>The evenings with something in a calendar around dinner. Only the days: what it is, is nobody's business.</summary>
+    public IReadOnlyList<DateOnly> BusyEvenings { get; init; } = [];
+}
 
 /// <param name="Recent">Names of the meals to avoid repeating.</param>
 /// <param name="Saved">Names of the recipes the household has. A meal with one of these names uses that recipe.</param>
@@ -42,12 +46,13 @@ public sealed record WrittenWeek(WrittenMeal[] Meals, WrittenRecipe[]? ExtraReci
 /// <param name="Slot">The name of a <see cref="MealSlot"/>.</param>
 /// <param name="SourceUrl">The page the recipe really comes from. Its photo and times are read from there.</param>
 /// <param name="LeftoverOf">For leftovers, the name of the dinner they are from. They use its recipe, so they need none of their own.</param>
+/// <param name="Servings">How many people the ingredients are for, in one meal. The grocery list and the cooking screen make more of it for leftovers.</param>
 /// <param name="Keeps">The meal of a <see cref="WeekChange"/> this is, when nothing about it changes. It is left alone.</param>
 public sealed record WrittenMeal(string Date, string Slot, string Name, string? SourceUrl = null, string? LeftoverOf = null,
     bool IsEasyNight = false, int? PrepMinutes = null, int? CookMinutes = null, WrittenIngredient[]? Ingredients = null, string[]? Steps = null,
-    Guid? Keeps = null);
+    int? Servings = null, Guid? Keeps = null);
 
-public sealed record WrittenRecipe(string Name, string? SourceUrl, WrittenIngredient[]? Ingredients, string[]? Steps);
+public sealed record WrittenRecipe(string Name, string? SourceUrl, WrittenIngredient[]? Ingredients, string[]? Steps, int? Servings = null);
 
 /// <param name="Category">The name of an <see cref="ItemCategory"/>.</param>
 public sealed record WrittenIngredient(string Name, string? Amount, string Category);

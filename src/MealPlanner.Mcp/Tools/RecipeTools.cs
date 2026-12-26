@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
 
@@ -12,7 +13,7 @@ public static class RecipeTools
     public sealed record RecipeIngredientInput(string Name, string? Amount, string Category);
 
     [McpServerTool(Name = "search_recipes"), Description("Search the saved recipe library by name or tag. ALWAYS try this before searching the web — saved recipes are instant.")]
-    public static async Task<object> SearchRecipes(AppDbContext db,
+    public static async Task<object> SearchRecipes(AppDbContext db, IConfiguration settings,
         [Description("Text to match in the recipe name (optional)")] string? query = null,
         [Description("Tag to filter by, e.g. 'crockpot' (optional)")] string? tag = null)
     {
@@ -22,9 +23,15 @@ public static class RecipeTools
         if (!string.IsNullOrWhiteSpace(tag))
             q = q.Where(r => r.Tags.Contains(tag));
 
-        return await q.OrderByDescending(r => r.LastCookedAt)
-            .Select(r => new { id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, tags = r.Tags, r.TimesCooked })
-            .Take(50).ToListAsync();
+        var cooked = await db.CookedDaysAsync(KitchenClock.Today(settings[KitchenClock.Setting]));
+        return (await q.OrderBy(r => r.Name)
+                .Select(r => new { r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.Tags }).ToListAsync())
+            .Select(r => new
+            {
+                id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, tags = r.Tags,
+                timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
+            })
+            .OrderByDescending(r => r.lastCooked).Take(50);
     }
 
     [McpServerTool(Name = "get_recipe"), Description("Get a saved recipe's full ingredients and steps by id.")]
@@ -37,7 +44,7 @@ public static class RecipeTools
 
         return new
         {
-            r.Id, r.Name, r.Description, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb,
+            r.Id, r.Name, r.Description, r.SourceUrl, r.ImageUrl, r.PrepMinutes, r.CookMinutes, servings = r.DefaultServings, r.IsLowCarb,
             appliances = r.RequiredAppliances.ToString(),
             tags = r.Tags,
             ingredients = r.Ingredients.OrderBy(i => i.Order).Select(i => new { i.Name, i.Amount, category = i.Category.ToString(), i.Optional }),
@@ -56,7 +63,8 @@ public static class RecipeTools
         [Description("Unattended cook/bake time in minutes (0 if none)")] int cookMinutes = 0,
         [Description("Is this low-carb?")] bool isLowCarb = true,
         [Description("Primary protein for filtering (Chicken/Beef/Pork/Fish/Seafood/Turkey/Vegetarian/…); inferred from the recipe if omitted")] string? primaryProtein = null,
-        [Description("Tags, e.g. ['low-carb','crockpot']")] string[]? tags = null)
+        [Description("Tags, e.g. ['low-carb','crockpot']")] string[]? tags = null,
+        [Description("How many people the ingredient amounts are for, in one meal. The grocery list buys more or less of them by it")] int? servings = null)
     {
         var recipe = new Recipe
         {
@@ -66,6 +74,7 @@ public static class RecipeTools
             Origin = sourceUrl is null ? RecipeOrigin.Manual : RecipeOrigin.WebCaptured,
             PrepMinutes = prepMinutes,
             CookMinutes = cookMinutes,
+            DefaultServings = servings is >= 1 and <= 100 ? servings : null,
             IsLowCarb = isLowCarb,
             PrimaryProtein = string.IsNullOrWhiteSpace(primaryProtein)
                 ? ProteinClassifier.Infer(name, ingredients.Select(i => i.Name))
