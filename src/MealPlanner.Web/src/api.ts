@@ -177,12 +177,17 @@ export type RecipeSummary = {
   imageUrl?: string | null; photoUrl?: string | null   // from the recipe's page, and the household's own
   primaryProtein?: string | null; lastCooked?: string | null
   favoritedBy?: string[]
+  again?: string[]; notAgain?: string[]   // who said after a dinner that they would, or wouldn't, have it again
   nutrition?: Nutrition | null
   pageReadAt?: string | null   // when the app looked for nutrition on the recipe's page
   with?: string[]; usesUp?: string[]   // the ingredients that a search found, and the food under Use Up First that it needs
 }
 /** What one serving has, in kcal and grams. Null is what neither the recipe's page nor a person said. */
 export type Nutrition = { calories: number | null; carbs: number | null; fiber: number | null; protein: number | null; fat: number | null }
+export type Verdict = 'Again' | 'Fine' | 'NotAgain'
+/** A dinner that is over and that whoever is signed in was home for. `said` is null until they say something. */
+export type DinnerToRate = { mealId: string; recipeId: string; date: string; said: Verdict | null }
+export type Opinion = { memberId: string; name: string; isYou: boolean; verdict: Verdict | null }
 export type RecipeFilters = { query?: string; tag?: string; protein?: string; maxMinutes?: number; cookedFrom?: string; cookedTo?: string; favoritedBy?: string; useUp?: boolean }
 export type KitchenLink = { token: string | null; lanHost: string | null }
 // `key` is only there in the answer that made it.
@@ -355,6 +360,10 @@ export const api = {
   cookedDays: (id: string) => http<string[]>(`/recipes/${id}/cooked`),
   sayCooked: (id: string, date: string, cooked: boolean) =>
     http<string[]>(`/recipes/${id}/cooked/${date}`, { method: 'PUT', body: JSON.stringify({ cooked }) }),
+  howWasIt: (from: string, to: string) => http<DinnerToRate[]>(`/how-was-it?from=${from}&to=${to}`),
+  opinions: (recipeId: string) => http<Opinion[]>(`/recipes/${recipeId}/opinions`),
+  sayHowItWas: (recipeId: string, whose: string, verdict: Verdict | null) =>   // 'mine' or a member's id
+    http(`/recipes/${recipeId}/opinions/${whose}`, { method: 'PUT', body: JSON.stringify({ verdict }) }),
   foodWarnings: (from: string, to: string) => http<FoodWarnings>(`/food-warnings?from=${from}&to=${to}`),
   mealBatch: (mealId: string) => http<MealBatch>(`/meals/${mealId}/batch`),
   calendars: () => http<Calendars>('/calendars'),

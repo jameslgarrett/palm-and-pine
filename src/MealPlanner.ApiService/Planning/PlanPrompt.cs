@@ -58,9 +58,10 @@ public static class PlanPrompt
         if (week.Saved.Count > 0) sb.AppendLine($"Prefer reusing these saved recipes when they fit: {string.Join(", ", week.Saved)}.");
         if (week.Favorites.Count > 0)
         {
-            sb.AppendLine($"The family's favorites, the ones they haven't had for the longest first: {Favorites(week)}.");
+            sb.AppendLine($"The family's favorites, the ones they haven't had for the longest first: {Names(week.Favorites)}.");
             sb.AppendLine("Plan one or two of them, under exactly these names, on days when somebody whose favorite it is, is home. What people can't eat, easy nights and food to use up come first.");
         }
+        if (week.NotAgain.Count > 0) sb.AppendLine($"They had these and don't want them again: {Names(week.NotAgain)}. Plan none of them, and nothing very much like them, on a day when somebody named with it is home.");
     }
 
     private static void Describe(StringBuilder sb, WeekChange change)
@@ -76,7 +77,8 @@ public static class PlanPrompt
         if (p is not null && p.Dislikes.Count > 0) sb.AppendLine($"Still avoid: {string.Join(", ", p.Dislikes)}.");
         DescribeEvenings(sb, change);
         DescribeFood(sb, change);
-        if (change.Favorites.Count > 0) sb.AppendLine($"The family's favorites, for when the feedback asks for one, under exactly its name: {Favorites(change)}.");
+        if (change.Favorites.Count > 0) sb.AppendLine($"The family's favorites, for when the feedback asks for one, under exactly its name: {Names(change.Favorites)}.");
+        if (change.NotAgain.Count > 0) sb.AppendLine($"They don't want these again, so plan one only when the feedback asks for it: {Names(change.NotAgain)}.");
         var mc = MemberContext(change.Members, change.WeekStart);
         if (mc.Length > 0) sb.AppendLine(mc);
         DescribeGuests(sb, change);
@@ -118,7 +120,7 @@ public static class PlanPrompt
         }
     }
 
-    private static string Favorites(PlanRequest request) => string.Join("; ", request.Favorites.Select(f => $"{f.Recipe} ({string.Join(", ", f.Of)})"));
+    private static string Names(IReadOnlyList<Favorite> recipes) => string.Join("; ", recipes.Select(f => $"{f.Recipe} ({string.Join(", ", f.Of)})"));
 
     private static string Count(int n, string what) => n == 1 ? $"1 {what}" : $"{n} {what}s";
 

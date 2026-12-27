@@ -32,16 +32,16 @@ public sealed class WeekPlanner(
         await Report(report, "Checking who's home each day…");
         var recent = await db.MealPlanEntries.IgnoreQueryFilters().Where(e => e.TenantId == tenantId)
             .OrderByDescending(e => e.Date).Select(e => e.Recipe!.Name).Take(20).ToListAsync(ct);
-        var existingNames = await db.Recipes.IgnoreQueryFilters().Where(r => r.TenantId == tenantId)
+        var existingNames = await db.Recipes.IgnoreQueryFilters().Where(r => r.TenantId == tenantId && !db.RecipeOpinions.IgnoreQueryFilters().Any(o => o.RecipeId == r.Id && o.Verdict == Verdict.NotAgain))
             .Select(r => r.Name).Take(100).ToListAsync(ct);
 
         var busy = await BusyEveningsAsync(tenantId, weekStart, report, ct);
         var guests = await GuestsAsync(tenantId, weekStart, report, ct);
         var useUp = await UseUpAsync(tenantId, weekStart, report, ct);
-        var favorites = await FavoritesAsync(tenantId, except: recent, report, ct);
+        var (favorites, notAgain) = await OpinionsAsync(tenantId, except: recent, report, ct);
 
         await Report(report, $"Asking {writer.Name} to compose the week…");
-        var written = await WriteAsync(new NewWeek(weekStart, profile, members, recent, existingNames, instructions) { BusyEvenings = busy, Guests = guests, UseUp = useUp, Favorites = favorites }, report, ct);
+        var written = await WriteAsync(new NewWeek(weekStart, profile, members, recent, existingNames, instructions) { BusyEvenings = busy, Guests = guests, UseUp = useUp, Favorites = favorites, NotAgain = notAgain }, report, ct);
         await Report(report, "Saving meals & recipes…");
 
         var plan = new MealPlan { TenantId = tenantId, WeekStart = weekStart, Status = PlanStatus.Draft };
@@ -80,18 +80,25 @@ public sealed class WeekPlanner(
         return free;
     }
 
+    /// <summary>What the family would like to have again, by a heart or by what they said after a dinner, and what they wouldn't.</summary>
     /// <param name="except">What they just had. A new week doesn't repeat it, not even a favorite.</param>
-    private async Task<IReadOnlyList<Favorite>> FavoritesAsync(Guid tenantId, IReadOnlyList<string> except, Func<string, Task>? report, CancellationToken ct)
+    private async Task<(IReadOnlyList<Favorite> Favorites, IReadOnlyList<Favorite> NotAgain)> OpinionsAsync(Guid tenantId, IReadOnlyList<string> except, Func<string, Task>? report, CancellationToken ct)
     {
-        var hearts = await db.RecipeFavorites.IgnoreQueryFilters().Where(f => f.TenantId == tenantId && !except.Contains(f.Recipe!.Name))
-            .Select(f => new
-            {
-                f.RecipeId, Recipe = f.Recipe!.Name, Member = f.Member!.Name,
-                Last = db.MealPlanEntries.IgnoreQueryFilters().Where(e => e.RecipeId == f.RecipeId).Max(e => (DateOnly?)e.Date),
-            }).ToListAsync(ct);
-        if (hearts.Count > 0) await Report(report, "Looking at your favorites…");
-        return [.. hearts.GroupBy(h => (h.RecipeId, h.Recipe, h.Last)).OrderBy(r => r.Key.Last ?? DateOnly.MinValue).ThenBy(r => r.Key.Recipe)
-            .Take(30).Select(r => new Favorite(r.Key.Recipe, [.. r.Select(h => h.Member).Order()]))];
+        var hearts = await db.RecipeFavorites.IgnoreQueryFilters().Where(f => f.TenantId == tenantId)
+            .Select(f => new { f.RecipeId, Recipe = f.Recipe!.Name, Member = f.Member!.Name }).ToListAsync(ct);
+        var said = await db.RecipeOpinions.IgnoreQueryFilters().Where(o => o.TenantId == tenantId && o.Verdict != Verdict.Fine)
+            .Select(o => new { o.Verdict, What = new { o.RecipeId, Recipe = o.Recipe!.Name, Member = o.Member!.Name } }).ToListAsync(ct);
+        if (hearts.Count + said.Count > 0) await Report(report, "Looking at your favorites…");
+
+        var notAgain = said.Where(o => o.Verdict == Verdict.NotAgain).Select(o => o.What).ToLookup(o => (o.RecipeId, o.Recipe), o => o.Member);
+        var liked = hearts.Concat(said.Where(o => o.Verdict == Verdict.Again).Select(o => o.What)).Distinct()
+            .Where(o => !except.Contains(o.Recipe) && !notAgain.Contains((o.RecipeId, o.Recipe))).ToLookup(o => (o.RecipeId, o.Recipe), o => o.Member);
+        var ids = liked.Select(r => r.Key.RecipeId).ToList();
+        var last = await db.MealPlanEntries.IgnoreQueryFilters().Where(e => ids.Contains(e.RecipeId))
+            .GroupBy(e => e.RecipeId).Select(r => new { r.Key, Last = r.Max(e => e.Date) }).ToDictionaryAsync(r => r.Key, r => r.Last, ct);
+        return (
+            [.. liked.OrderBy(r => last.GetValueOrDefault(r.Key.RecipeId)).ThenBy(r => r.Key.Recipe).Take(30).Select(r => new Favorite(r.Key.Recipe, [.. r.Order()]))],
+            [.. notAgain.OrderBy(r => r.Key.Recipe).Take(50).Select(r => new Favorite(r.Key.Recipe, [.. r.Order()]))]);
     }
 
     /// <summary>Saves recipes that were found but didn't get a place this week (so the search isn't wasted).</summary>
@@ -152,10 +159,10 @@ public sealed class WeekPlanner(
         var busy = await BusyEveningsAsync(tenantId, plan.WeekStart, report, ct);
         var guests = await GuestsAsync(tenantId, plan.WeekStart, report, ct);
         var useUp = await UseUpAsync(tenantId, plan.WeekStart, report, ct);
-        var favorites = await FavoritesAsync(tenantId, except: [], report, ct);
+        var (favorites, notAgain) = await OpinionsAsync(tenantId, except: [], report, ct);
 
         await Report(report, $"Applying your changes with {writer.Name}…");
-        var written = await WriteAsync(new WeekChange(plan.WeekStart, profile, members, current, feedback) { BusyEvenings = busy, Guests = guests, UseUp = useUp, Favorites = favorites }, report, ct);
+        var written = await WriteAsync(new WeekChange(plan.WeekStart, profile, members, current, feedback) { BusyEvenings = busy, Guests = guests, UseUp = useUp, Favorites = favorites, NotAgain = notAgain }, report, ct);
         await Report(report, "Saving the updated week…");
 
         var existingEntries = await db.MealPlanEntries.IgnoreQueryFilters()

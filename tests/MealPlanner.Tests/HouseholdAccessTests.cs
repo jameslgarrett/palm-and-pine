@@ -245,8 +245,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         {
             "recipes", $"recipes/{data.Recipe}", $"plans/{data.Plan}", $"plans/week/{HouseholdData.Week}", $"plans/{data.Plan}/shopping-list",
             $"plans/{data.Plan}/revisions", $"plans/{data.Plan}/order", "plans/generation-status", "history", "members", "profile",
-            "needed-items", "regular-items", "spending", "inbox", "kitchen-link", "guests", $"guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", $"food-warnings?from={HouseholdData.Week}&to={HouseholdData.Week}", "use-up",
-            "bar", $"recipes/{data.Recipe}/pairings", "stores",
+            "needed-items", "regular-items", "spending", "inbox", "kitchen-link", "guests", $"guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", $"food-warnings?from={HouseholdData.Week}&to={HouseholdData.Week}", $"how-was-it?from={HouseholdData.Week}&to={HouseholdData.Week}", "use-up",
+            "bar", $"recipes/{data.Recipe}/pairings", $"recipes/{data.Recipe}/opinions", "stores",
         })
         {
             var answer = await client.GetAsync($"/api/{path}", Ct);
@@ -275,6 +275,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("GET", $"/api/recipes/{d.Recipe}/jsonld", null),
         ("GET", $"/api/recipes/{d.Recipe}/meals", null),
         ("GET", $"/api/recipes/{d.Recipe}/cooked", null),
+        ("GET", $"/api/recipes/{d.Recipe}/opinions", null),
+        ("GET", $"/api/how-was-it?from={HouseholdData.Week}&to={HouseholdData.Week}", null),
         ("GET", "/api/calendars", null),
         ("GET", "/api/guests", null),
         ("GET", $"/api/guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", null),
@@ -293,6 +295,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
 
         ("PUT", $"/api/recipes/{d.Recipe}", RecipeEditingTests.Recipe("Changed")),
         ("PUT", $"/api/recipes/{d.Recipe}/cooked/2026-01-05", new { cooked = true }),
+        ("PUT", $"/api/recipes/{d.Recipe}/opinions/mine", new { verdict = "Again" }),
+        ("PUT", $"/api/recipes/{d.Recipe}/opinions/{d.Member}", new { verdict = "Again" }),
         ("PUT", $"/api/recipes/{d.Recipe}/photo", "not a photo"),
         ("DELETE", $"/api/recipes/{d.Recipe}/photo", null),
         ("PUT", $"/api/plans/{d.Plan}/shopping-list/have", new { lineId = d.Line, alreadyHave = true }),
@@ -367,7 +371,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
                          from method in path.Value.EnumerateObject()
                          select (method.Name.ToUpperInvariant(), path.Name
                              .Replace("{weekStart}", HouseholdData.Week).Replace("{date}", HouseholdData.Week)
-                             .Replace("{id}", $"{Guid.NewGuid()}").Replace("{entryId}", $"{Guid.NewGuid()}")
+                             .Replace("{id}", $"{Guid.NewGuid()}").Replace("{entryId}", $"{Guid.NewGuid()}").Replace("{memberId}", $"{Guid.NewGuid()}")
                              .Replace("{name}", "2026-12-25T120000Z_1a2b3c4d.zip"))).ToList();
         Assert.True(addresses.Count > 40, $"Only {addresses.Count} addresses found.");
         Assert.DoesNotContain(addresses, a => a.Item2.Contains('{'));

@@ -23,7 +23,8 @@ Both also work where you [pick a week](planning.md#start-a-week) yourself, add a
 Each recipe says how often you [cooked it](#what-you-cooked), and when you last did.
 
 Tap the heart to make a recipe your favorite. Each person has their own, and the names show on the recipe. Claude
-[plans one or two favorites](planning.md#start-a-week) into each new week.
+[plans one or two favorites](planning.md#start-a-week) into each new week. After a dinner you can also [say how it was](planning.md#say-how-it-was):
+**Again: Alex** and **Not again: Robin** are on the recipe too.
 
 If recipes are missing their cooking times, or the app hasn't looked for their nutrition yet, **Fill In Missing Details** looks for
 both on the recipes' own web pages.

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { api, type EnrichResult } from '../api'
 import { FoodImage } from '../foodImage'
 import { fmtMins, TIME_OPTIONS, totalMins } from '../time'
+import { WhatTheySaid } from '../HowWasIt'
 import { Icon } from '../Icon'
 import { Chip, NoConnection, Note, Page, PopUp, SearchField } from '../ui'
 import { hostOf } from '../hostOf'
@@ -146,6 +147,7 @@ export default function Recipes() {
                   <WhyFound recipe={r} />
                   <div>{r.lastCooked ? `Cooked ${r.timesCooked}× · last ${parseIso(r.lastCooked).toLocaleDateString()}` : 'Not cooked yet'}</div>
                   {r.sourceUrl && <div className="truncate">{hostOf(r.sourceUrl)}</div>}
+                  <WhatTheySaid recipe={r} />
                   {r.favoritedBy && r.favoritedBy.length > 0 && (
                     <div className="flex items-center gap-1 text-pink"><Icon name="heart" filled className="size-3" />{r.favoritedBy.join(', ')}</div>
                   )}

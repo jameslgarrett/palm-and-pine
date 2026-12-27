@@ -12,7 +12,7 @@ public static class RecipeTools
 {
     public sealed record RecipeIngredientInput(string Name, string? Amount, string Category);
 
-    [McpServerTool(Name = "search_recipes"), Description("Search the saved recipe library by name, ingredient or tag. ALWAYS try this before searching the web — saved recipes are instant. favoriteOf names the family members whose favorite a recipe is, and matchingIngredients why a recipe was found whose name doesn't say it.")]
+    [McpServerTool(Name = "search_recipes"), Description("Search the saved recipe library by name, ingredient or tag. ALWAYS try this before searching the web — saved recipes are instant. favoriteOf names the family members whose favorite a recipe is, again and notAgain those who said after a dinner that they would or wouldn't have it again, and matchingIngredients why a recipe was found whose name doesn't say it.")]
     public static async Task<object> SearchRecipes(AppDbContext db, IConfiguration settings,
         [Description("Words that all have to be in the recipe's name or ingredients, such as 'spinach' or 'lemon chicken' (optional)")] string? query = null,
         [Description("Tag to filter by, e.g. 'crockpot' (optional)")] string? tag = null,
@@ -39,10 +39,12 @@ public static class RecipeTools
                 {
                     r.Id, r.Name, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.Nutrition, r.Tags,
                     favoriteOf = db.RecipeFavorites.Where(f => f.RecipeId == r.Id).Select(f => f.Member!.Name).OrderBy(name => name).ToList(),
+                    again = db.RecipeOpinions.Where(o => o.RecipeId == r.Id && o.Verdict == Verdict.Again).Select(o => o.Member!.Name).OrderBy(name => name).ToList(),
+                    notAgain = db.RecipeOpinions.Where(o => o.RecipeId == r.Id && o.Verdict == Verdict.NotAgain).Select(o => o.Member!.Name).OrderBy(name => name).ToList(),
                 }).ToListAsync())
             .Select(r => new
             {
-                id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, ownPhoto = r.PhotoUrl != null, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, nutritionPerServing = r.Nutrition, tags = r.Tags, r.favoriteOf, matchingIngredients = why.GetValueOrDefault(r.Id) ?? [],
+                id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, ownPhoto = r.PhotoUrl != null, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, nutritionPerServing = r.Nutrition, tags = r.Tags, r.favoriteOf, r.again, r.notAgain, matchingIngredients = why.GetValueOrDefault(r.Id) ?? [],
                 timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
             });
         // What is called like that comes before what only has it inside, or it could be beyond the 50.

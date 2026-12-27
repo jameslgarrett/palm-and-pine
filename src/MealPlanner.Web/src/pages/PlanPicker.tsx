@@ -4,6 +4,7 @@ import { api, type Member, type RecipeSummary } from '../api'
 import { FoodImage } from '../foodImage'
 import { fmtMins, TIME_OPTIONS, totalMins } from '../time'
 import { addDays, iso, parseIso, thisWeek, weekRange } from '../dates'
+import { WhatTheySaid } from '../HowWasIt'
 import { Icon } from '../Icon'
 import { bySlot, SLOTS, type Slot } from '../slots'
 import { NoConnection, Note, Page, PopUp, Problem, SearchField, Segmented } from '../ui'
@@ -116,6 +117,7 @@ export default function PlanPicker() {
             <div className="p-3">
               <div className="text-subhead font-semibold">{r.name}</div>
               <div className="text-footnote text-secondary">{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}<WhyFound recipe={r} /></div>
+              <WhatTheySaid recipe={r} />
               <NotFor warnings={notFor(r.id, activeDay, slot)} dislikesToo />
               <span className="sr-only">Add to {activeName} {slot}</span>
             </div>

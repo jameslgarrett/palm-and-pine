@@ -141,6 +141,7 @@ app.MapShopping();
 app.MapStores();
 app.MapRegularItems();
 app.MapSpending();
+app.MapOpinions();
 
 // Links that let a family member's account into the household.
 app.MapInvitations();

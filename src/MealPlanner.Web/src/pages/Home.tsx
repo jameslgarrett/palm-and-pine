@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, HttpError, type EarlierWeek, type FoodWarnings, type GuestsAtDinner, type Plan, type PlanEntry, type PlanRevision } from '../api'
+import { api, HttpError, type DinnerToRate, type EarlierWeek, type FoodWarnings, type GuestsAtDinner, type Plan, type PlanEntry, type PlanRevision, type Verdict } from '../api'
 import { addDays, dayLabel, iso, nextWeek, parseIso, thisWeek, today, weekRange } from '../dates'
 import { FoodImage } from '../foodImage'
+import { HowWasIt } from '../HowWasIt'
 import { ChangeDay } from '../ChangeDay'
 import { fmtMins, totalMins } from '../time'
 import { Icon } from '../Icon'
@@ -26,6 +27,7 @@ export default function Home() {
   const [revisions, setRevisions] = useState<PlanRevision[]>([])
   const [company, setCompany] = useState<GuestsAtDinner[]>([])   // who comes for dinner this week
   const [warnings, setWarnings] = useState<FoodWarnings>()   // and who at the table can't eat a meal
+  const [eaten, setEaten] = useState<DinnerToRate[]>([])   // the dinners to ask "How was it?" about
   const [earlier, setEarlier] = useState<EarlierWeek[]>([])   // weeks to repeat, only while this one has no plan
   const [repeating, setRepeating] = useState(false)
   const [changing, setChanging] = useState('')   // the day whose meals are being changed
@@ -53,9 +55,10 @@ export default function Home() {
       const r = p ? await api.planRevisions(p.id).catch(() => []) : []
       const e = p ? [] : await api.earlierWeeks(week).catch(() => [])
       const sunday = iso(addDays(parseIso(week), 6))
-      const [g, w] = await Promise.all([api.guestsAtDinner(week, sunday).catch(() => []), p ? api.foodWarnings(week, sunday).catch(() => undefined) : undefined])
+      const [g, w, h] = await Promise.all([api.guestsAtDinner(week, sunday).catch(() => []), p ? api.foodWarnings(week, sunday).catch(() => undefined) : undefined,
+        p ? api.howWasIt(week, sunday).catch(() => []) : []])
       if (ignore) return
-      setPlan(p); setRevisions(r); setEarlier(e); setCompany(g); setWarnings(w); setUnreachable(noAnswer); setLoaded(wanted)   // together, so the page never mixes two weeks
+      setPlan(p); setRevisions(r); setEarlier(e); setCompany(g); setWarnings(w); setEaten(h); setUnreachable(noAnswer); setLoaded(wanted)   // together, so the page never mixes two weeks
     }
     load()
     return () => { ignore = true }
@@ -156,7 +159,8 @@ export default function Home() {
             {Array.from({ length: 7 }, (_, i) => iso(addDays(parseIso(week), i))).map((date) => (
               <DayCard key={date} date={date} entries={plan.entries.filter((e) => e.date === date)} busy={busy || reloading} working={gen.active}
                 guests={company.find((c) => c.date === date)?.names ?? []}
-                warnings={warnings} problem={problemAt(date)} diningOut={(plan.diningOutDates ?? []).includes(date)} onDiningOut={(on) => toggleDiningOut(date, on)} onChange={() => setChanging(date)} />
+                warnings={warnings} problem={problemAt(date)} eaten={eaten} onSaid={(recipeId, said) => setEaten((all) => all.map((d) => d.recipeId === recipeId ? { ...d, said } : d))}
+                diningOut={(plan.diningOutDates ?? []).includes(date)} onDiningOut={(on) => toggleDiningOut(date, on)} onChange={() => setChanging(date)} />
             ))}
           </div>
 
@@ -255,8 +259,9 @@ function entryMeta(e: PlanEntry) {
   return [e.slot === 'Dinner' && e.isEasyNight && 'Easy night', e.isLeftover ? 'Leftovers' : e.recipe && totalMins(e.recipe) > 0 && fmtMins(totalMins(e.recipe))].filter(Boolean).join(' · ')
 }
 
-function DayCard({ date, entries, guests, warnings, problem, diningOut, busy, working, onDiningOut, onChange }: {
-  date: string; entries: PlanEntry[]; guests: string[]; warnings?: FoodWarnings; problem: string; diningOut: boolean; busy: boolean; working: boolean; onDiningOut: (on: boolean) => void; onChange: () => void
+function DayCard({ date, entries, guests, warnings, eaten, problem, diningOut, busy, working, onSaid, onDiningOut, onChange }: {
+  date: string; entries: PlanEntry[]; guests: string[]; warnings?: FoodWarnings; eaten: DinnerToRate[]; problem: string; diningOut: boolean; busy: boolean; working: boolean
+  onSaid: (recipeId: string, said: Verdict | null) => void; onDiningOut: (on: boolean) => void; onChange: () => void
 }) {
   const label = dayLabel(date)
   const isToday = date === today()
@@ -264,6 +269,10 @@ function DayCard({ date, entries, guests, warnings, problem, diningOut, busy, wo
   const dinner = meals.find((e) => e.slot === 'Dinner') ?? meals[0]
   const others = meals.filter((e) => e !== dinner)
   const notFor = (e: PlanEntry) => <NotFor warnings={warningsFor(warnings, e.recipeId, date, e.slot)} />
+  const ask = (e: PlanEntry) => {
+    const rated = eaten.find((d) => d.mealId === e.id)
+    return rated && <HowWasIt recipeId={e.recipeId} name={e.recipe?.name ?? 'dinner'} said={rated.said} onSaid={(said) => onSaid(e.recipeId, said)} />
+  }
   const dinnerIsNotFor = dinner && warningsFor(warnings, dinner.recipeId, date, dinner.slot).some((w) => w.cantEat)
 
   return (
@@ -292,15 +301,19 @@ function DayCard({ date, entries, guests, warnings, problem, diningOut, busy, wo
         </Link>
       )}
       {dinnerIsNotFor && <div className="px-4 py-2.5">{notFor(dinner)}</div>}
+      {dinner && ask(dinner)}
       {others.map((e) => (
-        <Link key={e.id} to={`/cook/${e.recipeId}?meal=${e.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2">
-          <span className="min-w-0 flex-1">
-            <span className="block text-subhead font-medium">{e.recipe?.name}</span>
-            <span className="block text-footnote text-secondary">{[e.slot, entryMeta(e)].filter(Boolean).join(' · ')}</span>
-            {notFor(e)}
-          </span>
-          <Icon name="right" className="size-4 text-secondary" />
-        </Link>
+        <Fragment key={e.id}>
+          <Link to={`/cook/${e.recipeId}?meal=${e.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block text-subhead font-medium">{e.recipe?.name}</span>
+              <span className="block text-footnote text-secondary">{[e.slot, entryMeta(e)].filter(Boolean).join(' · ')}</span>
+              {notFor(e)}
+            </span>
+            <Icon name="right" className="size-4 text-secondary" />
+          </Link>
+          {ask(e)}
+        </Fragment>
       ))}
       <div className="flex divide-x divide-line text-subhead print:hidden">
         {!diningOut && (
