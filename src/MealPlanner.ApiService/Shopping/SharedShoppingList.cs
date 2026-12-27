@@ -139,11 +139,11 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
         if (!found || removed) return found;
 
         // The plan may not need it any more. Whoever puts it back wants it anyway, just as if they had typed it.
-        if ((await ApiEndpoints.GetOrBuildShoppingListAsync(db, planId, rebuild: false))?.lines.Exists(l => l.Id == lineId) == false)
+        if ((await WeekShoppingList.GetOrBuildAsync(db, planId, rebuild: false))?.lines.Exists(l => l.Id == lineId) == false)
         {
             db.PlanSuggestions.Add(new() { MealPlanId = planId, Type = SuggestionType.AddItem, Text = name });
             await db.SaveChangesAsync();
-            await ApiEndpoints.GetOrBuildShoppingListAsync(db, planId, rebuild: false);
+            await WeekShoppingList.GetOrBuildAsync(db, planId, rebuild: false);
             updates.Changed(planId);
         }
         return true;
@@ -175,7 +175,7 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
             await db.SaveChangesAsync();
         });
         // Only the recipe knows where an item goes that its name says nothing about.
-        if (found) await ApiEndpoints.GetOrBuildShoppingListAsync(db, planId, rebuild: false);
+        if (found) await WeekShoppingList.GetOrBuildAsync(db, planId, rebuild: false);
         return found;
     }
 
@@ -183,7 +183,7 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
     private async Task<bool> ChangeAsync(Guid planId, Guid[] lineIds, Func<List<Guid>, DateTimeOffset, Task> change, bool removedToo = false)
     {
         // Not while the list is made again: that copies who gets what from the old list, and would miss this.
-        await ApiEndpoints.BuildingList.WaitAsync();
+        await WeekShoppingList.Building.WaitAsync();
         try
         {
             var ids = await db.ShoppingListLines.Where(l => lineIds.Contains(l.Id) && l.ShoppingList!.MealPlanId == planId && (removedToo || l.RemovedAt == null))
@@ -191,7 +191,7 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
             if (ids.Count == 0) return false;
             await change(ids, DateTimeOffset.UtcNow);
         }
-        finally { ApiEndpoints.BuildingList.Release(); }
+        finally { WeekShoppingList.Building.Release(); }
         updates.Changed(planId);
         return true;
     }
@@ -213,7 +213,7 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
                 // Look also when nobody said that something changed: Redis doesn't repeat a message that was lost, and Claude
                 // Desktop, shortcuts and edited recipes change lists without telling.
                 db.ChangeTracker.Clear();   // open for as long as the page is, and would otherwise go by what it read before
-                await ApiEndpoints.GetOrBuildShoppingListAsync(db, planId, rebuild: false);
+                await WeekShoppingList.GetOrBuildAsync(db, planId, rebuild: false);
                 var list = await ReadAsync(planId, userId);
                 var now = JsonSerializer.Serialize(new { list?.Grouped, list?.Removed });
                 yield return list is null || now == sent ? new(null, "ping") : new(list, "list");

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api, type OrderRun, type Plan, type ShoppingList } from '../api'
 import { Spinner } from '../Spinner'
-import { weekRange } from '../dates'
+import { daysUntil, weekRange } from '../dates'
 import { Icon } from '../Icon'
 import { Group, Note, Page, Placeholder } from '../ui'
 import { zoneLabel } from '../zones'
@@ -83,7 +83,7 @@ export default function ReadyToOrder() {
   const toBuy = allItems.filter((i) => !i.alreadyHave).length
   const have = allItems.length - toBuy
   // Only order ~1 week out — buying further ahead causes food waste.
-  const daysOut = Math.round((new Date(plan.weekStart + 'T00:00:00').getTime() - Date.now()) / 86400000)
+  const daysOut = daysUntil(plan.weekStart)
   const orderable = daysOut <= 8
 
   return (

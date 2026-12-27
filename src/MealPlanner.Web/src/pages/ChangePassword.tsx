@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { changePassword } from '../api'
-import { useAuth } from '../auth'
+import { useAuth } from '../useAuth'
 import { PASSWORD_RULES, refusalText } from '../passwords'
 import { Spinner } from '../Spinner'
 import { Group } from '../ui'

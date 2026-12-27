@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import { dayLabel, iso } from './dates'
+import { dayLabel, today } from './dates'
 import { Icon } from './Icon'
 import { Group } from './ui'
 import { useAnswer } from './useAnswer'
@@ -9,9 +9,9 @@ const FEW = 3
 
 /** The days a recipe was cooked. Planned meals count by themselves; this is for what went differently. */
 export function CookedDays({ recipeId }: { recipeId: string }) {
-  const today = iso(new Date())
+  const now = today()
   const [days, show] = useAnswer<string[] | null>(null)   // the latest first
-  const [day, setDay] = useState(today)
+  const [day, setDay] = useState(now)
   const [showAll, setShowAll] = useState(false)
   const [error, setError] = useState('')
 
@@ -24,7 +24,7 @@ export function CookedDays({ recipeId }: { recipeId: string }) {
   }
 
   if (!days) return null
-  const label = (d: string) => dayLabel(d) + (d.slice(0, 4) === today.slice(0, 4) ? '' : `, ${d.slice(0, 4)}`)
+  const label = (d: string) => dayLabel(d) + (d.slice(0, 4) === now.slice(0, 4) ? '' : `, ${d.slice(0, 4)}`)
   return (
     <Group title={days.length === 0 ? 'Not Cooked Yet' : `Cooked ${days.length === 1 ? 'Once' : `${days.length} Times`}`}
       footer="A planned meal counts once its day is over. If you ate something else that day, remove it here.">
@@ -38,7 +38,7 @@ export function CookedDays({ recipeId }: { recipeId: string }) {
         <button type="button" onClick={() => setShowAll(true)} className="flex min-h-11 w-full items-center px-4 text-tint">Show All</button>
       )}
       <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-        <input type="date" aria-label="Day you cooked it" value={day} max={today} onChange={(e) => setDay(e.target.value)} className="field w-auto rounded-full" />
+        <input type="date" aria-label="Day you cooked it" value={day} max={now} onChange={(e) => setDay(e.target.value)} className="field w-auto rounded-full" />
         <button type="button" onClick={() => say(day, true)} disabled={!day || days.includes(day)} className="btn px-3 text-tint">We Cooked It</button>
       </div>
       {error && <p role="alert" className="px-4 py-3 text-subhead text-red">{error}</p>}

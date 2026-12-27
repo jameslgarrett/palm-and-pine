@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { login, register, ssoProviders } from '../api'
-import { useAuth } from '../auth'
+import { useAuth } from '../useAuth'
 import { PASSWORD_RULES, refusalText } from '../passwords'
 
 export default function Login() {

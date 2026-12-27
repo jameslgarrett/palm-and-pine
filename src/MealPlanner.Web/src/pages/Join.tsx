@@ -1,15 +1,30 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, setActiveTenant, type Invitation } from '../api'
-import { useAuth } from '../auth'
+import { useAuth } from '../useAuth'
 import { Segmented } from '../ui'
 import { SignInForm } from './Login'
 
 /** Where an invitation link leads: sign in or make an account, see what the invitation is for, and join. */
 export default function Join() {
-  const { authed, email, signOut } = useAuth()
+  const { authed } = useAuth()
+  const [newAccount, setNewAccount] = useState(true)
+  if (authed) return <OpenInvitation />
+  return (
+    <Screen title="You’re Invited">
+      <p className="text-center text-secondary">Someone wants to plan meals and shop with you in Palm &amp; Pine. First, sign in or create your account.</p>
+      <div className="text-center">
+        <Segmented label="Account" value={newAccount ? 'new' : 'existing'} onChange={(v) => setNewAccount(v === 'new')}
+          options={[{ value: 'new', label: 'New Account' }, { value: 'existing', label: 'I Have One' }]} />
+      </div>
+      <SignInForm key={String(newAccount)} newAccount={newAccount} />
+    </Screen>
+  )
+}
+
+function OpenInvitation() {
+  const { email, signOut } = useAuth()
   // The secret comes after the #, which browsers send to no server, so it is in no log.
   const token = window.location.hash.slice(1)
-  const [newAccount, setNewAccount] = useState(true)
   const [invitation, setInvitation] = useState<Invitation | null>(null)
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
@@ -21,11 +36,10 @@ export default function Join() {
   }
 
   useEffect(() => {
-    if (!authed) { setInvitation(null); setProblem(''); return }
     let current = true
     api.openInvitation(token).then((i) => { if (current) setInvitation(i) }).catch((e) => { if (current) explain(e) })
     return () => { current = false }
-  }, [authed, token])
+  }, [token])
 
   /** Opens the app from the start, so that everything loads for the household that was just joined. */
   function openApp() { window.location.replace('/') }
@@ -38,17 +52,6 @@ export default function Join() {
       openApp()
     } catch (e) { explain(e); setBusy(false) }
   }
-
-  if (!authed) return (
-    <Screen title="You’re Invited">
-      <p className="text-center text-secondary">Someone wants to plan meals and shop with you in Palm &amp; Pine. First, sign in or create your account.</p>
-      <div className="text-center">
-        <Segmented label="Account" value={newAccount ? 'new' : 'existing'} onChange={(v) => setNewAccount(v === 'new')}
-          options={[{ value: 'new', label: 'New Account' }, { value: 'existing', label: 'I Have One' }]} />
-      </div>
-      <SignInForm key={String(newAccount)} newAccount={newAccount} />
-    </Screen>
-  )
 
   if (problem) return (
     <Screen title="Can’t Join">

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useAuth } from '../auth'
+import { useAuth } from '../useAuth'
 import { Icon } from '../Icon'
 import { keptLists } from '../keptGroceries'
 

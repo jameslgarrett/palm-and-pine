@@ -1,19 +1,8 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, getActiveTenant } from './api'
 import { GenerationPopup, PlanningFailed } from './GenerationPopup'
 import { Spinner } from './Spinner'
-
-// App-wide "Claude is working" state. A single household job runs at a time (enforced server-side).
-// The popup re-shows on every page load / refresh while a job runs, so it can never be lost.
-type GenState = {
-  active: boolean
-  title: string
-  progress: string[]
-  completedAt: number          // bumps each time a job finishes — pages watch this to reload
-  begin: (title: string, giveBack: () => void) => void   // giveBack puts what was typed back, to try again after a failure
-}
-const Ctx = createContext<GenState | null>(null)
-export const useGeneration = () => useContext(Ctx)!
+import { GenerationContext } from './useGeneration'
 
 // The household this browser is waiting for. A phone may drop the page while Claude works, and then has to say afterwards
 // how it went. Others in the household didn't ask for anything, so they aren't told.
@@ -65,7 +54,7 @@ export function GenerationProvider({ children }: { children: ReactNode }) {
   function begin(t: string, giveBack: () => void) { giveBackRef.current = giveBack; setTitle(t); setProgress([]); follow() }
 
   return (
-    <Ctx.Provider value={{ active, title, progress, completedAt, begin }}>
+    <GenerationContext.Provider value={{ active, title, progress, completedAt, begin }}>
       {children}
       {active && open && <GenerationPopup title={title} lines={progress} onDismiss={() => setOpen(false)} />}
       {failed && <PlanningFailed onClose={closeFailed} />}
@@ -75,6 +64,6 @@ export function GenerationProvider({ children }: { children: ReactNode }) {
           <Spinner className="size-4 text-tint" /> Working… Tap to View
         </button>
       )}
-    </Ctx.Provider>
+    </GenerationContext.Provider>
   )
 }

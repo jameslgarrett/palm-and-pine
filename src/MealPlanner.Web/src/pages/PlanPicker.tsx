@@ -25,7 +25,8 @@ export default function PlanPicker() {
   const [members, setMembers] = useState<Member[]>([])
   const [items, setItems] = useState<RecipeSummary[]>([])
 
-  const [activeDay, setActiveDay] = useState(days[0])
+  const [chosenDay, setActiveDay] = useState(days[0])
+  const activeDay = days.includes(chosenDay) ? chosenDay : days[0]   // another week starts on its Monday
   const [slot, setSlot] = useState<Slot>('Dinner')
   // chosen meals keyed by `${date}|${slot}` -> recipe
   const [chosen, setChosen] = useState<Record<string, RecipeSummary>>({})
@@ -35,7 +36,6 @@ export default function PlanPicker() {
     api.recipeProteins().then(setProteins).catch(() => {})
     api.members().then(setMembers).catch(() => {})
   }, [])
-  useEffect(() => { setActiveDay(days[0]) }, [days])
 
   useEffect(() => {
     let ignore = false   // set when the search changes, so that a late answer doesn't replace the new one's
