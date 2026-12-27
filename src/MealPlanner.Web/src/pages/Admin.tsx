@@ -3,26 +3,27 @@ import { api, type ApplianceItem } from '../api'
 import { Backups } from '../Backups'
 import { Icon } from '../Icon'
 import { PasswordLinks } from '../PasswordLinks'
+import { isUnreachable } from '../offline'
 import { Group, Page, Placeholder } from '../ui'
 import { useAnswer } from '../useAnswer'
+import { useAuth } from '../useAuth'
 
 // Master-admin area — platform-wide catalogs, role-gated (not the per-household settings page).
 export default function Admin() {
-  const [allowed, setAllowed] = useState<boolean | null>(null)
-  const [catalog, show] = useAnswer<ApplianceItem[]>([])
+  const { email, isAdmin, loadFailed } = useAuth()
+  const [catalog, show] = useAnswer<ApplianceItem[] | null>(null)
   const [newApp, setNewApp] = useState('')
   const [err, setErr] = useState('')
 
   const loadCatalog = useCallback(() => show(api.appliances()), [show])
 
   useEffect(() => {
-    api.me()
-      .then((m) => { setAllowed(m.isAdmin); if (m.isAdmin) loadCatalog() })
-      .catch(() => setAllowed(false))
-  }, [loadCatalog])
+    if (isAdmin) loadCatalog().catch(() => setErr('Could not load the appliances. Reload this page to try again.'))
+  }, [isAdmin, loadCatalog])
 
-  if (allowed === null) return <Placeholder title="Master Admin">Loading…</Placeholder>
-  if (!allowed) return <Placeholder title="Master Admin">You don’t have access to this area.</Placeholder>
+  // The email is there once the account has loaded. When that fails, the page says so above this, with a button to try again.
+  if (!email) return <Placeholder title="Master Admin">{loadFailed ? '' : 'Loading…'}</Placeholder>
+  if (!isAdmin) return <Placeholder title="Master Admin">You don’t have access to this area.</Placeholder>
 
   async function purgeImageless(force: boolean) {
     const msg = force
@@ -41,7 +42,7 @@ export default function Admin() {
     if (!name) return
     setErr('')
     try { await api.addAppliance(name); setNewApp(''); await loadCatalog() }
-    catch { setErr('Could not add (duplicate or not permitted).') }
+    catch (e) { setErr(isUnreachable(e) ? 'Could not add it. Please try again.' : 'Could not add (duplicate or not permitted).') }
   }
   async function remove(id: string) {
     setErr('')
@@ -53,13 +54,13 @@ export default function Admin() {
     <Page title="Master Admin" subtitle="Settings for every household. Only administrators see this.">
       <Group title="Appliance Catalog" footer="The appliances every household can choose from in its settings.">
         <div className="flex flex-wrap gap-2 p-4">
-          {catalog.map((a) => (
+          {catalog?.map((a) => (
             <span key={a.id} className="inline-flex items-center rounded-full bg-fill pl-4 text-subhead">
               {a.name}
               <button type="button" onClick={() => remove(a.id)} aria-label={`Remove ${a.name}`} className="icon-btn text-secondary"><Icon name="x" className="size-4" /></button>
             </span>
           ))}
-          {catalog.length === 0 && <span className="text-subhead text-secondary">The catalog is empty.</span>}
+          {catalog?.length === 0 && <span className="text-subhead text-secondary">The catalog is empty.</span>}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); addAppliance() }} className="flex gap-2 p-4">
           <input value={newApp} onChange={(e) => setNewApp(e.target.value)} placeholder="Sous vide" aria-label="New appliance" className="field min-w-0 flex-1 rounded-full" />

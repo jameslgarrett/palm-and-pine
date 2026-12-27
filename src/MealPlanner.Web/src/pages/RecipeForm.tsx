@@ -5,8 +5,9 @@ import { DeleteRecipeSheet } from '../DeleteRecipeSheet'
 import { hostOf } from '../hostOf'
 import { Icon } from '../Icon'
 import { NUTRITION } from '../nutrition'
+import { isUnreachable } from '../offline'
 import { RecipePhotoField } from '../RecipePhotoField'
-import { Group, Page, Placeholder, PopUp } from '../ui'
+import { Group, NoConnection, Page, Placeholder, PopUp } from '../ui'
 import { ZONES, zoneLabel } from '../zones'
 
 // What a field holds while someone types; numbers stay text until the recipe is saved.
@@ -60,6 +61,8 @@ export default function RecipeForm() {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
+  const [unreachable, setUnreachable] = useState(false)
+  const [tries, setTries] = useState(0)
   const [opened, setOpened] = useState(form)   // to notice changes
   const leaving = useRef(false)
 
@@ -72,9 +75,12 @@ export default function RecipeForm() {
       setForm(saved); setOpened(saved)
       setLinks({ sourceUrl: r.sourceUrl ?? null, imageUrl: r.imageUrl ?? null })
       setSavedPhoto(r.photoUrl ?? null)
-    }).catch(() => setError('This recipe could not be opened. It may have been deleted.'))
+    }).catch((e) => {
+      if (!current) return
+      if (isUnreachable(e)) setUnreachable(true); else setError('This recipe could not be opened. It may have been deleted.')
+    })
     return () => { current = false }
-  }, [id])
+  }, [id, tries])
 
   // A recipe read from a link looks finished, but is not saved yet either.
   const unsaved = form !== opened || photo !== null || (!!page?.recipe && !newId)
@@ -96,6 +102,11 @@ export default function RecipeForm() {
   }, [photo])
 
   const title = id ? 'Edit Recipe' : 'New Recipe'
+  if (!form && unreachable) return (
+    <Page title={title}>
+      <NoConnection onTryAgain={() => { setUnreachable(false); setTries((n) => n + 1) }}>Without one, only your grocery list works.</NoConnection>
+    </Page>
+  )
   if (!form) return <Placeholder title={title}>{error || 'Loading…'}</Placeholder>
 
   const change = (part: Partial<Form>) => setForm({ ...form, ...part })

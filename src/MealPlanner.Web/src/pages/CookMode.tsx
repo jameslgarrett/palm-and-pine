@@ -13,7 +13,8 @@ import { ToDrink } from '../ToDrink'
 import { Icon } from '../Icon'
 import { nutritionText } from '../nutrition'
 import { PerServing } from '../PerServing'
-import { Group, Note, Segmented } from '../ui'
+import { ifRefused } from '../offline'
+import { Group, NoConnection, Note, Page, Segmented } from '../ui'
 import { zoneLabel } from '../zones'
 import { hostOf } from '../hostOf'
 
@@ -25,7 +26,8 @@ export default function CookMode() {
   const nav = useNavigate()
   const ingredientsRef = useRef<HTMLDivElement>(null)
   const [r, setR] = useState<Recipe | null>(null)
-  const [missing, setMissing] = useState(false)
+  const [problem, setProblem] = useState<'missing' | 'unreachable' | null>(null)
+  const [tries, setTries] = useState(0)
   const [idx, setIdx] = useState(0) // 0 = overview; 1..N = steps
   const [batch, setBatch] = useState<MealBatch | null>(null)
   const [chosenScale, setScale] = useState<number | null>(null)
@@ -34,17 +36,20 @@ export default function CookMode() {
 
   useEffect(() => {
     if (!id) return
-    api.recipe(id).then(setR).catch(() => setMissing(true))
+    // The grocery list buys for the people who are home and for leftovers, so cook that much. For no meal, or one that is off the plan: as written.
+    Promise.all([api.recipe(id).catch(ifRefused), mealId ? api.mealBatch(mealId).catch(ifRefused) : undefined]).then(
+      ([recipe, amounts]) => { setR(recipe ?? null); setBatch(amounts ?? null); setProblem(recipe ? null : 'missing') },
+      () => setProblem('unreachable'))
     // Recipe data for Safari's own cooking view on Apple HomeView; the page works the same without it.
     api.recipeJsonLd(id).then((d) => setJsonLd(JSON.stringify(d))).catch(() => setJsonLd(''))
-  }, [id])
+  }, [id, mealId, tries])
 
-  useEffect(() => {
-    // The grocery list buys for the people who are home and for leftovers, so cook that much. Without it: as written.
-    if (mealId) api.mealBatch(mealId).then(setBatch).catch(() => setBatch(null))
-  }, [mealId])
-
-  if (!r) return <Note>{missing ? 'This recipe could not be opened. It may have been deleted.' : 'Loading…'}</Note>
+  if (!r && problem === 'unreachable') return (
+    <Page title="Recipe">
+      <NoConnection onTryAgain={() => { setProblem(null); setTries((n) => n + 1) }}>Without one, only your grocery list works.</NoConnection>
+    </Page>
+  )
+  if (!r) return <Note>{problem ? 'This recipe could not be opened. It may have been deleted.' : 'Loading…'}</Note>
 
   const steps = [...r.steps].sort((a, b) => a.order - b.order)
   const byCategory = r.ingredients.reduce<Record<string, Ingredient[]>>((acc, i) => {

@@ -6,8 +6,9 @@ import { fmtMins, TIME_OPTIONS, totalMins } from '../time'
 import { addDays, iso, parseIso, thisWeek, weekRange } from '../dates'
 import { Icon } from '../Icon'
 import { bySlot, SLOTS, type Slot } from '../slots'
-import { Note, Page, PopUp, Problem, SearchField, Segmented } from '../ui'
+import { NoConnection, Note, Page, PopUp, Problem, SearchField, Segmented } from '../ui'
 import { SEARCH_RECIPES, UseUpChip, WhyFound } from '../recipeSearch'
+import { useRecipeSearch } from '../useRecipes'
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 export default function PlanPicker() {
@@ -21,9 +22,10 @@ export default function PlanPicker() {
   const [maxMinutes, setMaxMinutes] = useState(0)
   const [favBy, setFavBy] = useState('')        // member id
   const [useUp, setUseUp] = useState(false)
-  const [proteins, setProteins] = useState<string[]>([])
   const [members, setMembers] = useState<Member[]>([])
-  const [items, setItems] = useState<RecipeSummary[]>([])
+  const { found: items, unreachable, proteins, tries, again } = useRecipeSearch({
+    query: q || undefined, protein: protein || undefined, maxMinutes: maxMinutes || undefined, favoritedBy: favBy || undefined, useUp,
+  })
 
   const [chosenDay, setActiveDay] = useState(days[0])
   const activeDay = days.includes(chosenDay) ? chosenDay : days[0]   // another week starts on its Monday
@@ -33,20 +35,7 @@ export default function PlanPicker() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    api.recipeProteins().then(setProteins).catch(() => {})
-    api.members().then(setMembers).catch(() => {})
-  }, [])
-
-  useEffect(() => {
-    let ignore = false   // set when the search changes, so that a late answer doesn't replace the new one's
-    const t = setTimeout(() => {
-      api.recipes({ query: q || undefined, protein: protein || undefined, maxMinutes: maxMinutes || undefined, favoritedBy: favBy || undefined, useUp })
-        .catch(() => [])
-        .then((found) => { if (!ignore) setItems(found) })
-    }, 200)
-    return () => { ignore = true; clearTimeout(t) }
-  }, [q, protein, maxMinutes, favBy, useUp])
+  useEffect(() => { api.members().then(setMembers).catch(() => {}) }, [tries])
 
   function assign(r: RecipeSummary) {
     setChosen((prev) => ({ ...prev, [`${activeDay}|${slot}`]: r }))
@@ -116,7 +105,7 @@ export default function PlanPicker() {
 
       {/* Recipe grid */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        {items.map((r) => (
+        {items?.map((r) => (
           <button key={r.id} type="button" onClick={() => assign(r)} className="card relative flex flex-col overflow-hidden text-left">
             <FoodImage recipe={r} className="h-32" emojiClass="text-6xl" />
             <span className="icon-btn glass absolute top-2 right-2 size-9 text-tint"><Icon name="plus" /></span>
@@ -128,7 +117,9 @@ export default function PlanPicker() {
           </button>
         ))}
       </div>
-      {items.length === 0 && <Note>No recipes match. Try adjusting the filters.</Note>}
+      {unreachable ? <NoConnection onTryAgain={again}>Without one, there are no recipes to choose from.</NoConnection>
+        : !items ? <Note>Loading…</Note>
+        : items.length === 0 && <Note>No recipes match. Try adjusting the filters.</Note>}
 
       {/* Chosen summary + create */}
       {entries.length > 0 && (

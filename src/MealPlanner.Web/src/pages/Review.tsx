@@ -24,7 +24,7 @@ export default function Review() {
 
   // Without an answer, a plan that is on screen stays.
   const load = useCallback(() => show(
-    Promise.all([api.currentPlan().catch(ifRefused), api.members().catch(() => [])]).then(([plan, members]) => ({ plan, members })),
+    Promise.all([api.currentPlan().catch(ifRefused), api.members()]).then(([plan, members]) => ({ plan, members })),
   ).catch(() => setUnreachable(true)), [show])
   useEffect(() => { load() }, [load])
 
