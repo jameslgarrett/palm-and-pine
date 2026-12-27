@@ -85,12 +85,28 @@ everything in this household, and invite and remove people too. In **Groceries**
 A link works once and expires after 7 days. The app shows it only right after you make it. If it got lost, tap **Make a New
 Link**, which also stops the earlier one. **Cancel Invitation** stops it without a new one.
 
-The link starts with the address you have open, or with this computer's name if that is `localhost`. To invite someone who isn't
-at your home, open the app at its [remote address](../remote-access.md) first.
+Whether the link opens for someone who isn't at your home depends on [where it starts](#where-a-link-starts).
 
 **Remove** takes away someone's access at once, also with their [Claude Desktop key](claude-desktop.md#who-can-use-it). It
 deletes their preferences and favorites, and cancels the invitations they made. The last person who can sign in can't be
 removed, because then nobody could invite anyone.
+
+### Where a link starts
+
+A link you send has to open where the other person is. That goes for an invitation to sign in, for a
+[guest's link](#let-a-guest-say-what-they-eat) and for a link after a [forgotten password](#if-you-forgot-your-password).
+
+| The app | The link starts with | It opens |
+| --- | --- | --- |
+| Was told its [address away from home](../remote-access.md#tell-the-app-its-address) | That address, wherever you make the link | Anywhere |
+| Wasn't told, and you have it open at an address that starts with `https://` | The address you have open | Wherever that address does |
+| Wasn't told, and you have it open at home | The address you have open, with this computer's name if that is `localhost` | Only on your home network |
+
+In the last case the app says so above the link: "It opens only on your home network. The app doesn't know an address that works
+away from home." Such a link is fine for someone who is at your home, on your Wi-Fi. For anyone else, whoever runs the app
+tells it its address once, and then you tap **Make a New Link**.
+
+The pictures in this chapter are of an app that was told `https://dinner.example.com`.
 
 ## Guests
 
@@ -129,8 +145,8 @@ The link shows a guest their own invitation and nothing else: your household's n
 what they eat. It works for 30 days, as often as they like. The app shows it only right after you make it. If it got lost, tap
 **Make a New Link**, which also stops the earlier one. **Cancel Link** stops it without a new one.
 
-Like an [invitation to sign in](#let-someone-sign-in), the link starts with the address you have open. For a guest who isn't at
-your home, open the app at its [remote address](../remote-access.md) first.
+A guest is rarely at your home when they open the link. Whether it opens where they are depends on
+[where it starts](#where-a-link-starts).
 
 ### A guest who has Palm & Pine too
 
@@ -199,8 +215,8 @@ The app sends no email, so a [master admin](#master-admin) helps:
 2. They send you the link. It works once, for a day, and a newer one replaces it.
 3. You open it (`/new-password`), choose a new password and are signed in. Your other devices are signed out within an hour.
 
-**Send the link only to the person it is for.** Whoever opens it can use their account. Like an invitation, it opens at home, or
-wherever the app has an [address](../remote-access.md).
+**Send the link only to the person it is for.** Whoever opens it can use their account. Whether it opens away from your home
+depends on [where it starts](#where-a-link-starts).
 
 **You are the master admin yourself?** On the computer that runs the app, open the
 [dashboard](aspire-tour.md#the-dashboard) and choose **Reset a Password** in the **⋯** menu of `apiservice`. Type the email you
