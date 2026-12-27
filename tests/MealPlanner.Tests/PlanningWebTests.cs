@@ -58,6 +58,94 @@ public sealed class PlanningWebTests(MealPlannerApp app)
     }
 
     [Fact]
+    public async Task The_meals_of_a_week_can_be_moved_added_swapped_and_removed_by_hand()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);   // lemon chicken on Monday, bean chili on Tuesday
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var sheet = page.GetByRole(AriaRole.Dialog);
+        ILocator Day(int day) => page.GetByRole(AriaRole.Article).Nth(day);
+        Task ChangeAsync(int day) => Day(day).GetByRole(AriaRole.Button, new() { NameRegex = new("^(Change Meals|Add a Meal)") }).ClickAsync();
+        ILocator Option(int day) => sheet.GetByRole(AriaRole.Listitem).Filter(new() { HasText = $"{seeded.WeekStart.AddDays(day):dddd, MMM d}" });
+
+        // Lunch on Wednesday is what is left of Tuesday's chili.
+        await ChangeAsync(2);
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Lunch" }).ClickAsync();
+        await Assertions.Expect(sheet.GetByText("Tuesday’s dinner")).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(page, "change-week-1-add-leftovers");
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Seeded Bean Chili Tuesday’s dinner" }).ClickAsync();
+        await Assertions.Expect(sheet).ToHaveCountAsync(0);
+        await Assertions.Expect(Day(2)).ToContainTextAsync("Lunch · Leftovers");
+
+        // The chili goes to Monday, the chicken to Tuesday, and the leftovers go along.
+        await ChangeAsync(1);
+        await Browser.SaveStepAsync(page, "change-week-2-day");
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Move dinner, Seeded Bean Chili", Exact = true }).ClickAsync();
+        await Assertions.Expect(Option(0)).ToContainTextAsync("Trades places with Seeded Lemon Chicken");
+        await Assertions.Expect(Option(0)).ToContainTextAsync("Wednesday’s lunch is leftovers, and goes along to Tuesday");
+        await Assertions.Expect(Option(6)).ToContainTextAsync("Wednesday’s lunch is leftovers, and comes off the plan");
+        await Browser.SaveStepAsync(page, "change-week-3-move");
+        await Option(0).GetByRole(AriaRole.Button).ClickAsync();
+        await Assertions.Expect(Day(0)).ToContainTextAsync("Seeded Bean Chili");
+        await Assertions.Expect(Day(1)).ToContainTextAsync("Seeded Lemon Chicken");
+        await Assertions.Expect(Day(1)).ToContainTextAsync("Leftovers");
+        await Assertions.Expect(Day(2)).ToContainTextAsync("No Meal Planned");
+        await Browser.SaveWholePageAsync(page, "change-week-4-moved");
+
+        // One more dinner, which becomes another one.
+        await ChangeAsync(4);
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Dinner" }).ClickAsync();
+        await sheet.GetByLabel("Search recipes").FillAsync("lemon");
+        await sheet.GetByRole(AriaRole.Button, new() { NameRegex = new("Seeded Lemon Chicken") }).ClickAsync();
+        await Assertions.Expect(Day(4)).ToContainTextAsync("Seeded Lemon Chicken");
+        await ChangeAsync(4);
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Swap dinner, Seeded Lemon Chicken" }).ClickAsync();
+        await sheet.GetByRole(AriaRole.Button, new() { NameRegex = new("Seeded Bean Chili") }).ClickAsync();
+        await Assertions.Expect(Day(4)).ToContainTextAsync("Seeded Bean Chili");
+
+        // Removing Monday's chili takes its leftovers along, and says so before.
+        await ChangeAsync(0);
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Remove dinner, Seeded Bean Chili" }).ClickAsync();
+        await Assertions.Expect(sheet).ToContainTextAsync("Tuesday’s lunch would be its leftovers, so that comes off too.");
+        await Browser.SaveStepAsync(page, "change-week-5-remove");
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Remove 2 Meals" }).ClickAsync();
+        await Assertions.Expect(Day(0)).ToContainTextAsync("No Meal Planned");
+        await Assertions.Expect(Day(1).GetByText("Leftovers")).ToHaveCountAsync(0);
+        await Assertions.Expect(Day(1)).ToContainTextAsync("Seeded Lemon Chicken");
+    }
+
+    [Fact]
+    public async Task A_change_that_did_not_work_says_so_and_the_week_stays_where_it_is()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        var (monday, friday) = (page.GetByRole(AriaRole.Article).First, page.GetByRole(AriaRole.Article).Nth(4));
+        await page.RouteAsync("**/day", route => route.AbortAsync());
+
+        await monday.GetByRole(AriaRole.Button, new() { NameRegex = new("^Change Meals") }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Move dinner") }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Listitem).Last.GetByRole(AriaRole.Button).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("That didn’t work. Close this and try again.");
+        await Browser.SaveStepAsync(page, "change-week-6-failed-dark");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
+        await Assertions.Expect(monday).ToContainTextAsync("Seeded Lemon Chicken");
+
+        // After a change you are still at the same day, not back at the top of the page.
+        await friday.ScrollIntoViewIfNeededAsync();
+        var place = await page.EvaluateAsync<double>("scrollY");
+        Assert.True(place > 0);
+        await friday.GetByRole(AriaRole.Button, new() { NameRegex = new("^Add a Meal") }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Dinner" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { NameRegex = new("^Seeded Lemon Chicken Monday") }).ClickAsync();
+        await Assertions.Expect(friday).ToContainTextAsync("Leftovers");
+        Assert.True(await page.EvaluateAsync<double>("scrollY") > place / 2);
+    }
+
+    [Fact]
     public async Task Food_to_use_up_is_planned_and_shows_on_the_grocery_list()
     {
         var seeded = await app.SeedAsync(Scenario.PlannedWeek);

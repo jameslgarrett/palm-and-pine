@@ -252,6 +252,60 @@ public sealed class PlanningTests(MealPlannerApp app)
     }
 
     /// <summary>Like "Cabbage (half): Soup on 2026-12-28", or "free" without a meal.</summary>
+    /// <summary>The page for changing a day by hand: where a meal can go, what goes along, and one more meal.</summary>
+    [Fact]
+    public async Task A_dinner_moves_with_its_leftovers_and_the_grocery_list_follows()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var monday = seeded.WeekStart.AddDays(14);
+        var soup = await RecipeEditingTests.AddAsync(alex, new("Leek Soup") { Servings = 1, Ingredients = [new("Leeks", "3", "Produce")], Steps = [new("Cook it.")] });
+        var fish = await RecipeEditingTests.AddAsync(alex, new("Fried Fish") { Servings = 1, Ingredients = [new("Trout", "2", "MeatDeli")], Steps = [new("Cook it.")] });
+        var plan = await ApiTests.CreatePlanAsync(alex, monday, (0, soup), (3, fish));
+        await using var phone = await ShoppingTests.LivePhone.OpenAsync(alex, plan);
+        Assert.Equal("3", (await phone.NextListAsync())["Leeks"].GetProperty("amount").GetString());
+
+        // Tuesday's lunch is Monday's soup, so twice as much is cooked.
+        (await AddMealAsync(alex, plan, monday.AddDays(1), "Lunch", soup, leftover: true)).EnsureSuccessStatusCode();
+        Assert.Equal("6", (await phone.NextListAsync())["Leeks"].GetProperty("amount").GetString());
+
+        var dinner = await MealAsync(alex, plan, monday, "Dinner");
+        var thursday = (await alex.GetFromJsonAsync<JsonElement>($"/api/plans/{plan}/entries/{dinner}/days", Ct)).GetProperty("days").EnumerateArray()
+            .Single(d => d.GetProperty("date").GetString() == $"{monday.AddDays(3):yyyy-MM-dd}");
+        Assert.Equal("Fried Fish", thursday.GetProperty("trades")[0].GetProperty("recipe").GetString());
+        Assert.Equal($"{monday.AddDays(4):yyyy-MM-dd}", thursday.GetProperty("follow")[0].GetProperty("to").GetString());
+        Assert.Empty(thursday.GetProperty("lost").EnumerateArray());
+        (await alex.PutAsJsonAsync($"/api/plans/{plan}/entries/{dinner}/day", new { date = $"{monday.AddDays(3):yyyy-MM-dd}" }, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal([(0, "Dinner", "Fried Fish", false), (3, "Dinner", "Leek Soup", false), (4, "Lunch", "Leek Soup", true)], Meals(await WeekAsync(alex, monday), monday));
+
+        // What doesn't make sense is refused, and changes nothing.
+        var lunch = await MealAsync(alex, plan, monday.AddDays(4), "Lunch");
+        Assert.Equal(HttpStatusCode.Conflict, (await alex.PutAsJsonAsync($"/api/plans/{plan}/entries/{lunch}/day", new { date = $"{monday:yyyy-MM-dd}" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await alex.PutAsJsonAsync($"/api/plans/{plan}/entries/{dinner}/day", new { date = $"{monday.AddDays(7):yyyy-MM-dd}" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await AddMealAsync(alex, plan, monday, "Dinner", soup)).StatusCode);                          // taken
+        Assert.Equal(HttpStatusCode.Conflict, (await AddMealAsync(alex, plan, monday.AddDays(1), "Lunch", soup, leftover: true)).StatusCode); // not cooked yet
+        Assert.Equal(HttpStatusCode.BadRequest, (await AddMealAsync(alex, plan, monday.AddDays(-1), "Dinner", soup)).StatusCode);
+        Assert.Equal(3, (await WeekAsync(alex, monday)).GetProperty("entries").GetArrayLength());
+
+        // Without the soup there are no leftovers of it either.
+        (await alex.DeleteAsync($"/api/plans/{plan}/entries/{dinner}", Ct)).EnsureSuccessStatusCode();
+        Assert.Equal([(0, "Dinner", "Fried Fish", false)], Meals(await WeekAsync(alex, monday), monday));
+        Assert.DoesNotContain("Leeks", (await ApiTests.GroceriesAsync(alex, plan)).Keys);
+        Assert.Equal(HttpStatusCode.NotFound, (await alex.DeleteAsync($"/api/plans/{plan}/entries/{dinner}", Ct)).StatusCode);
+
+        // A day that somebody wanted to eat out is planned after all.
+        await DineOutAsync(alex, plan, monday.AddDays(5));
+        (await AddMealAsync(alex, plan, monday.AddDays(5), "Dinner", soup)).EnsureSuccessStatusCode();
+        Assert.Empty((await WeekAsync(alex, monday)).GetProperty("diningOutDates").EnumerateArray());
+    }
+
+    private static Task<HttpResponseMessage> AddMealAsync(HttpClient client, Guid plan, DateOnly day, string slot, Guid recipe, bool leftover = false) =>
+        client.PostAsJsonAsync($"/api/plans/{plan}/entries", new { date = $"{day:yyyy-MM-dd}", slot, recipeId = recipe, isLeftover = leftover }, Ct);
+
+    private static async Task<Guid> MealAsync(HttpClient client, Guid plan, DateOnly day, string slot) =>
+        (await client.GetFromJsonAsync<JsonElement>($"/api/plans/{plan}", Ct)).GetProperty("entries").EnumerateArray()
+            .Single(e => e.GetProperty("date").GetString() == $"{day:yyyy-MM-dd}" && e.GetProperty("slot").GetString() == slot).GetProperty("id").GetGuid();
+
     private static async Task<string[]> FoodAsync(HttpClient client) => [.. (await client.GetFromJsonAsync<JsonElement>("/api/use-up", Ct)).EnumerateArray().Select(f =>
         f.GetProperty("name").GetString() + (f.GetProperty("amount").GetString() is { } amount ? $" ({amount})" : "") + ": "
         + (f.GetProperty("meal") is { ValueKind: JsonValueKind.Object } meal ? $"{meal.GetProperty("recipe").GetString()} on {meal.GetProperty("date").GetString()}" : "free"))];

@@ -21,10 +21,10 @@
 **Copy** puts the list on the clipboard as text. The buttons at the top print it (`/print/grocery`) or download a PDF. To
 send it to Apple Reminders, see [kitchen display](kitchen-display.md).
 
-**The list follows the plan by itself.** Swap a meal, mark a day as dining out, tweak the week, edit a recipe or add an
-[away day](household.md), and the list changes too, also on the phone of someone who is already in the store. What you checked off stays checked off, even
-when no meal needs it any more. It only has to be bought again when the plan now needs more of it. Once a week is over, its
-list stays as it was.
+**The list follows the plan by itself.** Move, add or swap a meal, mark a day as dining out, tweak the week, edit a recipe or add
+an [away day](household.md), and the list changes too, also on the phone of someone who is already in the store. What you
+checked off stays checked off, even when no meal needs it any more. It only has to be bought again when the plan now needs more
+of it. Once a week is over, its list stays as it was.
 
 **Refresh** starts the list over, for example after you changed your [pantry staples](household.md). What is in the cart and
 still needed stays checked off, and what you [removed](#take-something-off-the-list) stays off. What you checked off in

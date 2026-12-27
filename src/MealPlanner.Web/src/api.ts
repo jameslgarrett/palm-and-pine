@@ -208,6 +208,12 @@ export type MealBatch = { times: number; about: string; isLeftover: boolean }
 export type RecipeMeal = { date: string; slot: string; isLeftover: boolean }
 export type PlanEntry = { id: string; date: string; slot: string; recipeId: string; recipe?: RecipeSummary; isEasyNight: boolean; isLeftover: boolean }
 export type Plan = { id: string; weekStart: string; status: string; entries: PlanEntry[]; diningOutDates: string[] }
+export type MealPlace = { date: string; slot: string; recipe: string | null }
+/** Where a planned meal can go. `trades`: what goes the other way. `follow` and `lost`: leftovers that go along, or have no place any more. */
+export type MealDays = {
+  leftovers: MealPlace[]
+  days: { date: string; diningOut: boolean; trades: MealPlace[]; follow: (MealPlace & { to: string })[]; lost: MealPlace[] }[]
+}
 /** Food to eat before more is bought. `meal` is the first one planned that needs it. */
 export type UseUpItem = {
   id: string; name: string; amount?: string | null
@@ -358,6 +364,12 @@ export const api = {
     http(`/plans/${planId}/suggestions`, { method: 'POST', body: JSON.stringify(body) }),
   swapEntry: (planId: string, entryId: string, recipeId: string) =>
     http(`/plans/${planId}/entries/${entryId}/recipe`, { method: 'PUT', body: JSON.stringify({ recipeId }) }),
+  mealDays: (planId: string, entryId: string) => http<MealDays>(`/plans/${planId}/entries/${entryId}/days`),
+  moveMeal: (planId: string, entryId: string, date: string) =>
+    http(`/plans/${planId}/entries/${entryId}/day`, { method: 'PUT', body: JSON.stringify({ date }) }),
+  addMeal: (planId: string, meal: { date: string; slot: string; recipeId: string; isLeftover: boolean }) =>
+    http(`/plans/${planId}/entries`, { method: 'POST', body: JSON.stringify(meal) }),
+  removeMeal: (planId: string, entryId: string) => http(`/plans/${planId}/entries/${entryId}`, { method: 'DELETE' }),
   shoppingList: (planId: string, rebuild = false) => http<ShoppingList>(`/plans/${planId}/shopping-list${rebuild ? '?rebuild=true' : ''}`),
   // Server-rendered PDFs (QuestPDF). Each sets its own download filename via Content-Disposition.
   planPdf: (planId: string) => download(`/plans/${planId}/pdf`, 'meal-plan.pdf'),

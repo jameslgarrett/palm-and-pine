@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { api, type RecipeSummary } from './api'
 import { FoodImage } from './foodImage'
 import { fmtMins, TIME_OPTIONS, totalMins } from './time'
 import { Icon } from './Icon'
 import { Chip, Note, PopUp, SearchField, Sheet } from './ui'
 
-// Searchable / filterable recipe picker. Calls onPick(recipeId, name) when a recipe is chosen.
-export function RecipePickerModal({ title, onPick, onClose }: {
+// Searchable / filterable recipe picker. Calls onPick(recipeId, name) when a recipe is chosen. `first` is above the recipes.
+export function RecipePickerModal({ title, first, onPick, onClose }: {
   title: string
+  first?: ReactNode
   onPick: (recipeId: string, name: string) => void
   onClose: () => void
 }) {
@@ -40,7 +41,7 @@ export function RecipePickerModal({ title, onPick, onClose }: {
   return (
     <Sheet title={title} onClose={onClose}>
       <div className="space-y-2 px-4 pb-3">
-        <SearchField label="Search recipes" value={q} onChange={setQ} autoFocus />
+        <SearchField label="Search recipes" value={q} onChange={setQ} autoFocus={!first} />
         <div className="flex flex-wrap gap-2">
           <PopUp label="Protein" value={protein} onChange={setProtein} active={!!protein}>
             <option value="">All Proteins</option>
@@ -54,6 +55,7 @@ export function RecipePickerModal({ title, onPick, onClose }: {
       </div>
 
       <div className="grid auto-rows-max grid-cols-2 gap-3 overflow-y-auto px-4 pb-5 short:overflow-visible">
+        {first && !q && <div className="col-span-2 empty:hidden">{first}</div>}
         {shown.map((r) => (
           <button key={r.id} type="button" onClick={() => onPick(r.id, r.name)} className="card flex flex-col overflow-hidden text-left">
             <FoodImage recipe={r} className="h-24" emojiClass="text-4xl" />
