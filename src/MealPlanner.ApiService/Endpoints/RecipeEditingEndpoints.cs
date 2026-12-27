@@ -104,7 +104,7 @@ public static class RecipeEditingEndpoints
         recipe.Tags = [.. (input.Tags ?? []).Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
 
         var ingredients = (input.Ingredients ?? []).Where(i => !string.IsNullOrWhiteSpace(i.Name)).ToList();
-        recipe.PrimaryProtein = Trimmed(input.PrimaryProtein) ?? RecipePage.ProteinOf(recipe.Name, ingredients.Select(i => i.Name!));
+        recipe.PrimaryProtein = Trimmed(input.PrimaryProtein) ?? ProteinClassifier.Infer(recipe.Name, ingredients.Select(i => i.Name!));
 
         // Added through the DbSets: rows that already have an id would count as changed, not new, when put on a saved recipe.
         db.RecipeIngredients.AddRange(ingredients.Select((i, idx) => new RecipeIngredient

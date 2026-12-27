@@ -43,7 +43,7 @@ favorite=$(printf '%s\n' "$2" | sed -n "s/^The family's favorites, the ones[^:]*
 [ -z "$favorite" ] || { name=$favorite; dinner="\"name\":\"$favorite\""; }
 food=$(printf '%s\n' "$2" | sed -n 's/^Food in the house to use up first: \([^;(.]*\).*/\1/p' | sed 's/ *$//' | head -n 1)
 [ -z "$food" ] || name="Stand-In $food Stew"
-[ -z "$food" ] || dinner="\"name\":\"Stand-In $food Stew\",\"ingredients\":[{\"name\":\"$food\",\"amount\":\"1\",\"category\":\"Produce\"},{\"name\":\"Stock\",\"amount\":\"1 qt\",\"category\":\"PantryDry\"}],\"steps\":[\"Simmer everything.\"]"
+[ -z "$food" ] || dinner="\"name\":\"Stand-In $food Stew\",\"ingredients\":[{\"name\":\"$food\",\"amount\":\"1\",\"category\":\"Produce\"},{\"name\":\"Chicken stock\",\"amount\":\"1 qt\",\"category\":\"PantryDry\"}],\"steps\":[\"Simmer everything.\"]"
 leftovers=
 case "$2" in *"Leftovers on Tuesday"*)
   tuesday=$(printf '%s\n' "$2" | sed -n 's/^- \([0-9-]*\) (Tuesday).*/\1/p' | head -n 1)
