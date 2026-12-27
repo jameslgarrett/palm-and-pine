@@ -72,7 +72,10 @@ Postgres alone, without the volume that holds a household's plans: keep it that 
 3. Tests share one database and run one at a time, so make your own data and don't count on totals. Use a week far in the
    future for plans, and delete a plan you create for the current week.
 4. Name the test as a sentence about what the person gets: `A_dining_out_day_has_no_meals`.
-5. Break the code on purpose once and see the test fail. A test that can't fail proves nothing.
+5. Open pages with `Browser.NewPageAsync` or `Browser.SignInAsync`. They keep the service worker (`sw.js`) from running, because Playwright
+   misses some requests at the moment when it takes over a page, and then what `RouteAsync` blocks gets through now and then. Only
+   a test about notifications or about opening the app without reception passes `withServiceWorker: true`.
+6. Break the code on purpose once and see the test fail. A test that can't fail proves nothing.
 
 Services run as separate processes. You can't replace a class inside one; change it from outside with
 `WithEnvironment(...)` in the fixture, the way planning gets its stand-in.
