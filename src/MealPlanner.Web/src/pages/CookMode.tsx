@@ -11,6 +11,8 @@ import { CookedDays } from '../CookedDays'
 import { CookOnHomeView } from '../CookOnHomeView'
 import { ToDrink } from '../ToDrink'
 import { Icon } from '../Icon'
+import { nutritionText } from '../nutrition'
+import { PerServing } from '../PerServing'
 import { Group, Note, Segmented } from '../ui'
 import { zoneLabel } from '../zones'
 import { hostOf } from '../hostOf'
@@ -61,6 +63,7 @@ export default function CookMode() {
   // Printing wants the WHOLE recipe, not the single on-screen step.
   const paper = (
     <section className="hidden print:block">
+      {r.nutrition && <p className="mb-2">{nutritionText(r.nutrition)}</p>}
       <h2 className="font-semibold mb-1">Ingredients</h2>
       {Object.entries(byCategory).map(([cat, items]) => (
         <div key={cat} className="mb-2">
@@ -166,6 +169,7 @@ export default function CookMode() {
             {scale !== 1 && <span className="text-orange"> · Amounts scaled {timesLabel(scale)}</span>}
           </p>
         )}
+        {r.nutrition && <PerServing nutrition={r.nutrition} />}
         {Object.entries(byCategory).map(([cat, items]) => (
           <Group key={cat} title={zoneLabel(cat)}>
             <ul className="divide-y divide-line">

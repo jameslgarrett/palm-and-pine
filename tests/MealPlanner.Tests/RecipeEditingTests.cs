@@ -381,6 +381,7 @@ public sealed class RecipeEditingTests(MealPlannerApp app)
         public string[] Tags { get; init; } = [];
         public string? SourceUrl { get; init; }
         public string? ImageUrl { get; init; }
+        public object? Nutrition { get; init; }
     }
 
     internal static RecipeInput Recipe(string name) => new(name) { Ingredients = [new("Water", "1 cup")], Steps = [new("Boil.")] };
@@ -392,15 +393,15 @@ public sealed class RecipeEditingTests(MealPlannerApp app)
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
     }
 
-    private static async Task<JsonElement> ImportAsync(HttpClient client, string url)
+    internal static async Task<JsonElement> ImportAsync(HttpClient client, string url)
     {
         var response = await client.PostAsJsonAsync("/api/recipes/import", new { url }, Ct);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
     }
 
-    /// <summary>What the "Fill In Missing Cook Times" button does.</summary>
-    private static async Task LookUpMissingAsync(HttpClient client)
+    /// <summary>What the "Fill In Missing Details" button does.</summary>
+    internal static async Task LookUpMissingAsync(HttpClient client)
     {
         for (string? next = ""; next is not null;)
         {

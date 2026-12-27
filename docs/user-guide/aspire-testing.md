@@ -106,6 +106,7 @@ These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations
 | `BackupTests` | What was changed after a backup is undone by restoring it, from a file and from Backblaze. The first backup is made without asking, and no second one on the same day. Only the master admin can use backups. Without a connection the app says so, and a file can still be restored |
 | `TraceTests` | Planning or changing a week is one trace, from the request to the saved meals, and it gives the reason when Claude fails |
 | `RecipeEditingTests` | Recipe pages are read correctly, missing times are filled in from them, addresses inside your network are refused, also after a redirect, and nobody can change another household's recipe |
+| `NutritionTests` | What a serving has comes from the recipe's page or from a person, for a saved link, a planned dinner, an older recipe and one from Claude Desktop. Without it nothing is shown, and what somebody cleared doesn't come back |
 | `RecipePhotoTests` | An own photo takes the place of the page's picture until it is removed, a replaced one can't be opened any more, only real photos are kept, and kitchen screens get them too. Claude adds and removes one through a real MCP client, only in its own household. A file goes to a link that is good for one photo and that nobody can make up, and what the camera saved with it is left out |
 | `PlanningTests` | An earlier week can be repeated with its leftovers and easy nights, only as it was last planned, and never over another plan. Food to use up goes into one plan, shows on every grocery list, and is gone after its meal. A new week gets the favorite nobody had for the longest |
 | `CookingTests` | The grocery list buys for who is home and for leftovers, and the recipe and the kitchen display say to cook the same amount. Past meals count as cooked, and only their own household sees or corrects that |
@@ -123,6 +124,7 @@ These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations
 | `PlanningWebTests` | In Chrome, an empty week is planned like an earlier one, and whoever is too late sees the plan somebody else made. Food to use up is added, planned and removed |
 | `CookingWebTests` | In Chrome, a planned meal opens with the amounts that the grocery list buys, timers count down and ring while a recipe is open, a person corrects the days a recipe was cooked, connects a calendar, and gives a recipe a photo, which arrives upright and without the camera's data. So does a photo that Claude sent as a file |
 | `ShoppingWebTests` | In two Chrome windows, two people split the store and see each other's progress. What one of them checks off without reception is sent later, and never as somebody else |
+| `NutritionWebTests` | In Chrome, a person saves a recipe from its link with its nutrition, corrects it, sees it on the recipe and sorts by carbs. One tap fills it in for a recipe that was saved before |
 | `StoreWebTests` | In Chrome, a person chooses two stores and sees the list split by them, then moves an item, which the other phone shows at once |
 
 ## The guide is a test too

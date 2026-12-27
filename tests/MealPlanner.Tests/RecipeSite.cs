@@ -32,6 +32,8 @@ public sealed class RecipeSite : IAsyncDisposable
         _site.MapGet("/about-us", () => Html("<title>About us</title><p>We love food.</p>"));
         _site.MapGet("/photo.svg", () => Results.Text(Photo, "image/svg+xml"));
         _site.MapGet("/moved", () => Results.Redirect("/lemon-chicken"));
+        _site.MapGet("/empty-for-programs", () => Html(""));   // some sites do this, and say that all is well
+        _site.MapGet("/nutrition", (string facts) => Html(WithNutrition(facts)));
         // The private link of somebody's calendar, with something at 6:30 PM on this day of every week.
         _site.MapGet("/calendar/{secret}/basic.ics", (string secret, DateOnly busy) => Results.Text($"""
             BEGIN:VCALENDAR
@@ -86,6 +88,8 @@ public sealed class RecipeSite : IAsyncDisposable
               quick.",
               "prepTime": "PT15M", "cookTime": "P0DT0H30M", "totalTime": "PT45M",
               "recipeYield": ["4", "4 servings"],
+              "nutrition": { "@type": "NutritionInformation", "calories": "512 kcal", "carbohydrateContent": "48 g", "fiberContent": "2.4 g",
+                "proteinContent": "38 g", "fatContent": "17.5 g", "servingSize": "1 plate" },
               "recipeIngredient": [
                 "1½ pounds boneless chicken thighs, trimmed",
                 "2 cups (480 ml) chicken broth",
@@ -119,6 +123,17 @@ public sealed class RecipeSite : IAsyncDisposable
         return $"""<script type="application/ld+json">{recipe.ToJsonString()}</script>""";
     }
 
+    /// <summary>A short recipe with its nutrition as a test writes it, in JSON.</summary>
+    private static string WithNutrition(string facts)
+    {
+        var recipe = new JsonObject
+        {
+            ["@type"] = "Recipe", ["name"] = "Counted Soup", ["recipeIngredient"] = new JsonArray("7 cups water"), ["image"] = "/photo.svg",
+            ["prepTime"] = "PT5M", ["cookTime"] = "PT10M", ["nutrition"] = JsonNode.Parse(facts),
+        };
+        return $"""<script type="application/ld+json">{recipe.ToJsonString()}</script>""";
+    }
+
     /// <summary>Microdata, as on older blogs.</summary>
     private const string OldBlog = """
         <div itemscope itemtype="http://schema.org/Recipe">
@@ -126,6 +141,8 @@ public sealed class RecipeSite : IAsyncDisposable
           <span itemprop="author" itemscope itemtype="http://schema.org/Person"><span itemprop="name">Grandma</span></span>
           <time itemprop="totalTime" datetime="PT2H">2 hours</time>
           <span itemprop="recipeYield">Makes 1 big pot</span>
+          <div itemprop="nutrition" itemscope itemtype="http://schema.org/NutritionInformation">Per bowl:
+            <span itemprop="calories">1,240 kJ</span>, <span itemprop="carbohydrateContent">9,5 g carbs</span></div>
           <ul><li itemprop="ingredients">2 lb beef</li><li itemprop="ingredients">1 quart chicken broth</li>
               <li itemprop="ingredients">2 cloves garlic (large) (, minced)</li><li itemprop="ingredients">2 tbsp butter ((or olive oil))</li>
               <li itemprop="ingredients">2 x 400g tins plum tomatoes</li><li itemprop="ingredients">1 (14-ounce) can beans</li></ul>

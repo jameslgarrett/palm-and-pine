@@ -324,13 +324,13 @@ public static class ApiEndpoints
             return Results.Ok((await q.OrderBy(r => r.Name)
                 .Select(r => new
                 {
-                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl,
+                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.Nutrition, r.PageReadAt,
                     favoritedBy = db.RecipeFavorites.Where(f => f.RecipeId == r.Id).Select(f => f.Member!.Name).ToList(),
                 })
                 .ToListAsync())
                 .Select(r => new
                 {
-                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.favoritedBy,
+                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.favoritedBy, r.Nutrition, r.PageReadAt,
                     timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
                 }));
         });
@@ -419,7 +419,7 @@ public static class ApiEndpoints
                 .Where(r => r.PrimaryProtein != null && !EF.Functions.ILike(r.Name, "%(leftovers)%"))
                 .Select(r => r.PrimaryProtein!).Distinct().OrderBy(p => p).ToListAsync()));
 
-        // Backfill real featured images + prep/cook times from the source page for recipes missing either.
+        // Backfill real featured images, prep/cook times and nutrition from the source page for recipes missing one of them.
         // Also picks up recipes missing a cook-time split so a separate cook time can be filled in.
         // Runs one small batch per call: pass the returned `next` back as `after` until it is null. Pages that list
         // no cook time stay "missing", so without the cursor every call would re-scan the same recipes.
@@ -430,23 +430,23 @@ public static class ApiEndpoints
             if (after is null)
                 await db.Recipes.Where(r => r.PrepMinutes > 600).ExecuteUpdateAsync(s => s.SetProperty(r => r.PrepMinutes, 0), ct);
             var missing = db.Recipes
-                .Where(r => r.SourceUrl != null && (r.ImageUrl == null || r.PrepMinutes == 0 || r.CookMinutes == 0));
+                .Where(r => r.SourceUrl != null && (r.ImageUrl == null || r.PrepMinutes == 0 || r.CookMinutes == 0 || r.PageReadAt == null));
             if (after is { } cursor) missing = missing.Where(r => r.Id > cursor);
             var recipes = await missing.OrderBy(r => r.Id).Take(batchSize).ToListAsync(ct);
 
             // Only the page fetches run in parallel; the DbContext is not thread-safe.
             var pages = await Task.WhenAll(recipes.Select(r => enricher.FetchAsync(r.SourceUrl!, ct)));
-            int images = 0, times = 0;
-            foreach (var (r, (img, prep, cook)) in recipes.Zip(pages))
+            int images = 0, times = 0, nutrition = 0;
+            foreach (var (r, page) in recipes.Zip(pages))
             {
-                if (r.ImageUrl == null && !string.IsNullOrWhiteSpace(img)) { r.ImageUrl = img; images++; }
-                var before = (r.PrepMinutes, r.CookMinutes);
-                RecipeImageEnricher.ApplyTiming(r, prep, cook);
-                if ((r.PrepMinutes, r.CookMinutes) != before) times++;
+                var found = RecipeImageEnricher.Apply(r, page, DateTimeOffset.UtcNow);
+                if (found.Image) images++;
+                if (found.Times) times++;
+                if (found.Nutrition) nutrition++;
             }
-            if (images + times > 0) await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct);
             Guid? next = recipes.Count == batchSize ? recipes[^1].Id : null;
-            return Results.Ok(new { scanned = recipes.Count, images, times, next });
+            return Results.Ok(new { scanned = recipes.Count, images, times, nutrition, next });
         });
 
         api.MapGet("/recipes/{id:guid}", async (AppDbContext db, Guid id) =>

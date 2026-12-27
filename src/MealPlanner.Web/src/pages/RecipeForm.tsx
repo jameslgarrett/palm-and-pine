@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router'
-import { api, type Recipe, type RecipeImport, type RecipeInput } from '../api'
+import { api, type Nutrition, type Recipe, type RecipeImport, type RecipeInput } from '../api'
 import { DeleteRecipeSheet } from '../DeleteRecipeSheet'
 import { hostOf } from '../hostOf'
 import { Icon } from '../Icon'
+import { NUTRITION } from '../nutrition'
 import { RecipePhotoField } from '../RecipePhotoField'
 import { Group, Page, Placeholder, PopUp } from '../ui'
 import { ZONES, zoneLabel } from '../zones'
@@ -13,7 +14,7 @@ type IngredientRow = { key: number; name: string; amount: string; category: stri
 type StepRow = { key: number; text: string; minutes: string }
 type Form = {
   name: string; protein: string; lowCarb: boolean; prep: string; cook: string; servings: string
-  ingredients: IngredientRow[]; steps: StepRow[]; notes: string; tags: string
+  ingredients: IngredientRow[]; steps: StepRow[]; notes: string; tags: string; nutrition: Record<keyof Nutrition, string>
 }
 
 const PROTEINS = ['Chicken', 'Beef', 'Pork', 'Turkey', 'Lamb', 'Fish', 'Seafood', 'Egg', 'Tofu', 'Vegetarian']
@@ -24,6 +25,8 @@ const newStep = (): StepRow => ({ key: ++lastKey, text: '', minutes: '' })
 const text = (n?: number | null) => (n ? String(n) : '')
 const number = (s: string) => (s.trim() ? Math.round(Number(s)) : null)
 
+const eachPart = <T,>(value: (key: keyof Nutrition) => T) => Object.fromEntries(NUTRITION.map(({ key }) => [key, value(key)])) as Record<keyof Nutrition, T>
+
 function toForm(r?: RecipeInput | null): Form {
   return {
     name: r?.name ?? '', protein: r?.primaryProtein ?? '', lowCarb: r?.isLowCarb ?? false,
@@ -33,6 +36,7 @@ function toForm(r?: RecipeInput | null): Form {
       : [newIngredient()],
     steps: r?.steps.length ? r.steps.map((s) => ({ ...newStep(), text: s.text, minutes: text(s.timerMinutes) })) : [newStep()],
     notes: r?.notes ?? '', tags: r?.tags.join(', ') ?? '',
+    nutrition: eachPart((key) => r?.nutrition?.[key]?.toString() ?? ''),   // 0 g is worth saying, unlike 0 minutes
   }
 }
 
@@ -124,7 +128,7 @@ export default function RecipeForm() {
       prepMinutes: number(form.prep) ?? 0, cookMinutes: number(form.cook) ?? 0, servings: number(form.servings),
       ingredients: form.ingredients.map(({ name, amount, category, optional }) => ({ name, amount, category, optional })),
       steps: form.steps.map((s) => ({ text: s.text, timerMinutes: number(s.minutes) })),
-      notes: form.notes, tags: form.tags.split(','), ...links,
+      notes: form.notes, tags: form.tags.split(','), nutrition: eachPart((key) => number(form.nutrition[key])), ...links,
     }
     let saved = id ?? newId
     let problem = 'The recipe was not saved. Check your connection and try again.'
@@ -171,6 +175,14 @@ export default function RecipeForm() {
           <Row label="Preparation"><NumberField label="Preparation minutes" unit="min" max={600} value={form.prep} onChange={(prep) => change({ prep })} /></Row>
           <Row label="Cooking"><NumberField label="Cooking minutes" unit="min" max={2880} value={form.cook} onChange={(cook) => change({ cook })} /></Row>
           <Row label="Servings"><NumberField label="Servings" min={1} max={100} value={form.servings} onChange={(servings) => change({ servings })} /></Row>
+        </Group>
+
+        <Group title="Nutrition per Serving" footer="Optional. A recipe from a link brings what its page says.">
+          {NUTRITION.map(({ key, label, unit, max }) => (
+            <Row key={key} label={label}>
+              <NumberField label={`${label} per serving`} unit={unit} max={max} value={form.nutrition[key]} onChange={(value) => change({ nutrition: { ...form.nutrition, [key]: value } })} />
+            </Row>
+          ))}
         </Group>
 
         <Group title="Ingredients" footer="The category decides where an ingredient is listed in the recipe. Automatic goes by its name.">

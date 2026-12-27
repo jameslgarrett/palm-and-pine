@@ -17,7 +17,7 @@ export default function Recipes() {
   const [cookedTo, setCookedTo] = useState('')
   const [showDates, setShowDates] = useState(false)
   const [favsOnly, setFavsOnly] = useState(false)
-  const [sort, setSort] = useState<'name' | 'quick' | 'recent' | 'most'>('name')
+  const [sort, setSort] = useState<'name' | 'quick' | 'carbs' | 'recent' | 'most'>('name')
   const [proteins, setProteins] = useState<string[]>([])
   const [myFavs, setMyFavs] = useState<Set<string>>(new Set())
   const [all, setAll] = useState<RecipeSummary[] | null>(null)   // null while loading
@@ -47,6 +47,7 @@ export default function Recipes() {
   const filtered = (all ?? []).filter((r) => !favsOnly || myFavs.has(r.id))
   const items = [...filtered].sort((a, b) => {
     if (sort === 'quick') return (totalMins(a) || 9999) - (totalMins(b) || 9999)
+    if (sort === 'carbs') return (a.nutrition?.carbs ?? 9999) - (b.nutrition?.carbs ?? 9999)   // the ones nobody knows last
     if (sort === 'most') return b.timesCooked - a.timesCooked
     if (sort === 'recent') return (b.lastCooked ?? '').localeCompare(a.lastCooked ?? '')
     return a.name.localeCompare(b.name)
@@ -59,22 +60,22 @@ export default function Recipes() {
   }
 
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-  const missingTimes = all?.some((r) => r.sourceUrl && !r.cookMinutes)
+  const incomplete = all?.some((r) => r.sourceUrl && (!r.cookMinutes || !r.pageReadAt))
 
-  // Look up missing times (and photos) on each recipe's source page, a batch at a time so progress shows.
-  async function fillTimes() {
+  // Look up missing times, nutrition and photos on each recipe's source page, a batch at a time so progress shows.
+  async function fillIn() {
     setFilling(true)
     setFillMsg('Checking recipe pages…')
-    let scanned = 0, times = 0, images = 0
+    let scanned = 0, times = 0, images = 0, nutrition = 0
     let next: string | null = null
     try {
       do {
         const r: EnrichResult = await api.enrichRecipes(next)
-        scanned += r.scanned; times += r.times; images += r.images; next = r.next
+        scanned += r.scanned; times += r.times; images += r.images; nutrition += r.nutrition; next = r.next
         if (next) setFillMsg(`Checked ${plural(scanned, 'recipe')} so far…`)
       } while (next)
-      const found = [times && `times for ${plural(times, 'recipe')}`, images && plural(images, 'photo')].filter(Boolean).join(' and ')
-      setFillMsg(`Checked ${plural(scanned, 'recipe')}: ${found ? `added ${found}.` : 'no new times found on their pages.'}`)
+      const found = [times && `times for ${times}`, nutrition && `nutrition for ${nutrition}`, images && plural(images, 'photo')].filter(Boolean)
+      setFillMsg(`Checked ${plural(scanned, 'recipe')}: ${found.length ? `added ${found.join(', ')}.` : 'nothing new on their pages.'}`)
     } catch {
       setFillMsg('Something went wrong before every recipe was checked. Please try again.')
     } finally {
@@ -103,6 +104,7 @@ export default function Recipes() {
           <PopUp label="Sort by" value={sort} onChange={(v) => setSort(v as typeof sort)}>
             <option value="name">A–Z</option>
             <option value="quick">Quickest</option>
+            {all?.some((r) => r.nutrition?.carbs != null) && <option value="carbs">Fewest Carbs</option>}
             <option value="recent">Recently Cooked</option>
             <option value="most">Most Cooked</option>
           </PopUp>
@@ -129,10 +131,10 @@ export default function Recipes() {
       <div className="flex flex-wrap items-center justify-between gap-x-3 text-footnote text-secondary">
         <span>{all ? plural(items.length, 'recipe') : 'Loading…'}</span>
         <span role="status">{fillMsg}</span>
-        {(missingTimes || filling) && (
-          <button type="button" onClick={fillTimes} disabled={filling} className="tap gap-1.5 text-subhead text-tint disabled:opacity-50"
-            title="Look up missing prep and cook times on each recipe's web page">
-            {filling ? 'Filling In…' : 'Fill In Missing Cook Times'}
+        {(incomplete || filling) && (
+          <button type="button" onClick={fillIn} disabled={filling} className="tap gap-1.5 text-subhead text-tint disabled:opacity-50"
+            title="Look up missing times, nutrition and photos on each recipe's web page">
+            {filling ? 'Filling In…' : 'Fill In Missing Details'}
           </button>
         )}
       </div>
@@ -150,7 +152,7 @@ export default function Recipes() {
                 <FoodImage recipe={r} className="h-36" emojiClass="text-6xl" />
                 <div className="space-y-0.5 p-3 text-footnote text-secondary">
                   <div className="text-body font-semibold text-label">{r.name}</div>
-                  <div>{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}</div>
+                  <div>{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}{r.nutrition?.carbs != null ? ` · ${r.nutrition.carbs}\u00a0g\u00a0carbs` : ''}</div>
                   <div>{r.lastCooked ? `Cooked ${r.timesCooked}× · last ${parseIso(r.lastCooked).toLocaleDateString()}` : 'Not cooked yet'}</div>
                   {r.sourceUrl && <div className="truncate">{hostOf(r.sourceUrl)}</div>}
                   {r.favoritedBy && r.favoritedBy.length > 0 && (
