@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type RecipeMeal } from './api'
-import { dayLabel, iso } from './dates'
+import { dayLabel, today } from './dates'
 import { Sheet } from './ui'
 
 /** Asks before deleting, and names every meal that would go with the recipe. */
@@ -20,9 +20,8 @@ export function DeleteRecipeSheet({ id, name, onDeleted, onClose }: { id: string
     catch { setError('The recipe was not deleted. Please try again.'); setBusy(false) }
   }
 
-  const today = iso(new Date())
-  const planned = meals?.filter((m) => m.date >= today) ?? []
-  const past = meals?.filter((m) => m.date < today) ?? []
+  const planned = meals?.filter((m) => m.date >= today()) ?? []
+  const past = meals?.filter((m) => m.date < today()) ?? []
   const count = meals?.length ?? 0
 
   return (

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, type Guest, type InvitationLink } from '../api'
-import { dayLabel } from '../dates'
+import { dayLabel, shortDay } from '../dates'
 import { Icon } from '../Icon'
 import { shareableOrigin } from '../kitchen'
 import { LinkActions } from '../LinkActions'
@@ -10,9 +10,6 @@ import { csv, parseCsv } from '../words'
 import { Note, Page } from '../ui'
 import { useAnswer } from '../useAnswer'
 import { Avatar } from './ProfileMenu'
-
-/** "Tue, Jan 5", on this device's clock. */
-const day = (time: string) => new Date(time).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 
 /** The people this household has over for dinner: the evenings they come, what they eat, and the link each one gets. */
 export default function Guests() {
@@ -62,7 +59,7 @@ export default function Guests() {
 function status(g: Guest) {
   return g.ownProfile ? 'Brings their own profile'
     : g.connected ? 'Connected their account'
-    : g.invitedUntil ? `Their link works until ${day(g.invitedUntil)}`
+    : g.invitedUntil ? `Their link works until ${shortDay(g.invitedUntil)}`
     : 'No link yet'
 }
 

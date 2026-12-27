@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router'
-import { useAuth } from './auth'
+import { useAuth } from './useAuth'
 import Login from './pages/Login'
 import NoHousehold from './pages/NoHousehold'
 import { GenerationProvider } from './GenerationContext'

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, type EarlierWeek, type GuestsAtDinner, type Plan, type PlanEntry, type PlanRevision } from '../api'
-import { addDays, dayLabel, iso, nextWeek, parseIso, thisWeek, weekRange } from '../dates'
+import { addDays, dayLabel, iso, nextWeek, parseIso, thisWeek, today, weekRange } from '../dates'
 import { FoodImage } from '../foodImage'
 import { ChangeDay } from '../ChangeDay'
 import { fmtMins, totalMins } from '../time'
 import { Icon } from '../Icon'
 import { Spinner } from '../Spinner'
-import { useGeneration } from '../GenerationContext'
+import { useGeneration } from '../useGeneration'
 import { PrintActions } from '../PrintActions'
 import { RepeatWeek } from '../RepeatWeek'
 import { bySlot } from '../slots'
@@ -30,7 +30,7 @@ export default function Home() {
   const [starting, setStarting] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [instructions, setInstructions] = useState('')
-  const [pending, setPending] = useState<{ planId: string; text: string }>()   // the just-sent tweak, shown until history reloads
+  const [pending, setPending] = useState<{ planId: string; text: string; sentAfter: number }>()   // the just-sent tweak, shown until its job is done
 
   // What the page should show: the chosen week, asked for again after a change and when a background job finishes
   // (the provider bumps completedAt).
@@ -55,7 +55,6 @@ export default function Home() {
     load()
     return () => { ignore = true }
   }, [week, wanted])
-  useEffect(() => { setPending(undefined) }, [gen.completedAt])
 
   async function generate() {
     setStarting(true)
@@ -72,7 +71,7 @@ export default function Home() {
     const msg = feedback.trim()
     try {
       await api.refine(plan.id, msg)
-      setPending({ planId: plan.id, text: msg }); setFeedback('')
+      setPending({ planId: plan.id, text: msg, sentAfter: gen.completedAt }); setFeedback('')
       gen.begin('Updating your plan…', () => setFeedback((typed) => typed || msg))
     }
     finally { setBusy(false) }
@@ -89,7 +88,7 @@ export default function Home() {
     try { await api.markDiningOut(plan.id, date, on); setChanges((n) => n + 1) } finally { setBusy(false) }
   }
 
-  const updating = plan && pending?.planId === plan.id && pending.text
+  const updating = plan && pending?.planId === plan.id && pending.sentAfter === gen.completedAt && pending.text
   const working = starting || gen.active
   const workLabel = gen.active ? 'Working…' : 'Starting…'
   const title = week === thisWeek() ? 'This Week' : week === nextWeek() ? 'Next Week' : `Week of ${weekRange(week).split(' – ')[0]}`
@@ -234,7 +233,7 @@ function DayCard({ date, entries, guests, diningOut, busy, working, onDiningOut,
   date: string; entries: PlanEntry[]; guests: string[]; diningOut: boolean; busy: boolean; working: boolean; onDiningOut: (on: boolean) => void; onChange: () => void
 }) {
   const label = dayLabel(date)
-  const today = date === iso(new Date())
+  const isToday = date === today()
   const meals = diningOut ? [] : [...entries].sort(bySlot)
   const dinner = meals.find((e) => e.slot === 'Dinner') ?? meals[0]
   const others = meals.filter((e) => e !== dinner)
@@ -244,7 +243,7 @@ function DayCard({ date, entries, guests, diningOut, busy, working, onDiningOut,
       {dinner ? (
         <Link to={`/cook/${dinner.recipeId}?meal=${dinner.id}`} className="relative block min-h-48 flex-1">
           <FoodImage recipe={dinner.recipe} className="absolute inset-0" emojiClass="text-7xl" />
-          <span className="glass-photo absolute top-3 left-3 rounded-full px-3 py-1 text-footnote font-semibold">{today ? 'Today' : label}</span>
+          <span className="glass-photo absolute top-3 left-3 rounded-full px-3 py-1 text-footnote font-semibold">{isToday ? 'Today' : label}</span>
           <span className="photo-caption block">
             <span className="block text-title font-bold text-balance">{dinner.recipe?.name}</span>
             <span className="block text-footnote font-medium text-white/85">{[dinner.slot, entryMeta(dinner)].filter(Boolean).join(' · ')}</span>
@@ -252,7 +251,7 @@ function DayCard({ date, entries, guests, diningOut, busy, working, onDiningOut,
         </Link>
       ) : (
         <div className="flex min-h-28 flex-1 flex-col justify-between p-4">
-          <span className="text-footnote font-semibold text-secondary">{today ? 'Today' : label}</span>
+          <span className="text-footnote font-semibold text-secondary">{isToday ? 'Today' : label}</span>
           <span className="flex items-center gap-2 text-title font-bold">
             {diningOut ? <><Icon name="fork" className="size-6 text-orange" />Dining Out</> : <span className="text-secondary">No Meal Planned</span>}
           </span>

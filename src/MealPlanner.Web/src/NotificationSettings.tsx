@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, HttpError } from './api'
-import { useAuth } from './auth'
+import { useAuth } from './useAuth'
 import { deviceId } from './notificationDevice'
 import { notificationState, turnOffNotifications, turnOnNotifications, type NotificationState } from './notifications'
 import { Spinner } from './Spinner'

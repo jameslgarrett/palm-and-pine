@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useAuth } from '../auth'
+import { useAuth } from '../useAuth'
 
 /** For a signed-in account that belongs to no household. Without one there is nothing to show, and nothing to save to. */
 export default function NoHousehold() {
