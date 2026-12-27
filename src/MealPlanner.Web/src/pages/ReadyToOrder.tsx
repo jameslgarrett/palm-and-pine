@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { api, type OrderRun, type Plan, type ShoppingList } from '../api'
+import { api, type OrderRun, type Plan, type ShoppingItem, type ShoppingList } from '../api'
 import { Spinner } from '../Spinner'
 import { daysUntil, weekRange } from '../dates'
 import { Icon } from '../Icon'
-import { Group, Note, Page, Placeholder } from '../ui'
+import { ifRefused, isUnreachable } from '../offline'
+import { Group, NoConnection, Note, Page, Placeholder } from '../ui'
 import { zoneLabel } from '../zones'
+
+/** Somebody checked an item, or unchecked it. */
+type Tap = { have: boolean }
+
+/** The same list, with each item as `change` makes it. */
+const eachItem = (list: ShoppingList, change: (item: ShoppingItem) => ShoppingItem): ShoppingList => ({
+  ...list, grouped: list.grouped.map((s) => ({ ...s, categories: s.categories.map((c) => ({ ...c, items: c.items.map(change) })) })),
+})
 
 // Ready to order: check off what's already at home, then launch the audited order run.
 // Shows the latest planned week, or the week Groceries was showing (?week=).
@@ -13,9 +22,13 @@ export default function ReadyToOrder() {
   const [sp] = useSearchParams()
   const week = sp.get('week')
   const [plan, setPlan] = useState<Plan | undefined>()
-  const [list, setList] = useState<ShoppingList | undefined>()
+  const [saved, setSaved] = useState<ShoppingList | undefined>()   // the list as the server has it
+  const [taps, setTaps] = useState<Record<string, Tap | 'failed' | undefined>>({})   // what isn't saved yet, or could not be, per item
+  const saving = useRef<Record<string, Promise<void>>>({})   // per item one after another, so the last tap is the last one the server hears
   const [run, setRun] = useState<OrderRun | undefined>()
   const [loading, setLoading] = useState(true)
+  const [unreachable, setUnreachable] = useState(false)
+  const [tries, setTries] = useState(0)
   const [ordering, setOrdering] = useState(false)
   const [msg, setMsg] = useState('')
 
@@ -25,41 +38,46 @@ export default function ReadyToOrder() {
   useEffect(() => {
     let ignore = false   // set when another week is opened, so that a late answer doesn't replace it
     async function loadAll() {
-      setLoading(true)
+      setLoading(true); setUnreachable(false)
       try {
-        const p = await (week ? api.planByWeek(week) : api.currentPlan())
+        const p = await (week ? api.planByWeek(week) : api.currentPlan()).catch(ifRefused)
         if (ignore) return
         shownPlan.current = p?.id
         setPlan(p)
         if (p) {
           const [l, r] = await Promise.all([
-            api.shoppingList(p.id).catch(() => undefined),
+            api.shoppingList(p.id).catch(ifRefused),
             api.orderRun(p.id).catch(() => undefined),
           ])
           if (ignore) return
-          setList(l); setRun(r)
+          setSaved(l); setRun(r)
         }
+      } catch {
+        if (!ignore) setUnreachable(true)
       } finally { if (!ignore) setLoading(false) }
     }
     loadAll()
     return () => { ignore = true; shownPlan.current = undefined }
-  }, [week])
+  }, [week, tries])
 
   function flash(m: string) { setMsg(m); setTimeout(() => setMsg(''), 3000) }
 
-  async function toggle(lineId: string, have: boolean) {
+  /** The check mark changes at once. When it can't be saved, it goes back to what the server has. */
+  function toggle(lineId: string, have: boolean) {
     if (!plan) return
-    // optimistic update
-    setList((prev) => prev && {
-      ...prev,
-      grouped: prev.grouped.map((s) => ({
-        ...s,
-        categories: s.categories.map((c) => ({
-          ...c, items: c.items.map((i) => (i.id === lineId ? { ...i, alreadyHave: have } : i)),
-        })),
-      })),
-    })
-    await api.setHave(plan.id, lineId, have).catch(() => {})
+    const planId = plan.id
+    const tap: Tap = { have }
+    const settle = (how?: 'failed') => setTaps((t) => (t[lineId] === tap ? { ...t, [lineId]: how } : t))   // unless it was tapped again since
+    setTaps((t) => ({ ...t, [lineId]: tap }))
+    saving.current[lineId] = (saving.current[lineId] ?? Promise.resolve()).then(() => api.setHave(planId, lineId, have)).then(
+      () => { setSaved((l) => l && eachItem(l, (i) => (i.id === lineId ? { ...i, alreadyHave: have } : i))); settle() },
+      async (e) => {
+        settle('failed')
+        if (isUnreachable(e)) return
+        const now = await api.shoppingList(planId).catch(() => undefined)   // somebody else may have taken it off the list
+        if (now && shownPlan.current === planId) setSaved(now)
+      },
+    )
   }
 
   async function startOrder() {
@@ -77,8 +95,17 @@ export default function ReadyToOrder() {
   }
 
   if (loading) return <Placeholder title="Order">Loading…</Placeholder>
+  if (unreachable) return (
+    <Page title="Order">
+      <NoConnection onTryAgain={() => setTries((n) => n + 1)}>Without one, only your grocery list works.</NoConnection>
+    </Page>
+  )
   if (!plan) return <Placeholder title="Order">No plan yet. Plan a week first.</Placeholder>
 
+  const list = saved && eachItem(saved, (i) => {
+    const tap = taps[i.id]
+    return tap && tap !== 'failed' ? { ...i, alreadyHave: tap.have } : i
+  })
   const allItems = list?.grouped.flatMap((s) => s.categories.flatMap((c) => c.items)) ?? []
   const toBuy = allItems.filter((i) => !i.alreadyHave).length
   const have = allItems.length - toBuy
@@ -111,10 +138,13 @@ export default function ReadyToOrder() {
                       <li key={it.id}>
                         <label className={`flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2 ${it.alreadyHave ? 'text-secondary' : ''}`}>
                           <input type="checkbox" checked={it.alreadyHave} onChange={(e) => toggle(it.id, e.target.checked)} className="check" />
-                          <span className={`flex-1 ${it.alreadyHave ? 'line-through' : ''}`}>
-                            {it.name}{!it.storeBrand && <span className="block text-footnote text-secondary">Name brand</span>}
-                            {!it.alreadyHave && it.atHome && <span className="block text-footnote text-orange">You have {it.atHome} at home. Check it off if that is enough.</span>}
-                            {!it.alreadyHave && (it.fromShortcut || it.forADrink) && <span className="block text-footnote text-secondary">{it.forADrink ? 'For a drink' : 'From a shortcut'}. It stays on your lists until you check it off.</span>}
+                          <span className="flex-1">
+                            <span className={`block ${it.alreadyHave ? 'line-through' : ''}`}>
+                              {it.name}{!it.storeBrand && <span className="block text-footnote text-secondary">Name brand</span>}
+                              {!it.alreadyHave && it.atHome && <span className="block text-footnote text-orange">You have {it.atHome} at home. Check it off if that is enough.</span>}
+                              {!it.alreadyHave && (it.fromShortcut || it.forADrink) && <span className="block text-footnote text-secondary">{it.forADrink ? 'For a drink' : 'From a shortcut'}. It stays on your lists until you check it off.</span>}
+                            </span>
+                            {taps[it.id] === 'failed' && <span role="alert" className="block text-footnote text-red">Not saved. Please try again.</span>}
                           </span>
                           {it.amount && <span className="shrink-0 text-secondary">{it.amount}</span>}
                         </label>

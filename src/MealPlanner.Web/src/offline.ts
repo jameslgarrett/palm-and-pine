@@ -18,6 +18,11 @@ let lostAt = 0
 /** Whether the server didn't answer. With a tunnel, something answers even when the computer at home is off. */
 export const isUnreachable = (e: unknown) => !(e instanceof HttpError) || e.status >= 500
 
+/** For `catch`: there is nothing when the server says no. When it didn't answer, nobody knows, so that stays an error. */
+export function ifRefused(e: unknown): undefined {
+  if (isUnreachable(e)) throw e
+}
+
 /** The server's answer. When that doesn't come, or takes long, it is what this phone kept, if there is any. */
 export async function orKept<T>(answer: Promise<T>, kept?: T): Promise<T> {
   if (kept === undefined) return answer

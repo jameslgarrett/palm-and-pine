@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using MealPlanner.Domain.Seeding;
 using Microsoft.Playwright;
@@ -638,6 +639,100 @@ public sealed class WebTests(MealPlannerApp app)
         await Assertions.Expect(page.GetByText("Jun 8 – Jun 14")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("Feta")).ToBeVisibleAsync();
         await DeleteAsync(client, plans);
+    }
+
+    /// <summary>A check mark that wasn't saved looked saved, so the item was bought although it was at home.</summary>
+    [Fact]
+    public async Task A_check_mark_in_Order_that_was_not_saved_goes_back_and_says_so()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);   // chicken thighs, black beans, lemons and an onion
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        ILocator Item(string name) => page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = name });
+        ILocator Mark(string name) => Item(name).GetByRole(AriaRole.Checkbox);
+        await page.GotoAsync("/order");
+        await Mark("Black beans").CheckAsync();
+        await Assertions.Expect(page.GetByText("3 to order · 1 already have")).ToBeVisibleAsync();
+
+        await page.RouteAsync("**/shopping-list/have", route => route.AbortAsync());
+        foreach (var name in new[] { "Onion", "Lemons", "Black beans" }) await Mark(name).ClickAsync();
+        foreach (var name in new[] { "Onion", "Lemons", "Black beans" })
+            await Assertions.Expect(Item(name).GetByRole(AriaRole.Alert)).ToHaveTextAsync("Not saved. Please try again.");
+        await Assertions.Expect(Mark("Onion")).Not.ToBeCheckedAsync();
+        await Assertions.Expect(Mark("Lemons")).Not.ToBeCheckedAsync();
+        await Assertions.Expect(Mark("Black beans")).ToBeCheckedAsync();   // this one was checked before
+        await Assertions.Expect(page.GetByText("3 to order · 1 already have")).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(page, "check-marks-1-not-saved");
+
+        // Tapped twice before the first answer: it goes back to what the server has, not to what the second tap changed.
+        var (first, tapped) = (new TaskCompletionSource(), 0);
+        await page.UnrouteAsync("**/shopping-list/have");
+        await page.RouteAsync("**/shopping-list/have", async route => { if (tapped++ == 0) await first.Task; await route.AbortAsync(); });
+        await Mark("Chicken thighs").ClickAsync();
+        await Mark("Chicken thighs").ClickAsync();
+        await Assertions.Expect(Mark("Chicken thighs")).Not.ToBeCheckedAsync();
+        first.SetResult();
+        await Assertions.Expect(Item("Chicken thighs").GetByRole(AriaRole.Alert)).ToBeVisibleAsync();
+        await Assertions.Expect(Mark("Chicken thighs")).Not.ToBeCheckedAsync();
+        Assert.Equal(2, tapped);
+
+        await page.UnrouteAsync("**/shopping-list/have");
+        await page.RunAndWaitForResponseAsync(() => Mark("Onion").ClickAsync(), answer => answer.Url.EndsWith("/shopping-list/have") && answer.Ok);
+        await Assertions.Expect(Item("Onion").GetByRole(AriaRole.Alert)).ToHaveCountAsync(0);
+        await Assertions.Expect(Item("Lemons").GetByRole(AriaRole.Alert)).ToBeVisibleAsync();
+        await page.ReloadAsync();
+        await Assertions.Expect(Mark("Onion")).ToBeCheckedAsync();
+        await Assertions.Expect(Mark("Lemons")).Not.ToBeCheckedAsync();
+        await Assertions.Expect(Mark("Black beans")).ToBeCheckedAsync();
+    }
+
+    [Fact]
+    public async Task Order_shows_the_list_as_it_is_when_somebody_removed_the_item_that_is_checked_off()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await page.GotoAsync("/order");
+        var onion = page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Onion" });
+        await onion.WaitForAsync();
+        var list = JsonNode.Parse(await alex.GetStringAsync($"/api/plans/{seeded.PlanId}/shopping-list", Ct))!;
+        var line = list["grouped"]!.AsArray().SelectMany(s => s!["categories"]!.AsArray()).SelectMany(c => c!["items"]!.AsArray())
+            .Single(i => (string)i!["name"]! == "Onion")!["id"]!.GetValue<Guid>();
+        (await alex.PutAsJsonAsync($"/api/plans/{seeded.PlanId}/shopping-list/removed", new { lineId = line, removed = true }, Ct)).EnsureSuccessStatusCode();
+
+        await onion.GetByRole(AriaRole.Checkbox).ClickAsync();
+
+        await Assertions.Expect(onion).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByText("3 to order · 0 already have")).ToBeVisibleAsync();
+    }
+
+    [Theory]
+    [InlineData("**/api/plans/current")]
+    [InlineData("**/shopping-list")]
+    public async Task Order_never_says_that_there_is_no_plan_or_list_when_the_server_did_not_answer(string unanswered)
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await page.RouteAsync(unanswered, route => route.AbortAsync());
+
+        await page.GotoAsync("/order");
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "No Connection" })).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(page, "check-marks-2-order-without-connection-dark");
+        await page.UnrouteAsync(unanswered);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Try Again" }).ClickAsync();
+        await Assertions.Expect(page.GetByText("4 to order · 0 already have")).ToBeVisibleAsync();
+
+        // Dark, and one tap that isn't saved.
+        await page.RouteAsync("**/shopping-list/have", route => route.AbortAsync());
+        await page.GetByRole(AriaRole.Checkbox, new() { NameRegex = new("^Black beans") }).ClickAsync();
+        await page.GetByRole(AriaRole.Alert).ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "check-marks-3-not-saved-dark");
     }
 
     [Fact]
