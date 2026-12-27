@@ -165,7 +165,7 @@ const nameOf = (shopper: Shopper) => (shopper.you ? 'You' : shopper.name)
 const isAtHome = (item: ShoppingItem) => item.alreadyHave && !item.gotBy
 
 function Details({ item }: { item: ShoppingItem }) {
-  const details = [item.amount, !item.storeBrand && 'Name brand', item.fromShortcut && 'From a shortcut'].filter(Boolean)
+  const details = [item.amount, !item.storeBrand && 'Name brand', item.fromShortcut && 'From a shortcut', item.forADrink && 'For a drink'].filter(Boolean)
   return (
     <>
       {details.length > 0 && <span className="block text-footnote text-secondary">{details.join(' · ')}</span>}

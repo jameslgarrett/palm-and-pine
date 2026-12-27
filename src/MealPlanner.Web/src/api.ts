@@ -267,7 +267,8 @@ export type ApplianceItem = { id: string; name: string }
 // Someone in the household, for the person who is signed in. `claimedBy` is getting the item, `gotBy` has it in the cart.
 export type Shopper = { name: string; you: boolean }
 export type ShoppingItem = {
-  id: string; name: string; amount?: string | null; storeBrand: boolean; alreadyHave: boolean; fromShortcut: boolean
+  id: string; name: string; amount?: string | null; storeBrand: boolean; alreadyHave: boolean
+  fromShortcut: boolean; forADrink: boolean   // sent by voice or camera, or from Pair a Drink: it stays on the lists until somebody has it
   claimedBy?: Shopper | null; gotBy?: Shopper | null; removedBy?: Shopper | null
   atHome?: string | null   // how much of it there is to use up, such as "2 lb" or "some"
   moved?: { category: string | null; store: string | null } | null   // where somebody moved it to, for every list

@@ -20,8 +20,10 @@ public sealed record ShoppingListView(Guid ListId, long ReadAt, bool Together, L
 public sealed record ShoppingStoreView(string Store, List<ShoppingCategoryView> Categories);
 public sealed record ShoppingCategoryView(string Category, List<ShoppingItemView> Items);
 /// <param name="AtHome">How much of it the household has to use up. Only a person can tell whether that is enough.</param>
+/// <param name="FromShortcut">Somebody sent it by voice or camera. It stays on the household's lists until somebody has it.</param>
+/// <param name="ForADrink">The same, sent from Pair a Drink: what a drink still takes.</param>
 public sealed record ShoppingItemView(Guid Id, string Name, string? Amount, bool StoreBrand, bool AlreadyHave, bool FromShortcut,
-    ShopperView? ClaimedBy, ShopperView? GotBy, ShopperView? RemovedBy, string? AtHome, MovedView? Moved);
+    ShopperView? ClaimedBy, ShopperView? GotBy, ShopperView? RemovedBy, string? AtHome, MovedView? Moved, bool ForADrink = false);
 /// <summary>Somebody moved the item, so the app no longer decides about what is in here.</summary>
 public sealed record MovedView(string? Category, string? Store);
 public sealed record ShopperView(string Name, bool You);
@@ -41,8 +43,11 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
         if (list is null) return null;
 
         var lineIds = list.Lines.Select(l => l.Id).ToList();
-        var fromShortcut = await db.NeededItems.Where(n => n.ShoppingListLineId != null && lineIds.Contains(n.ShoppingListLineId.Value))
-            .Select(n => n.ShoppingListLineId!.Value).ToHashSetAsync();
+        var asked = await db.NeededItems.Where(n => n.ShoppingListLineId != null && lineIds.Contains(n.ShoppingListLineId.Value))
+            .Select(n => new { Line = n.ShoppingListLineId!.Value, n.Source }).ToListAsync();
+        // Somebody may have asked for the same thing both ways, and then it is said once: a shortcut is what people look for.
+        var fromShortcut = asked.Where(n => n.Source != NeededItemSource.Drink).Select(n => n.Line).ToHashSet();
+        var forADrink = asked.Where(n => n.Source == NeededItemSource.Drink).Select(n => n.Line).Except(fromShortcut).ToHashSet();
         var (shoppers, together) = await ShoppersAsync(userId);
         var atHome = await db.AtHomeAsync(planId, KitchenClock.Today(cfg[KitchenClock.Setting]));
         var stores = await db.StoreMapAsync();
@@ -62,7 +67,7 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
                     .. category.OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ThenBy(l => l.Id).Select(l => new ShoppingItemView(
                         l.Id, l.Name, l.Amount, l.IsStoreBrand, l.AlreadyHave, fromShortcut.Contains(l.Id),
                         Shopper(l.ClaimedByMemberId), Shopper(l.GotByMemberId), Shopper(l.RemovedByMemberId), atHome(l.Name),
-                        stores.PlaceOf(l.Name) is { } place ? new(place.Category?.ToString(), place.Store) : null)),
+                        stores.PlaceOf(l.Name) is { } place ? new(place.Category?.ToString(), place.Store) : null, forADrink.Contains(l.Id))),
                 ])),
             ])),
         ];

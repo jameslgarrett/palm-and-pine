@@ -306,6 +306,16 @@ public sealed class DrinkTests(MealPlannerApp app)
         Assert.Equal(["Ginger beer: Beverages", "Grenadine: Beverages", "Mint: Other"], await WaitingAsync(alex));
         Assert.Equal("Beverages", (await PlacesAsync(alex, seeded.PlanId))["Ginger beer"]);   // the next list to be read takes them
 
+        // On a list, what waited says that it is for a drink: no shortcut sent it. What went straight onto its week's list is an
+        // item like any other. Something a shortcut asks for as well is said once.
+        static (bool ForADrink, bool FromShortcut) Origin(JsonElement item) => (item.GetProperty("forADrink").GetBoolean(), item.GetProperty("fromShortcut").GetBoolean());
+        var onTheList = await ApiTests.GroceriesAsync(alex, seeded.PlanId);
+        Assert.Equal((true, false), Origin(onTheList["Ginger beer"]));
+        Assert.Equal((true, false), Origin(onTheList["Mint"]));
+        Assert.Equal((false, false), Origin(onTheList["Sweet vermouth"]));
+        await ApiTests.AddByShortcutAsync(alex, "mint");
+        Assert.Equal((false, true), Origin((await ApiTests.GroceriesAsync(alex, seeded.PlanId))["Mint"]));
+
         // A week that is over keeps the list it was shopped with, so a drink for one of its dinners waits too.
         var (_, longAgo) = await DinnerAsync(alex, await ApiTests.CreatePlanAsync(alex, new DateOnly(2020, 1, 6), (0, recipe)), 0);
         Assert.Equal((1, null), await ShopAsync(alex, longAgo, "Campari"));

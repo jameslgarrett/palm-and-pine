@@ -102,7 +102,7 @@ public static class DrinkEndpoints
 
             var waiting = await db.NeededItems.Where(n => n.Status == NeededItemStatus.Pending).Select(n => n.Name).ToListAsync(ct);
             var added = names.Where(n => !waiting.Contains(n, StringComparer.OrdinalIgnoreCase)).ToList();   // asked for twice is bought once
-            db.NeededItems.AddRange(added.Select(n => new NeededItem { Name = n, Category = InStore(n), CreatedByMemberId = me }));
+            db.NeededItems.AddRange(added.Select(n => new NeededItem { Name = n, Category = InStore(n), Source = NeededItemSource.Drink, CreatedByMemberId = me }));
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { added = added.Count, weekStart = (DateOnly?)null });
         });

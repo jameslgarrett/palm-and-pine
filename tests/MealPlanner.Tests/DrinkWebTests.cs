@@ -189,6 +189,21 @@ public sealed class DrinkWebTests(MealPlannerApp app)
         await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
         await fizz.ScrollIntoViewIfNeededAsync();
         await Browser.SaveStepAsync(page, "drinks-21-on-your-next-list-dark");
+
+        // The next list that is opened has it, and says what it is for. Order says that it stays until somebody has it.
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
+        var tabs = page.GetByRole(AriaRole.Navigation, new() { Name = "Main" });
+        await tabs.GetByRole(AriaRole.Link, new() { Name = "Groceries" }).ClickAsync();
+        var forTheFizz = page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "For a drink" });
+        await Assertions.Expect(forTheFizz).ToHaveCountAsync(1);
+        await Assertions.Expect(bottle).Not.ToContainTextAsync("For a drink");   // that went straight onto this week's list
+        await Assertions.Expect(page.GetByText("From a shortcut")).ToHaveCountAsync(0);
+        await forTheFizz.ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "drinks-26-for-a-drink-on-the-list-dark");
+        await tabs.GetByRole(AriaRole.Link, new() { Name = "Order" }).ClickAsync();
+        await Assertions.Expect(page.GetByText("For a drink. It stays on your lists until you check it off.")).ToBeVisibleAsync();
+        await page.GetByText("For a drink. It stays on your lists until you check it off.").ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "drinks-27-for-a-drink-in-order-dark");
         Assert.Empty(errors);
     }
 

@@ -35,7 +35,8 @@ public enum PlanStatus { Draft = 0, InReview = 1, Finalized = 2, Ordered = 3, Ar
 /// <summary>Custom: someone in the household added or edited it in the app, so no clean-up may remove it.</summary>
 public enum RecipeOrigin { Manual = 0, Custom = 1, WebCaptured = 2 }
 
-public enum NeededItemSource { Manual = 0, Voice = 1, CameraBarcode = 2, CameraPhoto = 3, Review = 4 }
+/// <summary>Drink: what a drink still takes, sent from Pair a Drink. The others come from a shortcut.</summary>
+public enum NeededItemSource { Manual = 0, Voice = 1, CameraBarcode = 2, CameraPhoto = 3, Review = 4, Drink = 5 }
 
 /// <summary>
 /// Pending: nobody has bought it yet, whether or not it is on a list (that is <see cref="NeededItem.ShoppingListLineId"/>).
