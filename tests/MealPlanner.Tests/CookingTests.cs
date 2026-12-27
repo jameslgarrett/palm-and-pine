@@ -45,7 +45,7 @@ public sealed class CookingTests(MealPlannerApp app)
         using var visitor = app.CreateApiClient();
         foreach (var name in new[] { "Robin", "Kim" }) await AddMemberAsync(alex, name);
         var token = await KitchenLinkTests.TurnOnAsync(alex);
-        var today = DateOnly.FromDateTime(DateTime.Now);   // the kitchen's clock, not the server's
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);   // the clock of the kitchen in the tests
         var recipe = await RecipeEditingTests.AddAsync(alex, new("Tonight's Curry") { Servings = 2, Ingredients = [new("Rice", "1 cup")], Steps = [new("Cook 1 cup rice.")] });
         var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
         await ApiTests.CreatePlanAsync(alex, monday, (today.DayNumber - monday.DayNumber, recipe));
