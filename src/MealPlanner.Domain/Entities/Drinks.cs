@@ -63,6 +63,9 @@ public static class BarShelves
     private static Regex Words(params string[] terms) =>
         new($@"\b({string.Join('|', terms)})(s|es)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+    /// <summary>Bottles first, and what nobody could name last.</summary>
+    public static int Order(BarShelf shelf) => shelf == BarShelf.Other ? int.MaxValue : (int)shelf;
+
     public static BarShelf Guess(string name)
     {
         var plain = GroceryName.Plain(name);

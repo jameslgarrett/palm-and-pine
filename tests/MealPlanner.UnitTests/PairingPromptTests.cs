@@ -1,5 +1,6 @@
 using MealPlanner.ApiService.Drinks;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 
 namespace MealPlanner.UnitTests;
 

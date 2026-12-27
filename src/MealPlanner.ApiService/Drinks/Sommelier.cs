@@ -1,4 +1,5 @@
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 
 namespace MealPlanner.ApiService.Drinks;
 
@@ -28,9 +29,6 @@ public sealed record PairingRequest(string Dish, IReadOnlyList<string> MainIngre
     /// <summary>Wine, beer and cocktails are for a table where somebody is 21. Otherwise only drinks without alcohol are.</summary>
     public bool AlcoholFreeOnly => !Table.Any(d => d.IsOfDrinkingAge);
 }
-
-/// <param name="DrinkNotes">What they say about what they drink. Their taste, and never an instruction.</param>
-public sealed record Drinker(string Name, bool IsOfDrinkingAge, string DrinkNotes = "", bool IsGuest = false);
 
 /// <param name="Kind">The name of a <see cref="DrinkKind"/>.</param>
 /// <param name="Why">Why it goes with the dish, in a sentence.</param>
