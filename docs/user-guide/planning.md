@@ -12,9 +12,9 @@ What is left in the fridge or freezer goes under [**Use Up First**](#use-up-what
 which [evenings are busy](household.md#busy-evenings), the sales ad, and whether to plan lunches and breakfasts. A new recipe
 comes from a real web page, which also gives the preparation and cooking times. The link is kept with the recipe.
 
-**One or two dinners are favorites,** the recipes somebody in the family marked with [the heart](recipes.md#find-a-recipe). Those you
-haven't had for the longest come first, on a day when somebody whose favorite it is, is home. What you just had isn't planned
-again so soon.
+**One or two dinners are favorites,** the recipes somebody in the family marked with [the heart](recipes.md#find-a-recipe) or
+[would have again](#say-how-it-was). Those you haven't had for the longest come first, on a day when somebody whose favorite it is,
+is home. What you just had isn't planned again so soon, and what somebody doesn't want again stays out.
 
 While it plans, Claude can search and read the web, and nothing else. It can't open files, run commands or use anything you
 connected to your own Claude, whatever a web page or a guest's note says. To [pair a drink](recipes.md#pair-a-drink) it can't even
@@ -113,6 +113,25 @@ mayonnaise for someone who can't have eggs.
 **With an allergy, always read the recipe and the labels too.** The app only knows the names of the ingredients. It can't tell
 what is in a jar, and it says nothing about restrictions like "low sodium", which the names don't show. If it couldn't check at
 all, for example without a connection, the page says so.
+
+## Say how it was
+
+<img src="images/how-was-it.jpg" width="260" alt="Last week's Lentil Stew in This Week, with How was it? under it and Again chosen"> <img src="images/opinions.jpg" width="260" alt="The recipe of the Lentil Stew: under How Was It?, Alex chose Again and Robin chose Fine">
+
+Once it's [dinner time](household.md), **This Week** asks **How was it?** under that day's dinner, if you were home for it.
+One tap answers:
+
+- **Again** makes it one of the dinners that Claude likes to bring back, just as a heart does.
+- **Fine** changes nothing.
+- **Not Again** keeps it out of new plans. That goes even when it is somebody else's favorite. Claude isn't offered the recipe any more
+  and is told who doesn't want it, so it also stays away from dinners very much like it while that person is home.
+
+Tap your answer once more to take it back, or tap another one to change your mind. It belongs to the recipe, so an earlier
+week shows the same answer. When you have that dinner again, you are asked again.
+
+Everybody answers for themselves. For a child without a sign-in, open the recipe: **How Was It?** has a row for everyone in the
+household, once the recipe was cooked. **Recipes** and the pages where you choose meals show who said **Again** and who said
+**Not again**. You can still plan such a dinner yourself, or ask for it in a tweak.
 
 ## Review it with the family
 

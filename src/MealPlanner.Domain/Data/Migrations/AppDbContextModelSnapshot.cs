@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227185127_StoreDepartments";
+    public override string LastMigrationId => "20261227194550_RecipeOpinions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1185,6 +1185,43 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("RecipeIngredients");
             });
 
+        modelBuilder.Entity("MealPlanner.Domain.Entities.RecipeOpinion", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("MemberId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Verdict")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MemberId");
+
+                b.HasIndex("RecipeId", "MemberId")
+                    .IsUnique();
+
+                b.ToTable("RecipeOpinions");
+            });
+
         modelBuilder.Entity("MealPlanner.Domain.Entities.RecipePhoto", b =>
             {
                 b.Property<Guid>("Id")
@@ -1598,6 +1635,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("RecipeId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.Navigation("Recipe");
+            });
+
+        modelBuilder.Entity("MealPlanner.Domain.Entities.RecipeOpinion", b =>
+            {
+                b.HasOne("MealPlanner.Domain.Entities.HouseholdMember", "Member")
+                    .WithMany()
+                    .HasForeignKey("MemberId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("MealPlanner.Domain.Entities.Recipe", "Recipe")
+                    .WithMany()
+                    .HasForeignKey("RecipeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Member");
 
                 b.Navigation("Recipe");
             });

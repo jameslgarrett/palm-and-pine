@@ -30,6 +30,9 @@ public static class MealSlots
     };
 }
 
+/// <summary>Whether somebody would have a recipe again.</summary>
+public enum Verdict { NotAgain = 0, Fine = 1, Again = 2 }
+
 public enum PlanStatus { Draft = 0, InReview = 1, Finalized = 2, Ordered = 3, Archived = 4 }
 
 /// <summary>Custom: someone in the household added or edited it in the app, so no clean-up may remove it.</summary>

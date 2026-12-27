@@ -112,4 +112,15 @@ public sealed class PlanPromptTests
             PlanPrompt.For(new WeekChange(Monday, Profile, [], [], "One of our favorites on Friday") { Favorites = favorites }, "Answer briefly.", canOpenLinks: true).Split('\n'));
         Assert.DoesNotContain("favorite", PlanPrompt.For(Week(), "Answer briefly.", canOpenLinks: true));
     }
+
+    [Fact]
+    public void What_somebody_doesnt_want_again_is_named_with_who_that_is()
+    {
+        Favorite[] misses = [new("Liver and Onions", ["Alex", "Robin"])];
+
+        Assert.Contains(PlanPrompt.For(Week() with { NotAgain = misses }, "Answer briefly.", canOpenLinks: true).Split('\n'), line => line.StartsWith("They had these and don't want them again: Liver and Onions (Alex, Robin). Plan none of them"));
+        Assert.Contains("They don't want these again, so plan one only when the feedback asks for it: Liver and Onions (Alex, Robin).",
+            PlanPrompt.For(new WeekChange(Monday, Profile, [], [], "Something else on Friday") { NotAgain = misses }, "Answer briefly.", canOpenLinks: true).Split('\n'));
+        Assert.DoesNotContain("again", PlanPrompt.For(Week(), "Answer briefly.", canOpenLinks: true));
+    }
 }

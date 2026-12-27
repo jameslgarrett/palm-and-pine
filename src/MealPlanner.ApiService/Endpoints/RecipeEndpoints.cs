@@ -55,11 +55,13 @@ public static class RecipeEndpoints
                 {
                     r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.Nutrition, r.PageReadAt,
                     favoritedBy = db.RecipeFavorites.Where(f => f.RecipeId == r.Id).Select(f => f.Member!.Name).ToList(),
+                    again = db.RecipeOpinions.Where(o => o.RecipeId == r.Id && o.Verdict == Verdict.Again).Select(o => o.Member!.Name).OrderBy(name => name).ToList(),
+                    notAgain = db.RecipeOpinions.Where(o => o.RecipeId == r.Id && o.Verdict == Verdict.NotAgain).Select(o => o.Member!.Name).OrderBy(name => name).ToList(),
                 })
                 .ToListAsync())
                 .Select(r => new
                 {
-                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.favoritedBy, r.Nutrition, r.PageReadAt,
+                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.favoritedBy, r.again, r.notAgain, r.Nutrition, r.PageReadAt,
                     timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
                     with = why.GetValueOrDefault(r.Id).With ?? [], usesUp = why.GetValueOrDefault(r.Id).UsesUp ?? [],
                 })

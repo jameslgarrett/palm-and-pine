@@ -556,6 +556,20 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await SaveAsync(page, "planned-amounts");
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Cooked 2 Times" }));
         await SaveAsync(page, "cooked-days");
+
+        // Last week had one dinner, which is over on every day this can run.
+        await page.GotoAsync($"/?week={monday.AddDays(-14):yyyy-MM-dd}");
+        var stews = page.GetByRole(AriaRole.Group, new() { Name = "How was Lentil Stew?" });
+        await stews.GetByRole(AriaRole.Button, new() { Name = "Again", Exact = true }).ClickAsync();
+        await stews.GetByRole(AriaRole.Button, new() { Name = "Again", Exact = true, Pressed = true }).WaitForAsync();
+        await stews.EvaluateAsync("answers => answers.scrollIntoView({ block: 'center' })");
+        await SaveAsync(page, "how-was-it");
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new("Lentil Stew.*Dinner") }).ClickAsync();
+        var robin = page.GetByRole(AriaRole.Group, new() { Name = "Robin’s opinion" });
+        await robin.GetByRole(AriaRole.Button, new() { Name = "Fine" }).ClickAsync();
+        await robin.GetByRole(AriaRole.Button, new() { Name = "Fine", Pressed = true }).WaitForAsync();
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "How Was It?" }));
+        await SaveAsync(page, "opinions");
         await page.Context.CloseAsync();
     }
 

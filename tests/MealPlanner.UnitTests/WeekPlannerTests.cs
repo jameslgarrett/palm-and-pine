@@ -87,6 +87,25 @@ public sealed class WeekPlannerTests(EmptyDatabase database) : IClassFixture<Emp
     }
 
     [Fact]
+    public async Task What_somebody_doesnt_want_again_is_not_offered()
+    {
+        var mine = await database.SeedAsync(Scenario.PlannedWeek);
+        await using var db = await database.OpenAsync(mine);
+        var (alex, chili) = (await db.Members.SingleAsync(Ct), await db.Recipes.SingleAsync(r => r.Name == "Seeded Bean Chili", Ct));
+        db.RecipeFavorites.Add(new() { MemberId = alex.Id, RecipeId = chili.Id });
+        db.RecipeOpinions.Add(new() { MemberId = alex.Id, RecipeId = chili.Id, Verdict = Verdict.NotAgain, Date = mine.WeekStart });
+        await db.SaveChangesAsync(Ct);
+        var writer = new PretendWriter(_ => new([]));
+
+        await Planner(db, writer).GenerateDraftAsync(await HouseholdAsync(db), mine.WeekStart.AddDays(70), null, ct: Ct);
+
+        var asked = Assert.IsType<NewWeek>(writer.Asked);
+        Assert.Equal(["Seeded Lemon Chicken"], asked.Saved);
+        Assert.Empty(asked.Favorites);
+        Assert.Equal(("Seeded Bean Chili", "Alex"), (Assert.Single(asked.NotAgain).Recipe, Assert.Single(asked.NotAgain[0].Of)));
+    }
+
+    [Fact]
     public async Task Changing_a_week_saves_its_meals_and_what_is_different()
     {
         var mine = await database.SeedAsync(Scenario.PlannedWeek);
