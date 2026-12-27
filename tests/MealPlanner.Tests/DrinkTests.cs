@@ -221,6 +221,60 @@ public sealed class DrinkTests(MealPlannerApp app)
         Assert.Equal(["Alex", "Kim (guest, 21+)"], Table(await SuggestAsync(alex, recipe, dinner)));
     }
 
+    /// <summary>
+    /// Your Profile has the 21+ box and the drink notes too. They are the ones on the person's own card under Family Members,
+    /// so there is one answer to whether somebody is 21.
+    /// </summary>
+    [Fact]
+    public async Task Your_profile_says_what_you_drink_and_keeps_it_on_your_own_card()
+    {
+        var (home, elsewhere) = (await app.SeedAsync(Scenario.PlannedWeek), await app.SeedAsync(Scenario.PlannedWeek));
+        using var alex = await app.SignInAsync(home.Email, home.Password);
+        using var kim = await app.SignInAsync(elsewhere.Email, elsewhere.Password);
+        await InvitationTests.InviteNewPersonAsync(alex, "Robin");
+        var (recipe, dinner) = await DinnerAsync(alex, home.PlanId, 0);
+        Assert.Equal((false, ""), Drinks(await OwnAsync(alex)));
+        Assert.Equal(["Alex", "Robin"], Table(await SuggestAsync(alex, recipe, dinner)));
+
+        Assert.Equal((true, "Dry whites, no rum"), Drinks(await SaveProfileAsync(alex, ofAge: true, notes: "  Dry whites,\n no rum ")));
+        Assert.Equal((true, "Dry whites, no rum"), Drinks(await OwnAsync(alex)));
+        Assert.Equal((true, "Dry whites, no rum"), Drinks(await CardAsync(alex, "Alex")));   // the card says the same
+        Assert.Equal((false, ""), Drinks(await CardAsync(alex, "Robin")));   // and nobody else's changed
+        Assert.Equal(["Alex (21+)", "Robin"], Table(await SuggestAsync(alex, recipe, dinner)));   // so it counts at the table
+
+        // The other way round: what the card says is what Your Profile shows.
+        await SayAsync(alex, "Alex", ofAge: false, notes: "Nothing sweet");
+        Assert.Equal((false, "Nothing sweet"), Drinks(await OwnAsync(alex)));
+
+        // A copy of the page from before there were drinks saves a name without them, and changes nothing of them.
+        Assert.Equal((false, "Nothing sweet"), Drinks(await SaveProfileAsync(alex, ofAge: null, notes: null)));
+        Assert.Equal((true, "Nothing sweet"), Drinks(await SaveProfileAsync(alex, ofAge: true, notes: null)));
+        Assert.Equal((true, new string('n', 200)), Drinks(await SaveProfileAsync(alex, ofAge: null, notes: new string('n', 300))));
+        Assert.Equal("Test", (await alex.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("firstName").GetString());   // the name is saved as before
+
+        // Without a household there is no card, so there is nothing to show and nowhere to keep it.
+        using var sam = await app.SignInWithoutHouseholdAsync();
+        Assert.Equal(JsonValueKind.Null, (await OwnAsync(sam)).ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await SaveProfileAsync(sam, ofAge: true, notes: "Gin")).ValueKind);
+
+        // Somebody who lives in two households has a card in each. Your Profile is about the one that is open.
+        var households = new List<string>();
+        foreach (var host in new[] { alex, kim })
+        {
+            var (_, token) = await InvitationTests.InviteNewPersonAsync(host, "Sam");
+            households.Add((await ReadAsync(await sam.PostAsJsonAsync("/api/invitations/accept", new { token }, Ct))).GetProperty("subdomain").GetString()!);
+        }
+        Assert.Equal((false, ""), Drinks(await CardAsync(alex, "Sam")));   // what was said without a household went nowhere
+        sam.DefaultRequestHeaders.Add("X-Active-Tenant", households[0]);
+        Assert.Equal((true, "Stout"), Drinks(await SaveProfileAsync(sam, ofAge: true, notes: "Stout")));
+        Assert.Equal((true, "Stout"), Drinks(await CardAsync(alex, "Sam")));
+        Assert.Equal((true, new string('n', 200)), Drinks(await CardAsync(alex, "Alex")));   // only their own card
+        Assert.Equal((false, ""), Drinks(await CardAsync(kim, "Sam")));
+        sam.DefaultRequestHeaders.Remove("X-Active-Tenant");
+        sam.DefaultRequestHeaders.Add("X-Active-Tenant", households[1]);
+        Assert.Equal((false, ""), Drinks(await OwnAsync(sam)));
+    }
+
     /// <summary>As with planning: the app says that it didn't work, and the reason is in Aspire's dashboard.</summary>
     [Fact]
     public async Task When_Claude_fails_the_app_says_so_and_the_trace_says_why()
@@ -313,6 +367,17 @@ public sealed class DrinkTests(MealPlannerApp app)
 
     private static async Task<JsonElement> MemberAsync(HttpClient member) =>
         (await member.GetFromJsonAsync<JsonElement>("/api/members", Ct)).EnumerateArray().Single();
+
+    /// <summary>One person's card under Family Members, as anyone in the household sees it.</summary>
+    private static async Task<JsonElement> CardAsync(HttpClient member, string name) =>
+        (await member.GetFromJsonAsync<JsonElement>("/api/members", Ct)).EnumerateArray().Single(m => m.GetProperty("name").GetString() == name);
+
+    /// <summary>What Your Profile shows of what the signed-in person drinks.</summary>
+    private static async Task<JsonElement> OwnAsync(HttpClient me) => (await me.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("drinks");
+
+    /// <summary>Saves Your Profile as its page does. Without `ofAge` and `notes`, as a copy of the page that doesn't know about drinks.</summary>
+    private static async Task<JsonElement> SaveProfileAsync(HttpClient me, bool? ofAge, string? notes) =>
+        (await ReadAsync(await me.PutAsJsonAsync("/api/me", new { firstName = "Test", lastName = "Person", isOfDrinkingAge = ofAge, drinkNotes = notes }, Ct))).GetProperty("drinks");
 
     private static async Task<JsonElement> GuestAsync(HttpClient host, Guid guest) =>
         (await host.GetFromJsonAsync<JsonElement>("/api/guests", Ct)).EnumerateArray().Single(g => g.GetProperty("id").GetGuid() == guest);

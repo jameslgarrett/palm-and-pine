@@ -431,9 +431,10 @@ export const api = {
   removePairing: (id: string) => http(`/pairings/${id}`, { method: 'DELETE' }),
   addAway: (id: string, date: string) => http(`/members/${id}/away`, { method: 'POST', body: JSON.stringify({ date }) }),
   removeAway: (id: string, date: string) => http(`/members/${id}/away/${date}`, { method: 'DELETE' }),
-  me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null }>('/me'),
-  updateMe: (firstName: string, lastName: string, email: string) =>
-    http<{ firstName: string | null; lastName: string | null; email: string | null }>('/me', { method: 'PUT', body: JSON.stringify({ firstName, lastName, email }) }),
+  // `drinks`: what is on their own card under Family Members. Null without a household, where nobody has a card.
+  me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null; drinks: Drinks | null }>('/me'),
+  updateMe: (firstName: string, lastName: string, email: string, drinks?: Drinks | null) =>
+    http<{ firstName: string | null; lastName: string | null; email: string | null; drinks: Drinks | null }>('/me', { method: 'PUT', body: JSON.stringify({ firstName, lastName, email, ...drinks }) }),
   uploadPhoto: (dataUrl: string) => http('/me/photo', { method: 'PUT', body: JSON.stringify({ photo: dataUrl }) }),
   appliances: () => http<ApplianceItem[]>('/appliances'),
   addAppliance: (name: string) => http('/appliances', { method: 'POST', body: JSON.stringify({ name }) }),

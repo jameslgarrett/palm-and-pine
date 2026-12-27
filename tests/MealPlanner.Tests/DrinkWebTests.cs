@@ -138,6 +138,66 @@ public sealed class DrinkWebTests(MealPlannerApp app)
         Assert.Empty(errors);
     }
 
+    /// <summary>Your Profile has the 21+ box and the drink notes of the person's own card, so either page can change them.</summary>
+    [Fact]
+    public async Task Your_profile_and_your_card_say_the_same_about_what_you_drink()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var (recipe, meal) = await DrinkTests.DinnerAsync(alex, seeded.PlanId, 0);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var errors = new List<string>();
+        page.PageError += (_, error) => errors.Add(error);
+        var (ofAge, notes) = (page.GetByLabel("21+"), page.GetByLabel("Drink Notes"));
+        var heading = page.GetByRole(AriaRole.Heading, new() { Name = "What You Drink" });
+
+        await page.GotoAsync("/me");
+        await Assertions.Expect(heading).ToBeVisibleAsync();
+        await Assertions.Expect(ofAge).Not.ToBeCheckedAsync();
+        await Assertions.Expect(notes).ToHaveValueAsync("");
+        await Assertions.Expect(page.GetByText("The same as on your card under Family Members, where everyone in the household sees it.")).ToBeVisibleAsync();
+        await ofAge.CheckAsync();
+        await notes.FillAsync("  Dry whites,   no rum  ");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save Profile" }).ClickAsync();
+        await Assertions.Expect(page.GetByText("Saved", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(notes).ToHaveValueAsync("Dry whites, no rum");   // as it was saved
+        await notes.BlurAsync();
+        await heading.EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
+        await Browser.SaveStepAsync(page, "drinks-15-your-profile");
+        await page.ReloadAsync();
+        await Assertions.Expect(ofAge).ToBeCheckedAsync();
+        await Assertions.Expect(notes).ToHaveValueAsync("Dry whites, no rum");
+
+        // The household sees it on Alex's card, and can pour accordingly.
+        await page.GotoAsync("/settings");
+        var card = page.Locator(".card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Alex", Exact = true }) });
+        await Assertions.Expect(card.GetByLabel("21+")).ToBeCheckedAsync();
+        await Assertions.Expect(card.GetByLabel("Drink Notes")).ToHaveValueAsync("Dry whites, no rum");
+        await card.EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
+        await Browser.SaveStepAsync(page, "drinks-16-the-same-on-your-card");
+        await page.GotoAsync($"/cook/{recipe}?meal={meal}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).ClickAsync();
+        var sheet = page.GetByRole(AriaRole.Dialog);
+        await Assertions.Expect(Drink(sheet, "Dry Riesling")).ToBeVisibleAsync();
+        await Assertions.Expect(sheet.GetByText("21+ ticked")).ToHaveCountAsync(0);
+
+        // And what the card says is what Your Profile shows.
+        await page.GotoAsync("/settings");
+        await card.GetByLabel("21+").UncheckAsync();
+        await card.GetByLabel("Drink Notes").FillAsync("Nothing sweet");
+        await card.GetByRole(AriaRole.Button, new() { Name = "Save Alex" }).ClickAsync();
+        await Assertions.Expect(card.GetByRole(AriaRole.Button, new() { Name = "Saved Alex" })).ToBeVisibleAsync();
+        await page.GotoAsync("/me");
+        await Assertions.Expect(notes).ToHaveValueAsync("Nothing sweet");
+        await Assertions.Expect(ofAge).Not.ToBeCheckedAsync();
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await heading.EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
+        await Browser.SaveStepAsync(page, "drinks-17-your-profile-after-the-card-dark");
+        Assert.Empty(errors);
+    }
+
     [Fact]
     public async Task A_guest_says_what_they_drink_and_counts_at_their_dinner()
     {
