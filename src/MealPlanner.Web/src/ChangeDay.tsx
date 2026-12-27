@@ -30,12 +30,12 @@ export function ChangeDay({ plan, date, onDone, onClose }: { plan: Plan; date: s
   if (step?.to === 'remove')
     return <RemoveMeal plan={plan} meal={step.meal} busy={busy} onRemove={() => change(() => api.removeMeal(plan.id, step.meal.id))} onClose={() => setStep(null)} />
   if (step?.to === 'swap')
-    return <RecipePickerModal title={`Swap ${step.meal.slot.toLowerCase()} — replacing ${step.meal.recipe?.name ?? 'this meal'}`}
+    return <RecipePickerModal title={`Swap ${step.meal.slot.toLowerCase()} — replacing ${step.meal.recipe?.name ?? 'this meal'}`} meal={step.meal}
       onPick={(id) => change(() => api.swapEntry(plan.id, step.meal.id, id))} onClose={() => setStep(null)} />
   if (step?.to === 'add') {
     const add = (recipeId: string, isLeftover: boolean) => change(() => api.addMeal(plan.id, { date, slot: step.slot, recipeId, isLeftover }))
     return (
-      <RecipePickerModal title={`Add ${step.slot} on ${dayName(date)}`} onPick={(id) => add(id, false)} onClose={() => setStep(null)}
+      <RecipePickerModal title={`Add ${step.slot} on ${dayName(date)}`} meal={{ date, slot: step.slot }} onPick={(id) => add(id, false)} onClose={() => setStep(null)}
         first={<Leftovers meals={cookedBefore(plan, date, step.slot)} onPick={(m) => add(m.recipeId, true)} />} />
     )
   }

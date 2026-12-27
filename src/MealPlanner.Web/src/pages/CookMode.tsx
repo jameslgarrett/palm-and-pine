@@ -9,6 +9,7 @@ import { isSame, useTimers } from '../cookingTimers'
 import { PrintActions } from '../PrintActions'
 import { CookedDays } from '../CookedDays'
 import { CookOnHomeView } from '../CookOnHomeView'
+import { NotForAtThisMeal } from '../NotFor'
 import { ToDrink } from '../ToDrink'
 import { Icon } from '../Icon'
 import { nutritionText } from '../nutrition'
@@ -167,6 +168,7 @@ export default function CookMode() {
             options={scales.map((s) => ({ value: s, label: timesLabel(s), name: AMOUNTS[s] ?? `${s} times the amounts` }))} />
         </div>
         {batch && <p className="text-subhead">{batch.about}.</p>}
+        {batch && <NotForAtThisMeal warnings={batch.warnings} />}
         {(mins > 0 || r.defaultServings) && (
           <p className="text-subhead text-secondary">
             {[r.prepMinutes > 0 && `${fmtMins(r.prepMinutes)} prep`, r.cookMinutes > 0 && `${fmtMins(r.cookMinutes)} cook`,

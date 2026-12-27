@@ -7,6 +7,8 @@ import { addDays, iso, parseIso, thisWeek, weekRange } from '../dates'
 import { Icon } from '../Icon'
 import { bySlot, SLOTS, type Slot } from '../slots'
 import { NoConnection, Note, Page, PopUp, Problem, SearchField, Segmented } from '../ui'
+import { NotChecked, NotFor } from '../NotFor'
+import { useFoodWarnings } from '../foodWarnings'
 import { SEARCH_RECIPES, UseUpChip, WhyFound } from '../recipeSearch'
 import { useRecipeSearch } from '../useRecipes'
 
@@ -32,6 +34,7 @@ export default function PlanPicker() {
   const [slot, setSlot] = useState<Slot>('Dinner')
   // chosen meals keyed by `${date}|${slot}` -> recipe
   const [chosen, setChosen] = useState<Record<string, RecipeSummary>>({})
+  const { notFor, unchecked } = useFoodWarnings(days[0], days[6])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -101,6 +104,7 @@ export default function PlanPicker() {
           </PopUp>
           <UseUpChip on={useUp} onClick={() => setUseUp((v) => !v)} />
         </div>
+        {unchecked && !unreachable && <NotChecked />}
       </div>
 
       {/* Recipe grid */}
@@ -112,6 +116,7 @@ export default function PlanPicker() {
             <div className="p-3">
               <div className="text-subhead font-semibold">{r.name}</div>
               <div className="text-footnote text-secondary">{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}<WhyFound recipe={r} /></div>
+              <NotFor warnings={notFor(r.id, activeDay, slot)} dislikesToo />
               <span className="sr-only">Add to {activeName} {slot}</span>
             </div>
           </button>
@@ -128,7 +133,7 @@ export default function PlanPicker() {
           <ul className="max-h-40 overflow-y-auto">
             {entries.map(({ key, date, slot, r }) => (
               <li key={key} className="flex items-center justify-between gap-2 text-subhead">
-                <span><b className="font-semibold">{DOW[days.indexOf(date)]}</b> {slot}: {r.name}</span>
+                <span><b className="font-semibold">{DOW[days.indexOf(date)]}</b> {slot}: {r.name}<NotFor warnings={notFor(r.id, date, slot)} /></span>
                 <button type="button" onClick={() => unassign(key)} aria-label={`Remove ${r.name}`} className="icon-btn text-secondary"><Icon name="x" className="size-4" /></button>
               </li>
             ))}

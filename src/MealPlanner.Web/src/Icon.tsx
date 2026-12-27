@@ -1,5 +1,6 @@
 // Line icons drawn for this app. (Apple's SF Symbols may not be used on websites.)
 const PATHS = {
+  alert: 'M12 4 3.2 19.2a1 1 0 0 0 .9 1.5h15.8a1 1 0 0 0 .9-1.5zM12 10v4.5M12 17.4v.2',
   arrowUp: 'M12 19V5M6 11l6-6 6 6',
   bag: 'M5.5 8h13l1 11.4a1.5 1.5 0 0 1-1.5 1.6H6a1.5 1.5 0 0 1-1.5-1.6zM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5',
   book: 'M12 6.5C10 5 7 4.6 3.5 5v13.5c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5zM12 6.5V20',

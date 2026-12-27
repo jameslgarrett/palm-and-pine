@@ -175,10 +175,14 @@ public static class PlanEndpoints
         });
 
         // How much of the recipe to cook for this meal: the same as the grocery list buys.
+        // And who at the table can't eat something in it.
         api.MapGet("/meals/{id:guid}/batch", async (AppDbContext db, Guid id, CancellationToken ct) =>
-            await db.BatchOfAsync(id, ct) is var (batch, meal)
-                ? Results.Ok(new { batch.Times, about = batch.About(meal), isLeftover = meal != batch.Meals[0].Entry })
-                : Results.NotFound());
+        {
+            if (await db.BatchOfAsync(id, ct) is not var (batch, meal)) return Results.NotFound();
+            var eat = await db.WhoEatsAsync(meal.Date, meal.Date, ct);
+            var recipe = await db.Recipes.AsNoTracking().Include(r => r.Ingredients).FirstAsync(r => r.Id == meal.RecipeId, ct);
+            return Results.Ok(new { batch.Times, about = batch.About(meal), isLeftover = meal != batch.Meals[0].Entry, warnings = eat.Check(recipe, eat.At(meal.Date, meal.Slot)) });
+        });
 
         // Mark/unmark a specific day as dining-out/away (independent of member profiles).
         api.MapPost("/plans/{id:guid}/dining-out", async (AppDbContext db, ShoppingListUpdates updates, Guid id, DiningOutDto dto) =>

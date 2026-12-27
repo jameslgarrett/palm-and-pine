@@ -2,13 +2,17 @@ import { useState, type ReactNode } from 'react'
 import { FoodImage } from './foodImage'
 import { fmtMins, TIME_OPTIONS, totalMins } from './time'
 import { Icon } from './Icon'
+import { NotChecked, NotFor } from './NotFor'
+import { useFoodWarnings } from './foodWarnings'
 import { Chip, NoConnection, Note, PopUp, SearchField, Sheet } from './ui'
 import { SEARCH_RECIPES, UseUpChip, WhyFound } from './recipeSearch'
 import { useMyFavorites, useRecipeSearch } from './useRecipes'
 
-// Searchable / filterable recipe picker. Calls onPick(recipeId, name) when a recipe is chosen. `first` is above the recipes.
-export function RecipePickerModal({ title, first, onPick, onClose }: {
+// Searchable / filterable recipe picker. Calls onPick(recipeId, name) when a recipe is chosen. `first` is above the recipes. It says
+// who at the meal can't eat a recipe.
+export function RecipePickerModal({ title, meal, first, onPick, onClose }: {
   title: string
+  meal: { date: string; slot: string }
   first?: ReactNode
   onPick: (recipeId: string, name: string) => void
   onClose: () => void
@@ -19,6 +23,7 @@ export function RecipePickerModal({ title, first, onPick, onClose }: {
   const [favsOnly, setFavsOnly] = useState(false)
   const [useUp, setUseUp] = useState(false)
   const { found, unreachable, proteins, tries, again } = useRecipeSearch({ query: q || undefined, protein: protein || undefined, maxMinutes: maxMinutes || undefined, useUp })
+  const { notFor, unchecked } = useFoodWarnings(meal.date)
   const { favorites, unknown } = useMyFavorites(tries)
   const noAnswer = unreachable || (favsOnly && unknown)
   const shown = noAnswer ? [] : (found ?? []).filter((r) => !favsOnly || favorites.has(r.id))
@@ -38,6 +43,7 @@ export function RecipePickerModal({ title, first, onPick, onClose }: {
           <Chip on={favsOnly} onClick={() => setFavsOnly((v) => !v)}><Icon name="heart" filled={favsOnly} className="size-4" />Favorites</Chip>
           <UseUpChip on={useUp} onClick={() => setUseUp((v) => !v)} />
         </div>
+        {unchecked && !noAnswer && <NotChecked />}
       </div>
 
       <div className="grid auto-rows-max grid-cols-2 gap-3 overflow-y-auto px-4 pb-5 short:overflow-visible">
@@ -48,6 +54,7 @@ export function RecipePickerModal({ title, first, onPick, onClose }: {
             <div className="p-3">
               <div className="text-subhead font-semibold">{r.name}</div>
               <div className="text-footnote text-secondary">{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}<WhyFound recipe={r} /></div>
+              <NotFor warnings={notFor(r.id, meal.date, meal.slot)} dislikesToo />
             </div>
           </button>
         ))}

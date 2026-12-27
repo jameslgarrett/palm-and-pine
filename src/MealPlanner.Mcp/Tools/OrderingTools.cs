@@ -14,7 +14,7 @@ public static class OrderingTools
     public sealed record PlanEntryInput(string Date, string Slot, Guid RecipeId, bool IsEasyNight, bool IsLeftover = false);
     public sealed record PurchasedItemInput(string Name, string Category, decimal? Price);
 
-    [McpServerTool(Name = "save_plan"), Description("Save a weekly meal plan as a Draft. Entries reference existing recipe ids (call upsert_recipe first for new recipes).")]
+    [McpServerTool(Name = "save_plan"), Description("Save a weekly meal plan as a Draft. Entries reference existing recipe ids (call upsert_recipe first for new recipes). The answer has \"warnings\": meals with something in them that a person or guest at that table can't eat or doesn't like, going by the names of the ingredients. Tell the user about them, and offer another meal.")]
     public static async Task<object> SavePlan(AppDbContext db,
         [Description("ISO date (yyyy-MM-dd) of the week start")] string weekStart,
         [Description("Planned meals: date, slot (Breakfast/Lunch/Dinner), recipeId, isEasyNight, isLeftover (true when it is eaten from an earlier dinner this week, with that dinner's recipeId)")] PlanEntryInput[] entries,
@@ -37,7 +37,16 @@ public static class OrderingTools
 
         db.MealPlans.Add(plan);
         await db.SaveChangesAsync();
-        return new { saved = true, planId = plan.Id, status = plan.Status.ToString() };
+
+        var ids = plan.Entries.Select(e => e.RecipeId).ToList();
+        var recipes = await db.Recipes.AsNoTracking().Include(r => r.Ingredients).Where(r => ids.Contains(r.Id)).ToDictionaryAsync(r => r.Id);
+        var eat = await db.WhoEatsAsync(plan.WeekStart, plan.WeekStart.AddDays(6));
+        var warnings = plan.Entries.OrderBy(e => e.Date).ThenBy(e => e.Slot.DayOrder())
+            .SelectMany(e => eat.Check(recipes[e.RecipeId], eat.At(e.Date, e.Slot)).Select(w => new
+            {
+                e.Date, slot = e.Slot.ToString(), recipe = recipes[e.RecipeId].Name, who = w.Who ?? "the whole household", cantEat = w.CantEat, has = w.Foods, theySay = w.Because,
+            })).ToList();
+        return new { saved = true, planId = plan.Id, status = plan.Status.ToString(), warnings };
     }
 
     [McpServerTool(Name = "build_shopping_list"), Description("Generate a shopping list for a plan: aggregates recipe ingredients (as much as the people who are home eat, leftovers included; \"1.5 × 2 lb\" means 3 lb) + the regular items that are due that week + needed-items nobody has bought yet (each is on one week's list at a time) + last-minute items added for that week, puts each in the store and category/zone that the household chose, applies store-brand default, grouped by store then category/zone. \"stores\" is what the household buys where. \"removed\" is what somebody took off the list: don't order it. \"atHome\" is how much of an item is in the house already: ask whether that is enough. Includes the household's own notes, which can say something about ordering.")]

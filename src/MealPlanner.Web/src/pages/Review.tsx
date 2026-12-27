@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, type Member, type Plan, type PlanEntry } from '../api'
+import { api, type FoodWarnings, type Member, type Plan, type PlanEntry } from '../api'
 import { Spinner } from '../Spinner'
 import { FoodImage } from '../foodImage'
 import { fmtMins, totalMins } from '../time'
 import { RecipePickerModal } from '../RecipePickerModal'
 import { PrintActions } from '../PrintActions'
 import { bySlot } from '../slots'
-import { dayLabel, weekRange } from '../dates'
+import { addDays, dayLabel, iso, parseIso, weekRange } from '../dates'
 import { Icon } from '../Icon'
 import { ifRefused } from '../offline'
+import { NotChecked, NotFor } from '../NotFor'
+import { warningsFor } from '../foodWarnings'
 import { NoConnection, Page, Placeholder } from '../ui'
 import { useAnswer } from '../useAnswer'
 
 // Review the weekly MEAL PLAN — per-day cards, who's away that day, propose swaps, send for review.
 export default function Review() {
-  const [loaded, show] = useAnswer<{ plan?: Plan; members: Member[] } | null>(null)
+  const [loaded, show] = useAnswer<{ plan?: Plan; members: Member[]; warnings?: FoodWarnings } | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [problem, setProblem] = useState<{ at: string; text: string } | null>(null)   // `at` is a day, or the button that sends the plan
@@ -24,7 +26,8 @@ export default function Review() {
 
   // Without an answer, a plan that is on screen stays.
   const load = useCallback(() => show(
-    Promise.all([api.currentPlan().catch(ifRefused), api.members()]).then(([plan, members]) => ({ plan, members })),
+    Promise.all([api.currentPlan().catch(ifRefused), api.members()]).then(async ([plan, members]) =>
+      ({ plan, members, warnings: plan && await api.foodWarnings(plan.weekStart, iso(addDays(parseIso(plan.weekStart), 6))).catch(() => undefined) })),
   ).catch(() => setUnreachable(true)), [show])
   useEffect(() => { load() }, [load])
 
@@ -36,7 +39,7 @@ export default function Review() {
     </Page>
   )
   if (!loaded) return <Placeholder title="Meals">Loading…</Placeholder>
-  const { plan, members } = loaded
+  const { plan, members, warnings } = loaded
   if (!plan) return <Placeholder title="Meals">No plan to review.</Placeholder>
 
   async function doSwap(recipeId: string, name: string) {
@@ -64,6 +67,7 @@ export default function Review() {
   return (
     <Page title="Meals" subtitle={`${weekRange(plan.weekStart)} · ${plan.status === 'InReview' ? 'In Review' : plan.status}`}
       actions={<PrintActions printPath={`/print/plan/${plan.id}`} onPdf={() => api.menuPdf(plan.id)} label="menu" />}>
+      {!warnings && <NotChecked />}
       {dates.map((date) => {
         const away = awayOn(date)
         return (
@@ -83,6 +87,7 @@ export default function Review() {
                     <div className="text-footnote text-secondary">
                       {[e.slot, e.isLeftover ? 'Leftovers' : e.recipe && totalMins(e.recipe) > 0 && fmtMins(totalMins(e.recipe))].filter(Boolean).join(' · ')}
                     </div>
+                    <NotFor warnings={warningsFor(warnings, e.recipeId, e.date, e.slot)} dislikesToo />
                   </div>
                   <button type="button" onClick={() => setSwapEntry(e)} aria-label={`Swap ${dayLabel(date)} ${e.slot.toLowerCase()}, ${e.recipe?.name ?? 'meal'}`}
                     className="btn bg-fill px-4 text-subhead text-tint print:hidden">Swap</button>
@@ -110,6 +115,7 @@ export default function Review() {
       {swapEntry && (
         <RecipePickerModal
           title={`Swap ${swapEntry.slot.toLowerCase()} — replacing ${swapEntry.recipe?.name ?? 'this meal'}`}
+          meal={swapEntry}
           onPick={doSwap}
           onClose={() => setSwapEntry(null)}
         />

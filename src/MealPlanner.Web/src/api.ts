@@ -205,7 +205,11 @@ export type RecipeImport = { sourceUrl: string; recipe: RecipeInput | null; alre
 // How much of the recipe to cook for a planned meal. `about` says for whom, and which leftovers are in it.
 /** The links themselves are never sent back. Evenings are the busy ones of the next two weeks. */
 export type Calendars = { calendars: { id: string; name: string; host: string; problem?: string | null }[]; evenings: string[] }
-export type MealBatch = { times: number; about: string; isLeftover: boolean }
+export type MealBatch = { times: number; about: string; isLeftover: boolean; warnings: FoodWarning[] }
+/** Somebody at the table who can't eat what is in a meal, or doesn't like it. Without `who`, it is what the household avoids. */
+export type FoodWarning = { who: string | null; cantEat: boolean; foods: string[]; because: string[] }
+/** Each table has the recipes with a warning for the people who sit there. `meals` and `dinner` say which table a day has. */
+export type FoodWarnings = { days: { date: string; meals: number; dinner: number }[]; tables: Record<string, FoodWarning[]>[] }
 export type RecipeMeal = { date: string; slot: string; isLeftover: boolean }
 export type PlanEntry = { id: string; date: string; slot: string; recipeId: string; recipe?: RecipeSummary; isEasyNight: boolean; isLeftover: boolean }
 export type Plan = { id: string; weekStart: string; status: string; entries: PlanEntry[]; diningOutDates: string[] }
@@ -345,6 +349,7 @@ export const api = {
   cookedDays: (id: string) => http<string[]>(`/recipes/${id}/cooked`),
   sayCooked: (id: string, date: string, cooked: boolean) =>
     http<string[]>(`/recipes/${id}/cooked/${date}`, { method: 'PUT', body: JSON.stringify({ cooked }) }),
+  foodWarnings: (from: string, to: string) => http<FoodWarnings>(`/food-warnings?from=${from}&to=${to}`),
   mealBatch: (mealId: string) => http<MealBatch>(`/meals/${mealId}/batch`),
   calendars: () => http<Calendars>('/calendars'),
   addCalendar: async (name: string, address: string) => explained(await send('/api/calendars',

@@ -404,11 +404,31 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await samsPhone.GetByLabel("Drink Notes").FillAsync("Red wine, nothing sweet");
         await samsPhone.GetByLabel("Drink Notes").BlurAsync();   // no typing cursor or outline in the picture
         await SaveAsync(samsPhone, "guest-invitation");
+        await samsPhone.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Assertions.Expect(samsPhone.GetByRole(AriaRole.Status)).ToHaveTextAsync("Saved. Thank you!");
         await samsPhone.Context.CloseAsync();
+        await CaptureFoodWarningsAsync(page);
+        await OpenAsync(page, "/guests", "Guests");
 
         // Gone again, so the pictures after this show the sample household only.
         await card.GetByRole(AriaRole.Button, new() { Name = "Remove Sam" }).ClickAsync();
         await card.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+    }
+
+    /// <summary>A dinner that Sam can't eat, while it is chosen and once it is planned. That week is empty again afterwards.</summary>
+    private async Task CaptureFoodWarningsAsync(IPage page)
+    {
+        await OpenAsync(page, $"/pick?week={NextMonday():yyyy-MM-dd}", "Pick Your Week");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Sat") }).ClickAsync();
+        await page.GetByText("Not for Sam: salmon").WaitForAsync();
+        await SaveAsync(page, "not-for-a-guest");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("Sheet-Pan Salmon") }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Create Plan") }).ClickAsync();
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Next Week" }).WaitForAsync();
+        await page.GetByText("Not for Sam: salmon").EvaluateAsync("warning => warning.scrollIntoView({ block: 'center' })");
+        await SaveAsync(page, "planned-not-for-a-guest");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete Week & Start Over" }).ClickAsync();
+        await page.GetByRole(AriaRole.Heading, new() { Name = "No Plan Yet" }).WaitForAsync();
     }
 
     /// <summary>
