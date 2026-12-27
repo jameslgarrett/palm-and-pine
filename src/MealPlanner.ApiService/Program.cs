@@ -133,6 +133,7 @@ app.MapStores();
 
 // Links that let a family member's account into the household.
 app.MapInvitations();
+app.MapPasswordLinks();
 
 // The people who come for dinner, and the link each of them gets to say what they eat.
 app.MapGuests();

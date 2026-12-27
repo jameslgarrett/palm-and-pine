@@ -123,6 +123,7 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Multi-tenant** — households, members with their own prefs/away-days, tenant switcher, master-admin section.
 - **Invitations** — a member makes a link for one family member, which works once and expires after 7 days.
 - **Favorites** per member. Each new week gets one or two, first the ones the family hasn't had for the longest.
+- **Forgotten passwords** — a master admin makes a link that works once. For their own, there is a command in the Aspire dashboard.
 - **Profiles** with first/last name, editable email, password change, and a photo without the data a phone adds to it.
 
 ## Ordering automation

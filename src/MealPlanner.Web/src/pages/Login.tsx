@@ -20,6 +20,14 @@ export default function Login() {
 
         <SignInForm />
 
+        <details className="text-center text-subhead text-secondary">
+          <summary className="tap inline-block cursor-pointer list-none text-tint">Forgot Your Password?</summary>
+          <p className="pt-2">
+            Ask the person who runs this app for a link to choose a new one. They make it under Master Admin. If that’s you, use
+            Reset a Password in the Aspire dashboard.
+          </p>
+        </details>
+
         {providers.length > 0 && (
           <div className="space-y-2">
             <p className="text-center text-footnote text-secondary">or continue with</p>

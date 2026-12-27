@@ -149,6 +149,51 @@ public sealed class AccountWebTests(MealPlannerApp app)
     /// between them is played, because it goes through Google.
     /// </summary>
     [Fact]
+    public async Task Who_forgot_their_password_gets_a_link_from_the_master_admin()
+    {
+        const string newPassword = "Remembered!Pass8";
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var email = await app.RegisterMemberAsync("demo");
+        var admin = await Browser.SignInAsync(browser, app);
+        await admin.GotoAsync("/admin");
+        await admin.GetByLabel("Email they sign in with").FillAsync("nobody@example.com");
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Make Link" }).ClickAsync();
+        await Assertions.Expect(admin.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Nobody signs in with this email address.");
+        await admin.GetByLabel("Email they sign in with").FillAsync(email);
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Make Link" }).ClickAsync();
+        await Assertions.Expect(admin.GetByText($"For {email}")).ToBeVisibleAsync();
+        await Browser.SaveWholePageAsync(admin, "forgot-1-admin-makes-a-link");
+        var link = new Uri(await admin.GetByText("/new-password#").InnerTextAsync());
+
+        // On their own phone, where they see what to do before they have the link.
+        var phone = await Browser.NewPageAsync(browser, app.WebUrl);
+        await phone.GotoAsync("/");
+        await phone.GetByText("Forgot Your Password?").ClickAsync();
+        await Assertions.Expect(phone.GetByText("Ask the person who runs this app")).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(phone, "forgot-2-sign-in");
+        await phone.GotoAsync(link.PathAndQuery + link.Fragment);
+        await Assertions.Expect(phone.GetByText(email)).ToBeVisibleAsync();
+        async Task FillAsync(string next, string again)
+        {
+            await phone.GetByLabel("New Password", new() { Exact = true }).FillAsync(next);
+            await phone.GetByLabel("New Password Again").FillAsync(again);
+            await phone.GetByRole(AriaRole.Button, new() { Name = "Save and Sign In" }).ClickAsync();
+        }
+        await FillAsync(newPassword, "Something!Else7");
+        await Assertions.Expect(phone.GetByRole(AriaRole.Alert)).ToHaveTextAsync("The two passwords are not the same.");
+        await FillAsync("Short!", "Short!");
+        await Assertions.Expect(phone.GetByRole(AriaRole.Alert)).ToHaveTextAsync("The new password still needs a number.");
+        await Browser.SaveStepAsync(phone, "forgot-3-new-password");
+        await FillAsync(newPassword, newPassword);
+
+        await Assertions.Expect(AccountMenu(phone)).ToHaveAttributeAsync("title", email);   // signed in
+        await phone.GotoAsync(link.PathAndQuery + link.Fragment);
+        await Assertions.Expect(phone.GetByRole(AriaRole.Alert)).ToContainTextAsync("This link no longer works.");
+        await Browser.SaveStepAsync(phone, "forgot-4-used");
+    }
+
+    [Fact]
     public async Task A_device_gets_notifications_until_somebody_turns_them_off_or_signs_out()
     {
         using var playwright = await Playwright.CreateAsync();
@@ -460,7 +505,7 @@ public sealed class AccountWebTests(MealPlannerApp app)
 
     /// <summary>Leaves this computer's name out of the pictures of an invitation link.</summary>
     internal static Task HideThisComputerAsync(IPage page) => page.EvaluateAsync("""
-        for (const p of document.querySelectorAll('p')) if (p.textContent.includes('/join#'))
+        for (const p of document.querySelectorAll('p')) if (/\/(join|new-password)#/.test(p.textContent))
             p.textContent = p.textContent.replace(/^https?:\/\/[^/]+/, 'http://my-mac.local:18115')
         """);
 }

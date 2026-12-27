@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using MealPlanner.ApiService.Kitchen;
+using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Meals;
@@ -31,7 +32,7 @@ public static partial class KitchenEndpoints
         {
             if (await db.Households.FirstOrDefaultAsync(h => h.Id == tenant.TenantId, ct) is not { } h)
                 return Results.BadRequest("No tenant resolved.");
-            h.KitchenToken = SecretLinks.NewToken();
+            h.KitchenToken = SecretToken.New();
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { token = h.KitchenToken, lanHost = SecretLinks.LanHost(env) });
         });
@@ -114,7 +115,7 @@ public static partial class KitchenEndpoints
     /// <summary>Finds the household for a kitchen address and scopes the request's queries to it.</summary>
     private static async Task<Household?> ResolveAsync(string token, AppDbContext db, TenantContext tenant, CancellationToken ct)
     {
-        if (token.Length != SecretLinks.TokenLength) return null;
+        if (token.Length != SecretToken.Length) return null;
         var household = await db.Households.AsNoTracking().FirstOrDefaultAsync(h => h.KitchenToken == token, ct);
         if (household is not null) tenant.SetTenant(household.Id);
         return household;

@@ -55,6 +55,14 @@ public sealed class AppHostTests(MealPlannerApp app)
         Assert.Equal(on, commands.Any(c => c.Name == "seed"));
     }
 
+    /// <summary>Whoever can't sign in as master admin needs it, so it is there without asking for it.</summary>
+    [Fact]
+    public async Task Aspire_can_always_reset_a_password()
+    {
+        var api = (await ModelAsync()).Single(r => r.Name == "apiservice");
+        Assert.Contains("password-link", api.Annotations.OfType<ResourceCommandAnnotation>().Select(c => c.Name));
+    }
+
     /// <summary>Planning is the only thing that needs it, so without this nobody hears of it before the first plan fails.</summary>
     [Fact]
     public async Task Aspire_checks_that_the_claude_command_is_there()
