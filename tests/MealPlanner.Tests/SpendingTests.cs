@@ -35,6 +35,46 @@ public sealed class SpendingTests(MealPlannerApp app)
         Assert.Equal((41.20m, "Walmart 41.20"), await MonthAsync(alex, today));
     }
 
+    /// <summary>Claude reads the photo of the receipt. What it passes on counts on the day of the receipt, and only once.</summary>
+    [Fact]
+    public async Task A_receipt_shown_to_Claude_counts_on_its_own_day_and_only_once()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var today = await TodayAsync(alex);
+        var day = new DateOnly(today.Year, today.Month, 1).AddDays(-3);
+        await ApiTests.AddByShortcutAsync(alex, "Oat milk");   // asked for long after that trip
+        await ApiTests.GroceriesAsync(alex, seeded.PlanId);
+        await using var claude = await McpTests.ConnectAsync(app, alex);
+        var items = new object[] { new { name = "Oat milk", category = "Refrigerated", price = 3.49m, amount = "2" }, new { name = "Bananas", category = "Produce" } };
+
+        var recorded = await RecordAsync($"{day:yyyy-MM-dd}", 18.20m);
+        Assert.Equal(("Walmart", $"{day:yyyy-MM-dd}", 0), (recorded.GetProperty("store").GetString(), recorded.GetProperty("date").GetString(), recorded.GetProperty("neededItemsBought").GetArrayLength()));
+        Assert.Contains("There is a purchase at Walmart", await ErrorAsync($"{day:yyyy-MM-dd}", 18.20m));
+        await AddAsync(alex, "Walmart", 7, day);
+        Assert.Contains("already", await ErrorAsync($"{day:yyyy-MM-dd}", 7));   // somebody typed it in the app
+        Assert.Contains("still to come", await ErrorAsync($"{today.AddDays(2):yyyy-MM-dd}", 5));
+        Assert.Contains("yyyy-MM-dd", await ErrorAsync("last Tuesday", 5));
+        Assert.Equal((25.20m, "Walmart 25.20"), await MonthAsync(alex, day));
+
+        await RecordAsync($"{day:yyyy-MM-dd}", 18.20m, secondTime: true);
+        Assert.Equal((43.40m, "Walmart 43.40"), await MonthAsync(alex, day));
+        Assert.Contains((await ApiTests.GroceriesAsync(alex, seeded.PlanId)), g => g.Key == "Oat milk" && !g.Value.GetProperty("alreadyHave").GetBoolean());
+
+        // The app shows what was in it, to this household only. Claude can look it up too.
+        var receipt = recorded.GetProperty("orderId").GetGuid();
+        Assert.Equal(["Bananas  ", "Oat milk 2 3.49"], (await alex.GetFromJsonAsync<JsonElement>($"/api/spending/{receipt}", Ct)).EnumerateArray()
+            .Select(i => $"{i.GetProperty("name").GetString()} {i.GetProperty("amount").GetString()} {i.GetProperty("price")}"));
+        using var home = await app.SignInAsync("home");
+        Assert.Equal(HttpStatusCode.NotFound, (await home.GetAsync($"/api/spending/{receipt}", Ct)).StatusCode);
+        var known = (await McpTests.CallAsync(claude, "get_spending", new() { ["months"] = 2 })).EnumerateArray().First();
+        Assert.Equal(($"{day:yyyy-MM}", 43.40m, 3), (known.GetProperty("month").GetString(), known.GetProperty("total").GetDecimal(), known.GetProperty("purchases").GetArrayLength()));
+
+        Task<JsonElement> RecordAsync(string date, decimal total, bool secondTime = false) =>
+            McpTests.CallAsync(claude, "record_order", new() { ["store"] = "walmart", ["items"] = items, ["total"] = total, ["date"] = date, ["secondTime"] = secondTime });
+        async Task<string?> ErrorAsync(string date, decimal total) => (await RecordAsync(date, total)).GetProperty("error").GetString();
+    }
+
     [Fact]
     public async Task What_makes_no_sense_is_refused()
     {

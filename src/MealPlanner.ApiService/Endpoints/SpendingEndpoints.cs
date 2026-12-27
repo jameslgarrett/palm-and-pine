@@ -5,12 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.ApiService.Endpoints;
 
-/// <summary>What the household spent on groceries. Claude Desktop records an order with record_order, and people add what they paid in a store here.</summary>
+/// <summary>What the household spent on groceries. Claude Desktop records an order or a receipt with record_order, and people add what they paid in a store here.</summary>
 public static class SpendingEndpoints
 {
-    public const int Months = 12;
-    private const decimal MostAtOnce = 100_000;
-
     /// <param name="Date">The day it was bought, on the kitchen's clock.</param>
     public sealed record PurchaseDto(string? Store, decimal Total, DateOnly Date);
 
@@ -19,26 +16,23 @@ public static class SpendingEndpoints
         var group = app.MapGroup("/api/spending").RequireHousehold();
 
         group.MapGet("", async (AppDbContext db, IConfiguration cfg, CancellationToken ct) =>
-        {
-            var today = KitchenClock.Today(cfg[KitchenClock.Setting]);
-            var since = new DateTimeOffset(today.AddMonths(-Months).ToDateTime(default), TimeSpan.Zero);   // a little more than is shown
-            var orders = await db.OrderRecords.AsNoTracking().Include(o => o.Items).Where(o => o.PlacedAt >= since).ToListAsync(ct);
-            return Spending.Of(orders, await db.StoreMapAsync(ct), today, KitchenClock.Zone(cfg[KitchenClock.Setting]), Months);
-        });
+            await db.SpendingAsync(KitchenClock.Today(cfg[KitchenClock.Setting]), KitchenClock.Zone(cfg[KitchenClock.Setting]), Spending.MostMonths, ct));
+
+        // What was in one purchase, when Claude Desktop knew it.
+        group.MapGet("/{id:guid}", async (AppDbContext db, Guid id, CancellationToken ct) =>
+            await db.OrderRecords.AsNoTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id, ct) is { } order
+                ? Results.Ok(order.Items.OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).Select(i => new { i.Id, i.Name, i.Amount, i.Price }))
+                : Results.NotFound());
 
         group.MapPost("", async (AppDbContext db, IConfiguration cfg, PurchaseDto dto, CancellationToken ct) =>
         {
-            var today = KitchenClock.Today(cfg[KitchenClock.Setting]);
             var store = dto.Store?.Trim() ?? "";
             if (store.Length is 0 or > GroceryStore.MaxNameLength) return Problem($"Name the store, in up to {GroceryStore.MaxNameLength} characters.");
-            if (dto.Total is <= 0 or >= MostAtOnce) return Problem("Enter what you paid.");
-            if (dto.Date > today) return Problem("That day is still to come.");
-            if (dto.Date < new DateOnly(today.Year, today.Month, 1).AddMonths(1 - Months)) return Problem($"This page goes back {Months} months.");
-            var noon = dto.Date.ToDateTime(new(12, 0));   // so it stays that day when the clocks change
+            if (Spending.WhyNot(dto.Total, dto.Date, KitchenClock.Today(cfg[KitchenClock.Setting])) is { } why) return Problem(why);
             db.OrderRecords.Add(new()
             {
                 Store = (await db.StoreMapAsync(ct)).Find(store) ?? store, Total = decimal.Round(dto.Total, 2, MidpointRounding.AwayFromZero),
-                PlacedAt = new DateTimeOffset(noon, KitchenClock.Zone(cfg[KitchenClock.Setting]).GetUtcOffset(noon)).ToUniversalTime(),
+                PlacedAt = Spending.NoonOf(dto.Date, KitchenClock.Zone(cfg[KitchenClock.Setting])),
             });
             await db.SaveChangesAsync(ct);
             return Results.NoContent();

@@ -18,7 +18,7 @@ public sealed class McpTests(MealPlannerApp app)
         await using var client = await ConnectAsync("demo");
         var names = (await client.ListToolsAsync(cancellationToken: Ct)).Select(t => t.Name).ToList();
 
-        foreach (var expected in new[] { "search_recipes", "upsert_recipe", "save_plan", "build_shopping_list", "get_dinner_guests", "get_home_bar", "get_drinkers", "get_aisles", "save_aisles" })
+        foreach (var expected in new[] { "search_recipes", "upsert_recipe", "save_plan", "build_shopping_list", "get_dinner_guests", "get_home_bar", "get_drinkers", "get_aisles", "save_aisles", "record_order", "get_spending" })
             Assert.Contains(expected, names);
     }
 
@@ -311,6 +311,7 @@ public sealed class McpTests(MealPlannerApp app)
         var item = (await demo.GetFromJsonAsync<JsonElement>("/api/needed-items", Ct)).EnumerateArray()
             .Single(n => n.GetProperty("name").GetString() == "private shampoo").GetProperty("id").GetGuid();
         await ApiTests.GroceriesAsync(demo, plan);
+        await SpendingTests.AddAsync(demo, "Private Deli", 9.99m, await SpendingTests.TodayAsync(demo));
 
         // The same person is a member of both, and asks for the other household in every way there is.
         await using var both = await PersonInBothAsync();
@@ -326,6 +327,7 @@ public sealed class McpTests(MealPlannerApp app)
             ("get_staples", []),
             ("get_home_bar", []),
             ("get_aisles", []),
+            ("get_spending", []),
             ("get_drinkers", new() { ["date"] = $"{week:yyyy-MM-dd}" }),
             ("review_meal_plan", new() { ["weekStart"] = $"{week:yyyy-MM-dd}" }),
             ("review_grocery_list", new() { ["planId"] = plan }),

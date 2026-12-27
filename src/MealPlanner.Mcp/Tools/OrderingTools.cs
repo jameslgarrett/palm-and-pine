@@ -12,7 +12,7 @@ namespace MealPlanner.Mcp.Tools;
 public static class OrderingTools
 {
     public sealed record PlanEntryInput(string Date, string Slot, Guid RecipeId, bool IsEasyNight, bool IsLeftover = false);
-    public sealed record PurchasedItemInput(string Name, string Category, decimal? Price);
+    public sealed record PurchasedItemInput(string Name, string Category, decimal? Price, string? Amount = null);
 
     [McpServerTool(Name = "save_plan"), Description("Save a weekly meal plan as a Draft. Entries reference existing recipe ids (call upsert_recipe first for new recipes). The answer has \"warnings\": meals with something in them that a person or guest at that table can't eat or doesn't like, going by the names of the ingredients. Tell the user about them, and offer another meal.")]
     public static async Task<object> SavePlan(AppDbContext db,
@@ -131,20 +131,35 @@ public static class OrderingTools
     private static string? Times(double times, string? amount) => times == 1 || string.IsNullOrWhiteSpace(amount) ? amount
         : $"{times.ToString("0.#", CultureInfo.InvariantCulture)} × {amount}";
 
-    [McpServerTool(Name = "record_order"), Description("Record an order the user has placed (store, items, total) for purchase history. Bought needed-items leave the grocery lists: those with the same name as a purchased item, and those in neededItemIds.")]
-    public static async Task<object> RecordOrder(AppDbContext db,
+    [McpServerTool(Name = "record_order"), Description("Record what the user bought in one store: an order they have placed, or a trip to the store. The app shows it under What You Spend. For a receipt, a photo or its text, pass the store, the day and the total that are on it, and its items by their everyday name (\"Milk\", not \"GV MLK 2% GAL\"), each with what was paid for it after discounts. If you can't read the store, the day or the total, ask the user; never guess them. Leave out an item you can't read, and everything that isn't a purchase, such as card numbers. Bought needed-items leave the grocery lists: those with the same name as a purchased item, and those in neededItemIds.")]
+    public static async Task<object> RecordOrder(AppDbContext db, IConfiguration cfg,
         [Description("The store it was bought in, as build_shopping_list calls it")] string store,
-        [Description("Purchased items: name, category, optional price")] PurchasedItemInput[] items,
+        [Description("Purchased items: name, category, optional price and amount. May be empty when only the total is known")] PurchasedItemInput[] items,
         [Description("What the whole order cost, with tax, fees and tip. The app adds it up by month and store under What You Spend, so ask the user if you don't know it")] decimal? total = null,
         [Description("Related plan id (optional)")] Guid? planId = null,
-        [Description("Ids from get_needed_items that this order bought (optional). Needed when the product has another name than the needed item.")] Guid[]? neededItemIds = null)
+        [Description("Ids from get_needed_items that this order bought (optional). Needed when the product has another name than the needed item.")] Guid[]? neededItemIds = null,
+        [Description("The day it was bought, yyyy-MM-dd, such as the day on a receipt. Left out, it is today")] string? date = null,
+        [Description("Only true after the user said that they really bought for the same amount in the same store twice that day")] bool secondTime = false)
     {
+        var (today, zone) = (KitchenClock.Today(cfg[KitchenClock.Setting]), KitchenClock.Zone(cfg[KitchenClock.Setting]));
         var st = (await db.StoreMapAsync()).Find(store) ?? store.Trim();
         if (st.Length is 0 or > GroceryStore.MaxNameLength) return new { error = $"Name the store, in up to {GroceryStore.MaxNameLength} characters." };
+        var day = today;
+        if (!string.IsNullOrWhiteSpace(date) && !DateOnly.TryParseExact(date.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day)) return new { error = "Write the day as yyyy-MM-dd." };
+        if (Spending.WhyNot(total, day, today) is { } why) return new { error = why };
+        // A receipt is easily shown twice, or after somebody typed its total in the app.
+        if (total is not null && !secondTime)
+        {
+            var noon = Spending.NoonOf(day, zone);
+            var around = await db.OrderRecords.AsNoTracking().Where(o => o.Store == st && o.Total == total && o.PlacedAt > noon.AddDays(-1) && o.PlacedAt < noon.AddDays(1)).ToListAsync();
+            if (around.Exists(o => Spending.DayOf(o, zone) == day))
+                return new { error = FormattableString.Invariant($"There is a purchase at {st} on {day:yyyy-MM-dd} for {total:0.00} already. Nothing was recorded. Ask the user: if they really bought there twice, call this again with secondTime = true.") };
+        }
+
         var order = new OrderRecord
         {
             Store = st,
-            PlacedAt = DateTimeOffset.UtcNow,
+            PlacedAt = day == today ? DateTimeOffset.UtcNow : Spending.NoonOf(day, zone),
             Total = total,
             MealPlanId = planId,
             Items = items.Select(i => new PurchasedItem
@@ -152,25 +167,38 @@ public static class OrderingTools
                 Name = i.Name,
                 Store = st,
                 Price = i.Price,
+                Amount = string.IsNullOrWhiteSpace(i.Amount) ? null : i.Amount.Trim(),
                 Category = Enum.TryParse<ItemCategory>(i.Category, ignoreCase: true, out var c) ? c : ItemCategory.Other,
             }).ToList(),
         };
 
         db.OrderRecords.Add(order);
-        var bought = await MarkBoughtAsync(db, items.Select(i => i.Name), neededItemIds ?? []);
+        var bought = await MarkBoughtAsync(db, items.Select(i => i.Name), neededItemIds ?? [], Spending.NoonOf(day, zone).AddHours(12));
         await db.SaveChangesAsync();
-        return new { recorded = true, orderId = order.Id, neededItemsBought = bought };
+        return new { recorded = true, orderId = order.Id, store = st, date = $"{day:yyyy-MM-dd}", total, neededItemsBought = bought };
+    }
+
+    [McpServerTool(Name = "get_spending"), Description("What the household spent on groceries, by month and store, with every purchase: orders and receipts recorded with record_order, and what people typed in the app. It only knows those, so don't take it for everything the household spent. A total of null means that nobody said what it cost.")]
+    public static async Task<object> GetSpending(AppDbContext db, IConfiguration cfg, [Description("How many months, this one included (1 to 12)")] int months = 3)
+    {
+        var spending = await db.SpendingAsync(KitchenClock.Today(cfg[KitchenClock.Setting]), KitchenClock.Zone(cfg[KitchenClock.Setting]), Math.Clamp(months, 1, Spending.MostMonths));
+        return spending.Months.Select(m => new
+        {
+            month = $"{m.Month:yyyy-MM}", m.Total, m.ByStore,
+            purchases = m.Purchases.Select(p => new { date = $"{p.Date:yyyy-MM-dd}", p.Store, p.Total, p.Items }),
+        });
     }
 
     /// <summary>
     /// Marks the needed items in an order as bought, so they stay off later lists. A name only counts for an item that is
     /// on a list: one that somebody asked for since then was not in this order.
     /// </summary>
-    private static async Task<List<string>> MarkBoughtAsync(AppDbContext db, IEnumerable<string> purchased, Guid[] ids)
+    /// <param name="before">What was asked for later than this isn't on a receipt from that day.</param>
+    private static async Task<List<string>> MarkBoughtAsync(AppDbContext db, IEnumerable<string> purchased, Guid[] ids, DateTimeOffset before)
     {
         var names = purchased.Select(p => p.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var pending = await db.NeededItems.Include(n => n.ShoppingListLine).Where(n => n.Status == NeededItemStatus.Pending).ToListAsync();
-        var bought = pending.Where(n => ids.Contains(n.Id) || (n.ShoppingListLine is not null && names.Contains(n.Name.Trim()))).ToList();
+        var bought = pending.Where(n => ids.Contains(n.Id) || (n.ShoppingListLine is not null && n.CreatedAt < before && names.Contains(n.Name.Trim()))).ToList();
         var lines = bought.Select(n => n.ShoppingListLine).OfType<ShoppingListLine>().ToHashSet();
         bought = [.. bought.Union(pending.Where(n => n.ShoppingListLine is { } line && lines.Contains(line)))];   // asked for twice
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, HttpError, type Purchase, type Spending as Spent } from '../api'
+import { api, HttpError, type Purchase, type PurchasedItem, type Spending as Spent } from '../api'
 import { dayLabel, parseIso, today } from '../dates'
 import { Icon } from '../Icon'
 import { dollars, readAmount } from '../money'
@@ -54,7 +54,7 @@ export default function Spending() {
   return (
     <Page title="What You Spend" subtitle="Groceries, by month and store">
       <Link to="/settings" className="tap inline-flex items-center gap-1 text-tint"><Icon name="left" className="size-4" />Household</Link>
-      {isEmpty && <Note>Nothing here yet. Add what you paid in a store below. When Claude Desktop helps you order, it adds that itself.</Note>}
+      {isEmpty && <Note>Nothing here yet. Add what you paid in a store below, or show Claude Desktop the receipt. When it helps you order, it adds that itself.</Note>}
       {spent && month && !isEmpty && (
         <>
           <section aria-label={monthName(month.month)} className="card space-y-4 p-4">
@@ -92,20 +92,58 @@ export default function Spending() {
         <Group title={`Purchases in ${monthName(month.month)}`} footer={month.purchases.some((p) => p.total === null) && 'An order without a total isn’t counted. If you know what it cost, remove it and add the amount above.'}>
           <ul className="divide-y divide-line">
             {month.purchases.map((p) => (
-              <li key={p.id} className="flex min-h-13 items-center gap-3 py-1 pr-1 pl-4">
-                <span className="min-w-0 flex-1 break-words">{p.store}
-                  <span className="block text-footnote text-secondary">{dayLabel(p.date)}{p.items > 0 && ` · ${p.items} item${p.items === 1 ? '' : 's'}`}</span>
-                </span>
-                <span className={p.total === null ? 'text-secondary' : 'tabular-nums'}>{p.total === null ? 'No total' : dollars(p.total)}</span>
-                <button type="button" onClick={() => remove(p)} disabled={busy} aria-label={`Remove ${p.total === null ? 'the order' : dollars(p.total)} at ${p.store}, ${dayLabel(p.date)}`} className="icon-btn text-secondary">
-                  <Icon name="x" className="size-4" />
-                </button>
-              </li>
+              <Bought key={p.id} purchase={p} busy={busy} onRemove={() => remove(p)} />
             ))}
           </ul>
         </Group>
       )}
     </Page>
+  )
+}
+
+/** One purchase. When it is known what was in it, a tap shows that. */
+function Bought({ purchase: p, busy, onRemove }: { purchase: Purchase; busy: boolean; onRemove: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [items, setItems] = useState<PurchasedItem[]>()
+  const [error, setError] = useState('')
+  function toggle() {
+    setOpen(!open); setError('')
+    if (!open && !items) api.purchasedItems(p.id).then(setItems, () => setError('Could not load what you bought. Close this and tap it again.'))
+  }
+  const what = (
+    <>
+      <span className="min-w-0 flex-1 break-words">{p.store}
+        <span className="block text-footnote text-secondary">{dayLabel(p.date)}{p.items > 0 && ` · ${p.items} item${p.items === 1 ? '' : 's'}`}</span>
+      </span>
+      <span className={p.total === null ? 'text-secondary' : 'tabular-nums'}>{p.total === null ? 'No total' : dollars(p.total)}</span>
+    </>
+  )
+  return (
+    <li>
+      <div className="flex min-h-13 items-center py-1 pr-1 pl-4">
+        {p.items === 0 ? <div className="flex min-w-0 flex-1 items-center gap-3">{what}</div> : (
+          <button type="button" aria-expanded={open} onClick={toggle} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
+            {what}<Icon name="right" className={`size-4 shrink-0 text-secondary ${open ? 'rotate-90' : ''}`} />
+          </button>
+        )}
+        <button type="button" onClick={onRemove} disabled={busy} aria-label={`Remove ${p.total === null ? 'the order' : dollars(p.total)} at ${p.store}, ${dayLabel(p.date)}`} className="icon-btn text-secondary">
+          <Icon name="x" className="size-4" />
+        </button>
+      </div>
+      {open && (
+        <div className="px-4 pb-3">
+          <Problem>{error}</Problem>
+          <ul aria-label={`Bought at ${p.store}, ${dayLabel(p.date)}`} className="space-y-1 text-subhead">
+            {items?.map((i) => (
+              <li key={i.id} className="flex justify-between gap-3">
+                <span className="min-w-0 break-words">{i.name}{i.amount && <span className="text-secondary"> · {i.amount}</span>}</span>
+                {i.price !== null && <span className="text-secondary tabular-nums">{dollars(i.price)}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </li>
   )
 }
 
