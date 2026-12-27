@@ -320,7 +320,7 @@ drink**, which shows how much of the wait was Claude's and, with a red mark, why
 
 Leaving something out can help as much. While Claude works, the app saves a progress note every second or so, and each one is
 three calls to Redis. They would bury the steps that matter, so we keep them out of the trace. The look for
-[dinner reminders](household.md#dinner-reminders) happens every minute, day and night. It leaves nothing here at all, neither in the
+[reminders](household.md#reminders) happens every minute, day and night. It leaves nothing here at all, neither in the
 traces nor in the logs, until there is a reminder to send:
 
 ```csharp

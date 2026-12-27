@@ -6,7 +6,9 @@ import { Group } from './ui'
 
 const EARLY = [{ minutes: 0, label: 'When It’s Time' }, { minutes: 15, label: '15 Minutes Before' }, { minutes: 30, label: '30 Minutes Before' }, { minutes: 60, label: '1 Hour Before' }]
 
-// Profile card: what this person's phone reminds them of before dinner. Each change is saved right away.
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+// Profile card: what this person's phone reminds them of. Each change is saved right away.
 export default function ReminderSettings() {
   const [mine, setMine] = useState<Reminders>()
   const [dinnerTime, setDinnerTime] = useState('')
@@ -29,8 +31,8 @@ export default function ReminderSettings() {
   }
 
   return (
-    <Group title="Dinner Reminders" footer={<>
-      They come to every device where your notifications are on, for the dinners you’re home for.
+    <Group title="Reminders" footer={<>
+      They come to every device where your notifications are on. Those for dinner come only when you’re home for it.
       {dinnerTime && <> Dinner is at {fmtTime(dinnerTime)}. Change that under <Link to="/settings" className="text-tint">Household</Link>.</>}
     </>}>
       {mine && (
@@ -55,6 +57,17 @@ export default function ReminderSettings() {
           {mine.takeOut && (
             <Row label="Evening Before, At">
               <input type="time" value={mine.takeOutTime.slice(0, 5)} onChange={(e) => e.target.value && change({ takeOutTime: e.target.value })} className={VALUE} />
+            </Row>
+          )}
+          <Row label="Plan Next Week" about="Only if it has no meals yet.">
+            <select aria-label="Plan next week" value={mine.planDay ?? ''} onChange={(e) => change({ planDay: e.target.value || null })} className={VALUE}>
+              <option value="">Off</option>
+              {DAYS.map((d) => <option key={d}>{d}</option>)}
+            </select>
+          </Row>
+          {mine.planDay && (
+            <Row label={`On ${mine.planDay}, At`}>
+              <input type="time" value={mine.planTime.slice(0, 5)} onChange={(e) => e.target.value && change({ planTime: e.target.value })} className={VALUE} />
             </Row>
           )}
         </>

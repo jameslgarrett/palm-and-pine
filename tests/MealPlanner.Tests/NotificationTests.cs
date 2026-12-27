@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
+using MealPlanner.Domain.Meals;
 using MealPlanner.Domain.Seeding;
 
 namespace MealPlanner.Tests;
@@ -99,20 +100,46 @@ public sealed class NotificationTests(MealPlannerApp app)
         await NothingElseComesAsync(family.Kim, family.KimPhone);   // who is away tomorrow
     }
 
+    /// <summary>Kim's time to plan is now, and Alex's was two days ago.</summary>
+    [Fact]
+    public async Task Who_asked_for_it_hears_that_the_next_week_has_no_meals_until_it_has_some()
+    {
+        using var family = await FamilyAsync();
+        var now = DateTime.UtcNow;
+        var monday = KitchenClock.MondayOf(DateOnly.FromDateTime(now)).AddDays(7);
+        await RemindToPlanAsync(family.Kim, now);
+        await RemindToPlanAsync(family.Alex, now.AddDays(-2));
+
+        await WasOffSinceYesterdayAsync(family);
+
+        var notice = (await family.KimPhone.NoticesAsync(1))[0];
+        var title = $"The week of {monday.ToString("MMMM d", CultureInfo.InvariantCulture)} has no meals yet";
+        Assert.Equal(title, notice.GetProperty("title").GetString());
+        Assert.StartsWith($"/?week={monday:yyyy-MM-dd}&household=", notice.GetProperty("page").GetString());
+        await NothingElseComesAsync(family.Kim, family.KimPhone, title);
+        await NothingElseComesAsync(family.Alex, family.AlexPhone);
+
+        await PlanDinnerAsync(family.Alex, monday.AddDays(3), new("Lemon Chicken") { Steps = [new("Cook it.")] });
+        await WasOffSinceYesterdayAsync(family);
+        await NothingElseComesAsync(family.Kim, family.KimPhone, title, "Notifications work");
+    }
+
     [Fact]
     public async Task Everybody_chooses_their_own_reminders()
     {
         using var family = await FamilyAsync();
-        object kims = new { start = "SlowDinners", minutesEarly = 60, takeOut = true, takeOutTime = "20:15:00" };
+        object kims = new { start = "SlowDinners", minutesEarly = 60, takeOut = true, takeOutTime = "20:15:00", planDay = "Saturday", planTime = "10:30:00" };
         await RemindAsync(family.Kim, kims);
         await DinnerIsAtAsync(family.Alex, "18:30");
 
-        Assert.Equal("""{"start":"SlowDinners","minutesEarly":60,"takeOut":true,"takeOutTime":"20:15:00","dinnerTime":"18:30:00"}""", await family.Kim.GetStringAsync("/api/reminders", Ct));
-        Assert.Equal("""{"start":"Off","minutesEarly":30,"takeOut":false,"takeOutTime":"19:00:00","dinnerTime":"18:30:00"}""", await family.Alex.GetStringAsync("/api/reminders", Ct));
-        foreach (var odd in new object[] { new { start = 7, minutesEarly = 0, takeOutTime = "19:00" }, new { start = "Off", minutesEarly = -1, takeOutTime = "19:00" }, new { start = "Off", minutesEarly = 0, takeOutTime = "25:00" } })
+        Assert.Equal("""{"start":"SlowDinners","minutesEarly":60,"takeOut":true,"takeOutTime":"20:15:00","planDay":"Saturday","planTime":"10:30:00","dinnerTime":"18:30:00"}""", await family.Kim.GetStringAsync("/api/reminders", Ct));
+        Assert.Equal("""{"start":"Off","minutesEarly":30,"takeOut":false,"takeOutTime":"19:00:00","planDay":null,"planTime":"17:00:00","dinnerTime":"18:30:00"}""", await family.Alex.GetStringAsync("/api/reminders", Ct));
+        foreach (var odd in new object[] { new { start = 7, minutesEarly = 0, takeOutTime = "19:00" }, new { start = "Off", minutesEarly = -1, takeOutTime = "19:00" }, new { start = "Off", minutesEarly = 0, takeOutTime = "25:00" }, new { start = "Off", minutesEarly = 0, takeOutTime = "19:00", planDay = 9, planTime = "10:00" } })
             Assert.Equal(HttpStatusCode.BadRequest, (await family.Kim.PutAsJsonAsync("/api/reminders", odd, Ct)).StatusCode);
 
-        // An app that was open since before there was a dinner time doesn't know about it, and leaves it as it is.
+        // An app that was open since before there was something new doesn't know about it, and leaves it as it is.
+        await RemindAsync(family.Kim, new { start = "Off", minutesEarly = 60, takeOut = true, takeOutTime = "20:15:00" });
+        Assert.Equal("Saturday", (await family.Kim.GetFromJsonAsync<JsonElement>("/api/reminders", Ct)).GetProperty("planDay").GetString());
         var profile = (await family.Alex.GetFromJsonAsync<JsonObject>("/api/profile", Ct))!;
         profile.Remove("dinnerTime");
         (await family.Alex.PutAsJsonAsync("/api/profile", profile, Ct)).EnsureSuccessStatusCode();
@@ -136,6 +163,9 @@ public sealed class NotificationTests(MealPlannerApp app)
     }
 
     private static async Task RemindAsync(HttpClient client, object wish) => (await client.PutAsJsonAsync("/api/reminders", wish, Ct)).EnsureSuccessStatusCode();
+
+    private static Task RemindToPlanAsync(HttpClient client, DateTime at) =>
+        RemindAsync(client, new { start = "Off", minutesEarly = 30, takeOut = false, takeOutTime = "19:00", planDay = $"{at.DayOfWeek}", planTime = $"{at:HH:mm}" });
 
     private async Task WasOffSinceYesterdayAsync(Family family) =>
         Assert.Equal(1, await app.ExecuteSqlAsync("""UPDATE "Households" SET "RemindedUntil" = now() - interval '1 day' WHERE "Name" = $1""", family.Household.Household));

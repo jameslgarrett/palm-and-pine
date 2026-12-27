@@ -85,7 +85,7 @@ builder.Services.AddSingleton<Notifier>();
 builder.Services.AddHostedService(services => services.GetRequiredService<Notifier>());
 
 // Reminds people to start cooking, and of the meat in the freezer.
-builder.Services.AddHostedService<DinnerReminders>();
+builder.Services.AddHostedService<Reminders>();
 
 // Backups of the whole database: to download, and every day to Backblaze B2 when somebody has set that up.
 builder.Services.Configure<BackblazeOptions>(builder.Configuration.GetSection("Backblaze"));

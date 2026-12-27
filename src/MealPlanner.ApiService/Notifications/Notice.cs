@@ -35,6 +35,12 @@ public sealed record Notice(string Title, string Body, string Page, string Topic
         return notice with { WorthReadingFor = reminder.Until - now };
     }
 
+    public static Notice Of(PlanReminder reminder, DateTimeOffset now) =>
+        new($"The week of {Day(reminder.Week)} has no meals yet", "Let Claude plan it, or choose the meals yourself.", $"/?week={reminder.Week:yyyy-MM-dd}", $"week-{reminder.Week:yyyy-MM-dd}")
+        {
+            WorthReadingFor = reminder.Until - now,
+        };
+
     public static Notice NoBackup(string problem) => new("There is no new backup", problem, "/admin", "backup");
 
     public static readonly Notice Test = new("Notifications work", "This device will tell you when there is something to look at.", "/me", "test");

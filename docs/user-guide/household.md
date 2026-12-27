@@ -13,7 +13,7 @@
 | **Plan Lunches (Leftovers)** | Adds lunches, using leftovers where it can |
 | **Plan Breakfast** | Adds breakfasts. Off until you turn it on |
 | **Store Brand by Default** | Puts store brands on the grocery list |
-| **Dinner Time** | When you eat. [Dinner reminders](#dinner-reminders) count back from it |
+| **Dinner Time** | When you eat. [Reminders](#reminders) to start cooking count back from it |
 | **Appliances We Have** | Claude plans recipes that work with these |
 | **Dietary Restrictions & Dislikes** | Avoided for everyone |
 | **Pantry Staples** | Marked **Have** on the grocery list |
@@ -247,7 +247,7 @@ Your phone can tell you something while the app is closed:
 
 - A week you asked for is planned or changed, or couldn't be.
 - Someone sent a week to the household for review.
-- It is time to start dinner, or to take meat out of the freezer, if you ask for [dinner reminders](#dinner-reminders).
+- It is time to start dinner, to take meat out of the freezer, or to plan the next week, if you ask for [reminders](#reminders).
 - For master admins: the [daily backup](backups.md#what-happens-from-then-on) keeps failing.
 
 Tapping it opens the right page. In **Your Profile** (`/me`), tap **Turn On Notifications** and allow them. That counts for this phone
@@ -263,9 +263,9 @@ Screen**. Open Palm & Pine from there, sign in, and turn notifications on.
 A notification travels through the maker of your browser: Apple, Google, Mozilla or Microsoft. It is encrypted on the way, so they
 can see that there is one, but not what it says.
 
-### Dinner reminders
+### Reminders
 
-<img src="images/dinner-reminders.jpg" width="260" alt="Dinner Reminders in Your Profile: start cooking for slow dinners, 30 minutes before, and take meat out of the freezer the evening before at 7 PM">
+<img src="images/reminders.jpg" width="260" alt="Reminders in Your Profile: start cooking for slow dinners, 30 minutes before, take meat out of the freezer the evening before at 7 PM, and plan next week on Saturday at 10 AM">
 
 Under **Your Profile**, each person chooses their own. Every change is saved right away:
 
@@ -274,12 +274,14 @@ Under **Your Profile**, each person chooses their own. Every change is saved rig
 | **Start Cooking** | When to start, such as "Start the crockpot by 11:45 AM". For **Slow Dinners**, which take 2 hours or more, or for **Every Dinner** |
 | **Remind Me** | How long before that it tells you: when it's time, or 15, 30 or 60 minutes before |
 | **Take Meat Out of the Freezer** | The evening before, what tomorrow's dinner needs, such as "Take out the chicken thighs tonight". You choose the time |
+| **Plan Next Week** | On the day and at the time that you choose, that the next week has no meals yet. Tapping it opens that week |
 
 They come to every device where your notifications are on. The time to start is the household's **Dinner Time**, 6 PM until you change it
 under **Household**, less the recipe's preparation and cooking time. A recipe that has neither gets no reminder to start:
 [fill in its times](recipes.md#find-a-recipe), or type them in.
 
-- They follow the plan. A dinner that you [move](planning.md#adjust-it) takes its reminders along.
+- You hear about the next week only if nobody has planned it, and not when you're [away](#family-members) for all of it.
+- The others follow the plan. A dinner that you [move](planning.md#adjust-it) takes its reminders along.
 - Nothing comes for leftovers, for a day you eat out, or for a dinner on one of your [away days](#family-members).
 - A reminder to start never comes between 10 PM and 7 AM. When something has to start that early, you hear about it at 9 PM the evening before.
 - The app doesn't know whether the meat really is frozen. It reminds you of all meat and fish in the recipe, except cured and smoked.

@@ -629,8 +629,11 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
 
         await page.GetByLabel("Start cooking").SelectOptionAsync("Slow Dinners");
         await page.GetByRole(AriaRole.Switch, new() { Name = "Take Meat Out of the Freezer" }).CheckAsync();
-        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Dinner Reminders" }));
-        await SaveAsync(page, "dinner-reminders");
+        await page.GetByLabel("Plan next week").SelectOptionAsync("Saturday");
+        await page.GetByLabel("On Saturday, At").FillAsync("10:00");
+        await page.GetByLabel("On Saturday, At").BlurAsync();   // no outline in the picture
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Reminders", Exact = true }));
+        await SaveAsync(page, "reminders");
     }
 
     /// <summary>The kitchen pages at the size of an Apple HomeView, opened without signing in.</summary>
