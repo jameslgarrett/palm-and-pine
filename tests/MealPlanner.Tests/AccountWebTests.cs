@@ -543,6 +543,11 @@ public sealed class AccountWebTests(MealPlannerApp app)
         var problem = page.GetByRole(AriaRole.Alert);
         ILocator Button(string name) => page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
 
+        await page.RouteAsync("**/api/members", route => route.AbortAsync());
+        await page.GotoAsync("/settings");
+        await Assertions.Expect(problem).ToHaveTextAsync("Could not load the family members. Reload this page to try again.");
+        Assert.Equal(0, await page.EvaluateAsync<int>("Math.round(scrollY)"));   // it doesn't pull the page down to itself
+        await page.UnrouteAsync("**/api/members");
         await page.RouteAsync("**/api/profile", route => route.AbortAsync());
         await page.GotoAsync("/settings");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "No Connection" })).ToBeVisibleAsync();

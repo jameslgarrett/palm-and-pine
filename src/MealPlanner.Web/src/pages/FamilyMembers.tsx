@@ -44,7 +44,7 @@ export default function FamilyMembers() {
       {members.map((m) => (
         <MemberCard key={m.id} member={m} onChange={load} />
       ))}
-      <Problem className="px-4">{outdated ? 'Could not load the family members. Reload this page to try again.' : ''}</Problem>
+      {outdated && <p role="alert" className="px-4 text-subhead text-red">Could not load the family members. Reload this page to try again.</p>}
       <form onSubmit={(e) => { e.preventDefault(); add() }} className="card flex flex-wrap gap-2 p-4">
         <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Add a family member" aria-label="New family member’s name" className="field min-w-0 flex-1 rounded-full" />
         <button type="submit" disabled={busy || !newName.trim()} className="btn bg-tint-fill text-white">Add</button>
