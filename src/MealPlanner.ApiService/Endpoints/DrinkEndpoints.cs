@@ -87,7 +87,7 @@ public static class DrinkEndpoints
             var names = (dto.Names ?? []).Select(n => Pairings.Words(n, BarItem.MaxNameLength)).Where(n => n.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase).Take(Pairings.MostIngredients).ToList();
             if (names.Count == 0) return Results.BadRequest("Say what to buy.");
-            var me = (await ApiEndpoints.CurrentMemberAsync(ctx, db))?.Id;
+            var me = (await MemberEndpoints.CurrentMemberAsync(ctx, db))?.Id;
 
             var week = dto.MealId is { } mealId
                 ? await db.MealPlanEntries.AsNoTracking().Where(e => e.Id == mealId).Select(e => new { e.MealPlanId, e.MealPlan!.WeekStart }).FirstOrDefaultAsync(ct)
@@ -95,7 +95,7 @@ public static class DrinkEndpoints
             // A week that is over keeps the list it was shopped with, as GetOrBuildShoppingListAsync says.
             if (week is not null && week.WeekStart.AddDays(7) >= DateOnly.FromDateTime(DateTime.UtcNow))
             {
-                await ApiEndpoints.SuggestAsync(db, updates, week.MealPlanId,
+                await WeekShoppingList.SuggestAsync(db, updates, week.MealPlanId,
                     [.. names.Select(n => new PlanSuggestion { MealPlanId = week.MealPlanId, Type = SuggestionType.AddItem, Text = n, MemberId = me })]);
                 return Results.Ok(new { added = names.Count, weekStart = (DateOnly?)week.WeekStart });
             }
