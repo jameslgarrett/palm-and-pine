@@ -70,7 +70,8 @@ you about them. `get_dinner_guests` answers with the [guests](household.md#guest
 them likes, dislikes and can't eat.
 
 `get_recipe` and `search_recipes` give a recipe's [nutrition per serving](recipes.md#nutrition-per-serving), when it is known.
-`search_recipes` also says whose [favorite](recipes.md#find-a-recipe) a recipe is, and can list only the favorites.
+`search_recipes` looks at names and [ingredients](recipes.md#find-a-recipe), and says which ingredient it found. It also says whose
+[favorite](recipes.md#find-a-recipe) a recipe is, and can list only the favorites.
 `get_food_to_use_up` is your list of [food to use up](planning.md#use-up-whats-left), with the meal that uses each.
 
 ## Who can use it
