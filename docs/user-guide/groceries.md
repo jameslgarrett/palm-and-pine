@@ -185,7 +185,7 @@ It is only off this week's list. Next week's list has it again if a recipe needs
 looking at.
 
 1. Check off what you already have at home. Uncheck staples you are out of. What somebody got in the store is checked off
-   already.
+   already. If a check mark can't be saved, for example without a connection, it goes back and the item says **Not saved**.
 2. Tap **Start Ordering**. It opens about a week before the plan's week, so food isn't bought too early.
 3. Read the **Order Audit Trail**: which store and brand was chosen for each item, and why.
 
