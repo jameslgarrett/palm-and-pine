@@ -84,7 +84,7 @@ export default function Home() {
     await attempt('plan', async () => {
       await api.generate(week, instructions || undefined)
       setInstructions('')
-      gen.begin('Planning your week…', () => setInstructions((typed) => typed || instructions))
+      gen.begin('Planning your week…', () => setInstructions((typed) => typed || instructions), true)
     }, 'Could not start planning.')
     setStarting(false)
   }

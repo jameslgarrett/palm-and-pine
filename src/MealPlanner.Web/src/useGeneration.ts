@@ -7,7 +7,7 @@ type GenState = {
   title: string
   progress: string[]
   completedAt: number          // bumps each time a job finishes — pages watch this to reload
-  begin: (title: string, giveBack: () => void) => void   // giveBack puts what was typed back, to try again after a failure
+  begin: (title: string, giveBack: () => void, newWeek?: boolean) => void   // giveBack puts what was typed back, to try again after a failure
 }
 export const GenerationContext = createContext<GenState | null>(null)
 export const useGeneration = () => useContext(GenerationContext)!

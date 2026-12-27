@@ -32,6 +32,7 @@ Aspire (C#)
 ├─ Mcp                MCP server (tools + prompts) for Claude Desktop
 ├─ Web                React + Tailwind PWA
 ├─ Postgres           Aspire-managed container (data volume)
+├─ Umami              optional: how people use the app (funnels, campaigns)
 └─ Redis              generation lock + live progress + live grocery list
 
 Multi-tenant: signed-in user → their Household (tenant); every domain entity is
@@ -78,6 +79,16 @@ CLI and a stand-in for Claude, with code and pictures.
 
 Tests can start from a ready-made household: a planned week, or one whose review time is over. The same scenarios work in the
 Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/user-guide/seeding.md)** shows how, with pictures.
+
+## See how people use it
+
+```bash
+ANALYTICS=true aspire run --apphost src/MealPlanner.AppHost
+```
+
+Also starts [Umami](https://umami.is), which is open source and keeps the numbers on your computer: funnels, goals and campaign links for
+marketing, with pretend visitors to learn on. Without this setting nothing is counted.
+**[Counting how people use the app](docs/user-guide/analytics.md)** explains it for beginners, with code and pictures.
 
 ## Features
 

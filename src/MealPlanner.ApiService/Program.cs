@@ -1,4 +1,5 @@
 using MealPlanner.ApiService;
+using MealPlanner.ApiService.Analytics;
 using MealPlanner.ApiService.Backups;
 using MealPlanner.ApiService.Drinks;
 using MealPlanner.ApiService.Endpoints;
@@ -93,6 +94,10 @@ builder.Services.AddSingleton<BackblazeStore>();
 builder.Services.AddSingleton<BackupService>();
 builder.Services.AddHostedService<DailyBackup>();
 
+// How people use the app, for funnels and campaigns, when the AppHost was started with ANALYTICS=true. Umami keeps the numbers.
+// Another program is another IAnalytics, chosen here and nowhere else.
+if (builder.Configuration.CountsVisits()) builder.Services.AddVisits().AddUmami();
+
 var app = builder.Build();
 
 app.MapDefaultEndpoints();
@@ -109,6 +114,7 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseTenantResolution();
+if (app.Configuration.CountsVisits()) app.UseRateLimiter();
 
 // Identity endpoints: /auth/register, /auth/login, /auth/refresh, etc.
 var authGroup = app.MapGroup("/auth");
@@ -171,6 +177,9 @@ app.MapReminders();
 
 // Backups of everything, for the master admin.
 app.MapBackups();
+
+// What people do in the app, to count it.
+if (app.Configuration.CountsVisits()) app.MapVisits();
 
 // Sign-in-free recipe pages, calendar and grocery list behind the household's secret kitchen link (Apple HomeView).
 app.MapKitchen();

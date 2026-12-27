@@ -4,6 +4,7 @@ import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import './index.css'
 import App from './App.tsx'
+import Visits from './Visits.tsx'
 import Home from './pages/Home.tsx'
 import Recipes from './pages/Recipes.tsx'
 import RecipeForm from './pages/RecipeForm.tsx'
@@ -30,38 +31,44 @@ import { AuthProvider } from './auth.tsx'
 
 const router = createBrowserRouter([
   {
-    path: '/',
-    element: <App />,
+    element: <Visits />,
     children: [
-      { index: true, element: <Home /> },
-      { path: 'recipes', element: <Recipes /> },
-      { path: 'recipes/new', element: <RecipeForm /> },
-      { path: 'recipes/edit/:id', element: <RecipeForm /> },
-      { path: 'cook/:id', element: <CookMode /> },
-      { path: 'review', element: <Review /> },
-      { path: 'groceries', element: <ReviewGroceries /> },
-      { path: 'order', element: <ReadyToOrder /> },
-      { path: 'pick', element: <PlanPicker /> },
-      { path: 'settings', element: <Settings /> },
-      { path: 'guests', element: <Guests /> },
-      { path: 'bar', element: <Bar /> },
-      { path: 'stores', element: <Stores /> },
-      { path: 'regular-items', element: <RegularItems /> },
-      { path: 'spending', element: <Spending /> },
-      { path: 'admin', element: <Admin /> },
-      { path: 'me', element: <UserProfile /> },
+      {
+        id: 'app',
+        path: '/',
+        element: <App />,
+        children: [
+          { index: true, element: <Home /> },
+          { path: 'recipes', element: <Recipes /> },
+          { path: 'recipes/new', element: <RecipeForm /> },
+          { path: 'recipes/edit/:id', element: <RecipeForm /> },
+          { path: 'cook/:id', element: <CookMode /> },
+          { path: 'review', element: <Review /> },
+          { path: 'groceries', element: <ReviewGroceries /> },
+          { path: 'order', element: <ReadyToOrder /> },
+          { path: 'pick', element: <PlanPicker /> },
+          { path: 'settings', element: <Settings /> },
+          { path: 'guests', element: <Guests /> },
+          { path: 'bar', element: <Bar /> },
+          { path: 'stores', element: <Stores /> },
+          { path: 'regular-items', element: <RegularItems /> },
+          { path: 'spending', element: <Spending /> },
+          { path: 'admin', element: <Admin /> },
+          { path: 'me', element: <UserProfile /> },
+        ],
+      },
+      // An invitation link, for someone who may have no account yet. Its secret comes after the #.
+      { path: '/join', element: <Join /> },
+      // For somebody who forgot their password. Its secret comes after the # too.
+      { path: '/new-password', element: <NewPassword /> },
+      // A dinner guest's own link. It needs no account at all.
+      { path: '/guest', element: <GuestInvitation /> },
+      // Standalone print views (no app chrome) — opened in a new window, auto-print on load.
+      { path: '/print/plan/:id', element: <PrintPlan /> },
+      { path: '/print/grocery/:id', element: <PrintGrocery /> },
+      { path: '/print/recipe/:id', element: <PrintRecipe /> },
     ],
   },
-  // An invitation link, for someone who may have no account yet. Its secret comes after the #.
-  { path: '/join', element: <Join /> },
-  // For somebody who forgot their password. Its secret comes after the # too.
-  { path: '/new-password', element: <NewPassword /> },
-  // A dinner guest's own link. It needs no account at all.
-  { path: '/guest', element: <GuestInvitation /> },
-  // Standalone print views (no app chrome) — opened in a new window, auto-print on load.
-  { path: '/print/plan/:id', element: <PrintPlan /> },
-  { path: '/print/grocery/:id', element: <PrintGrocery /> },
-  { path: '/print/recipe/:id', element: <PrintRecipe /> },
 ])
 
 createRoot(document.getElementById('root')!).render(

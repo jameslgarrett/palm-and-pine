@@ -12,11 +12,12 @@ public static class Browser
     /// A new page that is not signed in. The size defaults to an iPhone's. Only tests about sw.js let it run: at the moment when it
     /// takes over a page, Playwright misses some of the page's requests, and then what a test blocks or holds back gets through.
     /// </summary>
-    public static async Task<IPage> NewPageAsync(IBrowser browser, string baseUrl, int width = 393, int height = 852, bool withServiceWorker = false)
+    public static async Task<IPage> NewPageAsync(IBrowser browser, string baseUrl, int width = 393, int height = 852, bool withServiceWorker = false, string? userAgent = null)
     {
         var context = await browser.NewContextAsync(new()
         {
             BaseURL = baseUrl,
+            UserAgent = userAgent,
             ViewportSize = new() { Width = width, Height = height },
             DeviceScaleFactor = 1.5f,
             ColorScheme = ColorScheme.Light,

@@ -18,6 +18,7 @@ aspire run --apphost src/MealPlanner.AppHost
 | `apiservice` | The ASP.NET Core API behind the web app, including planning and PDFs |
 | `mcp` | The MCP server [Claude Desktop](claude-desktop.md) talks to |
 | `web` | The React app, served by Vite |
+| `umami`, `umamidb`, `umami-password` | Optional: [how people use the app](analytics.md), as funnels. Umami in a container, its own database on the same server, and its password |
 | `tunnel` | Optional: [a way in from outside](#a-way-in-from-outside), for a phone in the store |
 
 ## The AppHost, line by line
@@ -230,6 +231,17 @@ already there.
 
 It is off unless you ask for it, so your family's copy doesn't have it. [Ready-made households for tests](seeding.md) shows how to
 use it, and how to add a scenario.
+
+### A tool from somebody else
+
+```csharp
+if (builder.Configuration["ANALYTICS"] == "true")
+```
+
+Behind this line is a whole second product: [Umami](https://umami.is), which shows how people use the app. Aspire has no integration for
+it, but the [Community Toolkit](https://github.com/CommunityToolkit/Aspire) has one, so it takes a NuGet package and `AddUmami`. It shares the
+PostgreSQL server, sets itself up when it is healthy, and has two commands of its own. [Counting how people use the app](analytics.md)
+explains it from the beginning, for people who have never drawn a funnel.
 
 ### Shared defaults
 

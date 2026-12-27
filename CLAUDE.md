@@ -16,6 +16,8 @@
 - Planning shells out to the headless `claude` CLI (the sign-in it already has; never handle or store it), streaming progress.
 - One AI is one `IMealWriter`, with everything only that AI needs. `WeekPlanner` is the same for all of them and never asks which one
   it has. Choose it in `Program.cs`, nowhere else.
+- What is counted about how people use the app is one list, `Tracked.cs`, and never says who somebody is or what they eat. Off unless
+  `ANALYTICS=true`. `Program.cs` chooses the `IAnalytics`.
 - Recipes must be grounded in REAL web pages (WebSearch/WebFetch) — never hallucinated URLs; the real og:image is fetched server-side.
 
 ## Gotchas (learned the hard way)

@@ -7,10 +7,13 @@
 | `postgres` and `cache` don't start | Start Docker, then run the app again |
 | `web` stops with an error about Node or a missing binding | Vite needs Node 20.19 or newer. Check `node --version` in the same terminal |
 | `web` says the port is in use | Another copy is running. Stop it, or start this one with `WEB_PORT=18116` |
+| `web` finds "another Vite dev process" | A copy from the same folder is running. Stop it, or start the second one [from another checkout](aspire-tour.md#run-a-second-copy) |
 | `apiservice` goes from **Running** to **Finished** | A database migration failed. Read its console log in the [dashboard](aspire-tour.md#the-dashboard) |
 | `tunnel` failed to start | Install its tool and sign in: [dev tunnel](../remote-access.md#option-c--dev-tunnel-quickest-for-trying-it-out). At home the app works without it |
 | `NETSDK1045`: the current .NET SDK does not support targeting .NET 11.0 | Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), then run the app again |
 | The dashboard says **Missing command** about `claude` | Everything but AI planning works. For that too, install it with the link next to the message, sign in to it once, and start the app again |
+| `umami` says it has another password than `umami-password` | Somebody changed it in Umami. Give the parameter the same one, then restart `umami` |
+| [Umami](analytics.md) shows nothing | At the top left, choose **Pretend visitors** or **Palm & Pine**, and at the top right a longer time than **Last 24 hours**. A browser that asks not to be followed is never counted |
 | `aspire run` warns about the Docker version | It is a warning. Update Docker Desktop when convenient |
 
 ## Using the app

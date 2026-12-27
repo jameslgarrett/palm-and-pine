@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { did } from './analytics'
 import { api } from './api'
 import { dayLabel, today } from './dates'
 import { Opinions } from './HowWasIt'
@@ -20,7 +21,10 @@ export function CookedDays({ recipeId }: { recipeId: string }) {
 
   async function say(date: string, cooked: boolean) {
     setError('')
-    try { await show(api.sayCooked(recipeId, date, cooked)) }
+    try {
+      await show(api.sayCooked(recipeId, date, cooked))
+      if (cooked) did('dinner cooked')
+    }
     catch { setError('That was not saved. Please try again.') }
   }
 

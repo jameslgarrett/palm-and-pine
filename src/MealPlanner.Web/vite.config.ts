@@ -9,6 +9,8 @@ const apiTarget =
   'http://localhost:5180'
 
 export default defineConfig({
+  // Vite starts only once for each cache. The tests have their own, so they can run next to a copy that you are using.
+  cacheDir: process.env.VITE_CACHE,
   plugins: [react(), tailwindcss()],
   server: {
     host: true,

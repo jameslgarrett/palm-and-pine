@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
+import { did } from './analytics'
 import { api, type Opinion, type RecipeSummary, type Verdict } from './api'
 import { Group, Problem, Segmented } from './ui'
 import { useAnswer } from './useAnswer'
 
 const VERDICTS: { value: Verdict; label: string }[] = [{ value: 'Again', label: 'Again' }, { value: 'Fine', label: 'Fine' }, { value: 'NotAgain', label: 'Not Again' }]
+
+const count = (verdict: Verdict | null) => { if (verdict) did('dinner rated', verdict) }
 
 /** Tapping what is chosen already takes it back. */
 function Verdicts({ label, said, onSay }: { label: string; said: Verdict | null; onSay: (verdict: Verdict | null) => void }) {
@@ -15,7 +18,7 @@ export function HowWasIt({ recipeId, name, said, onSaid }: { recipeId: string; n
   const [failed, setFailed] = useState(false)
   async function say(verdict: Verdict | null) {
     setFailed(false)
-    try { await api.sayHowItWas(recipeId, 'mine', verdict); onSaid(verdict) }
+    try { await api.sayHowItWas(recipeId, 'mine', verdict); onSaid(verdict); count(verdict) }
     catch { setFailed(true) }
   }
   return (
@@ -37,7 +40,7 @@ export function Opinions({ recipeId, cooked }: { recipeId: string; cooked: boole
 
   async function say(memberId: string, verdict: Verdict | null) {
     setFailed(false)
-    try { await api.sayHowItWas(recipeId, memberId, verdict); await show(api.opinions(recipeId)) }
+    try { await api.sayHowItWas(recipeId, memberId, verdict); count(verdict); await show(api.opinions(recipeId)) }
     catch { setFailed(true) }
   }
 

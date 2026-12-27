@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
+import { did } from '../analytics'
 import { api, type Member, type RecipeSummary } from '../api'
 import { FoodImage } from '../foodImage'
 import { fmtMins, TIME_OPTIONS, totalMins } from '../time'
@@ -58,6 +59,7 @@ export default function PlanPicker() {
     try {
       await api.createManualPlan(week, entries.map(({ date, slot, r }) =>
         ({ date, slot, recipeId: r.id, isEasyNight: r.prepMinutes > 0 && r.prepMinutes <= 20 })))
+      did('week planned', 'by hand')
       nav(`/?week=${week}`)
     } catch { setError('Your plan was not created. Please try again.') } finally { setSaving(false) }
   }

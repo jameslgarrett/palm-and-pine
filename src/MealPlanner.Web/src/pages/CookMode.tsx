@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { did } from '../analytics'
 import { api, type Ingredient, type MealBatch, type Recipe } from '../api'
 import { FoodImage } from '../foodImage'
 import { scaleAmount, timesLabel } from '../scaleAmount'
@@ -93,6 +94,11 @@ export default function CookMode() {
 
   if (idx > 0) {
     const step = steps[idx - 1]
+    const next = () => {
+      if (idx < total - 1) { setIdx(idx + 1); return }
+      did('dinner cooked')
+      setIdx(0)
+    }
     const times = step ? timesIn(step).map((minutes) => ({ recipeId: r.id, step: idx, minutes })).filter((t) => !timers.some((other) => isSame(t, other))) : []
     return (
       <>
@@ -123,7 +129,7 @@ export default function CookMode() {
           <Timers recipeId={r.id} timers={timers} onStop={stop} />
           <div className="grid grid-cols-2 gap-3">
             <button type="button" onClick={() => setIdx(idx - 1)} className="btn min-h-13 bg-fill">Back</button>
-            <button type="button" onClick={() => setIdx(idx >= total - 1 ? 0 : idx + 1)} className="btn min-h-13 bg-tint-fill text-white">{idx >= total - 1 ? 'Done' : 'Next'}</button>
+            <button type="button" onClick={next} className="btn min-h-13 bg-tint-fill text-white">{idx >= total - 1 ? 'Done' : 'Next'}</button>
           </div>
         </div>
         <h1 className="hidden text-title font-bold print:block">{r.name}</h1>
