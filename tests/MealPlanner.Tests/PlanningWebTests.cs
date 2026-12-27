@@ -96,7 +96,7 @@ public sealed class PlanningWebTests(MealPlannerApp app)
         // One more dinner, which becomes another one.
         await ChangeAsync(4);
         await sheet.GetByRole(AriaRole.Button, new() { Name = "Dinner" }).ClickAsync();
-        await sheet.GetByLabel("Search recipes").FillAsync("lemon");
+        await sheet.GetByLabel("Search by name or ingredient").FillAsync("lemon");
         await sheet.GetByRole(AriaRole.Button, new() { NameRegex = new("Seeded Lemon Chicken") }).ClickAsync();
         await Assertions.Expect(Day(4)).ToContainTextAsync("Seeded Lemon Chicken");
         await ChangeAsync(4);
@@ -184,6 +184,53 @@ public sealed class PlanningWebTests(MealPlannerApp app)
         await page.GotoAsync($"/?week={next:yyyy-MM-dd}");
         await page.GetByRole(AriaRole.Button, new() { Name = "Remove Cabbage" }).ClickAsync();
         await Assertions.Expect(page.GetByText("half a head")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task Food_to_use_up_and_any_ingredient_lead_to_recipes()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        ILocator useUp = page.GetByRole(AriaRole.Button, new() { Name = "Use Up First" }), search = page.GetByLabel("Search by name or ingredient"),
+            chicken = page.GetByRole(AriaRole.Link, new() { NameRegex = new("Seeded Lemon Chicken") }), chili = page.GetByRole(AriaRole.Link, new() { NameRegex = new("Seeded Bean Chili") });
+        await page.GotoAsync("/recipes");
+        await Assertions.Expect(chili).ToBeVisibleAsync();
+        await Assertions.Expect(useUp).ToHaveCountAsync(0);   // there is nothing to use up
+
+        await page.GotoAsync("/");
+        await page.GetByLabel("Food to use up").FillAsync("Black beans");
+        await page.GetByLabel("Food to use up").PressAsync("Enter");
+        var find = page.GetByRole(AriaRole.Link, new() { Name = "Find Recipes With This Food" });
+        await find.ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "find-recipes-1-food");
+        await find.ClickAsync();
+        await Assertions.Expect(chili).ToContainTextAsync("Uses up Black beans");
+        await Assertions.Expect(chicken).ToHaveCountAsync(0);
+        await Assertions.Expect(useUp).ToHaveAttributeAsync("aria-pressed", "true");
+        await Browser.SaveStepAsync(page, "find-recipes-2-uses-it-up");
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Clear", Exact = true }).ClickAsync();
+        await Assertions.Expect(chicken).ToBeVisibleAsync();
+        await search.FillAsync("lemons thighs");
+        await Assertions.Expect(chicken).ToContainTextAsync("With chicken thighs");
+        await Assertions.Expect(chili).ToHaveCountAsync(0);
+        await Browser.SaveStepAsync(page, "find-recipes-3-ingredient");
+
+        // The same when a meal is swapped, and when a week is picked by hand.
+        await page.GotoAsync("/review");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Swap") }).First.ClickAsync();
+        var sheet = page.GetByRole(AriaRole.Dialog);
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Use Up First" }).ClickAsync();
+        await Assertions.Expect(sheet.GetByText("Uses up Black beans")).ToBeVisibleAsync();
+        await Assertions.Expect(sheet.GetByText("Seeded Lemon Chicken")).ToHaveCountAsync(1);   // only in the title
+        await Browser.SaveStepAsync(page, "find-recipes-4-swap");
+        await page.GotoAsync($"/pick?week={seeded.WeekStart.AddDays(7):yyyy-MM-dd}");
+        await search.FillAsync("onion");
+        await Assertions.Expect(page.GetByText("With onion")).ToBeVisibleAsync();
+        await Assertions.Expect(useUp).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(page, "find-recipes-5-pick");
     }
 
     [Fact]

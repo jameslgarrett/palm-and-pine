@@ -324,23 +324,39 @@ public static class ApiEndpoints
             Results.Ok(await db.Staples.AsNoTracking().Where(s => s.IsActive)
                 .OrderBy(s => s.Category).ThenBy(s => s.Name).ToListAsync()));
 
-        // Recipe library — browse/search/filter by name, tag, primary protein, total time (prep + cook), days it was cooked, favorited-by.
+        // Recipe library — browse/search/filter by name and ingredients, tag, primary protein, total time (prep + cook), days it was
+        // cooked, favorited-by. With useUp, what can be cooked with the food under Use Up First.
         api.MapGet("/recipes", async (AppDbContext db, IConfiguration cfg, string? query, string? tag, string? protein,
-            int? maxMinutes, DateOnly? cookedFrom, DateOnly? cookedTo, Guid? favoritedBy) =>
+            int? maxMinutes, DateOnly? cookedFrom, DateOnly? cookedTo, Guid? favoritedBy, bool useUp = false) =>
         {
             // Leftovers are plan entries now, not library recipes — never show legacy "(Leftovers)" rows.
             var q = db.Recipes.AsNoTracking().Where(r => !EF.Functions.ILike(r.Name, "%(leftovers)%"));
-            if (!string.IsNullOrWhiteSpace(query)) q = q.Where(r => EF.Functions.ILike(r.Name, $"%{query}%"));
             if (!string.IsNullOrWhiteSpace(tag)) q = q.Where(r => r.Tags.Contains(tag));
             if (!string.IsNullOrWhiteSpace(protein)) q = q.Where(r => r.PrimaryProtein == protein);
             if (maxMinutes is { } mm and > 0) q = q.Where(r => r.PrepMinutes + r.CookMinutes > 0 && r.PrepMinutes + r.CookMinutes <= mm);
-            var cooked = await db.CookedDaysAsync(KitchenClock.Today(cfg[KitchenClock.Setting]));
+            var today = KitchenClock.Today(cfg[KitchenClock.Setting]);
+            var cooked = await db.CookedDaysAsync(today);
             if (cookedFrom is not null || cookedTo is not null)
             {
                 var between = cooked.Where(r => r.Any(day => day >= (cookedFrom ?? day) && day <= (cookedTo ?? day))).Select(r => r.Key).ToList();
                 q = q.Where(r => between.Contains(r.Id));
             }
             if (favoritedBy is { } fb) q = q.Where(r => db.RecipeFavorites.Any(f => f.RecipeId == r.Id && f.MemberId == fb));
+
+            // What goes into a recipe is read only when somebody asks for it.
+            var why = new Dictionary<Guid, (IReadOnlyList<string> With, List<string> UsesUp)>();
+            if (useUp || !string.IsNullOrWhiteSpace(query))
+            {
+                var search = new RecipeSearch(query ?? "");
+                var food = useUp ? (await db.FoodAtHomeAsync(db.CurrentTenantId, today)).Where(f => !f.IsGone(today)).Select(f => f.Item.Name).ToList() : [];
+                foreach (var r in await q.Select(r => new { r.Id, r.Name, Ingredients = r.Ingredients.OrderBy(i => i.Order).Select(i => i.Name).ToList() }).ToListAsync())
+                {
+                    var usesUp = food.FindAll(f => r.Ingredients.Exists(i => GroceryName.IsSameThing(i, f)));
+                    if (search.Find(r.Name, r.Ingredients) is { } with && (!useUp || usesUp.Count > 0)) why[r.Id] = (with, usesUp);
+                }
+                var found = why.Keys.ToList();
+                q = q.Where(r => found.Contains(r.Id));
+            }
             return Results.Ok((await q.OrderBy(r => r.Name)
                 .Select(r => new
                 {
@@ -352,7 +368,10 @@ public static class ApiEndpoints
                 {
                     r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.favoritedBy, r.Nutrition, r.PageReadAt,
                     timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
-                }));
+                    with = why.GetValueOrDefault(r.Id).With ?? [], usesUp = why.GetValueOrDefault(r.Id).UsesUp ?? [],
+                })
+                // What uses up the most first, and what is called like that before what only has it inside.
+                .OrderByDescending(r => r.usesUp.Count).ThenBy(r => r.with.Count > 0));
         });
 
         // The days a recipe was cooked, the latest first.

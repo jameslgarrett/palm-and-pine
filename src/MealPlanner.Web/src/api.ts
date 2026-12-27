@@ -179,10 +179,11 @@ export type RecipeSummary = {
   favoritedBy?: string[]
   nutrition?: Nutrition | null
   pageReadAt?: string | null   // when the app looked for nutrition on the recipe's page
+  with?: string[]; usesUp?: string[]   // the ingredients that a search found, and the food under Use Up First that it needs
 }
 /** What one serving has, in kcal and grams. Null is what neither the recipe's page nor a person said. */
 export type Nutrition = { calories: number | null; carbs: number | null; fiber: number | null; protein: number | null; fat: number | null }
-export type RecipeFilters = { query?: string; tag?: string; protein?: string; maxMinutes?: number; cookedFrom?: string; cookedTo?: string; favoritedBy?: string }
+export type RecipeFilters = { query?: string; tag?: string; protein?: string; maxMinutes?: number; cookedFrom?: string; cookedTo?: string; favoritedBy?: string; useUp?: boolean }
 export type KitchenLink = { token: string | null; lanHost: string | null }
 // `key` is only there in the answer that made it.
 export type ClaudeKey = { madeAt: string | null; address: string; key?: string }
@@ -305,6 +306,7 @@ export const api = {
     if (f.cookedFrom) p.set('cookedFrom', f.cookedFrom)
     if (f.cookedTo) p.set('cookedTo', f.cookedTo)
     if (f.favoritedBy) p.set('favoritedBy', f.favoritedBy)
+    if (f.useUp) p.set('useUp', 'true')
     return http<RecipeSummary[]>(`/recipes?${p.toString()}`)
   },
   recipeProteins: () => http<string[]>('/recipes/proteins'),

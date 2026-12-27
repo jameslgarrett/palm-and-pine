@@ -7,6 +7,7 @@ import { addDays, iso, parseIso, thisWeek, weekRange } from '../dates'
 import { Icon } from '../Icon'
 import { bySlot, SLOTS, type Slot } from '../slots'
 import { Note, Page, PopUp, SearchField, Segmented } from '../ui'
+import { SEARCH_RECIPES, UseUpChip, WhyFound } from '../recipeSearch'
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 export default function PlanPicker() {
@@ -19,6 +20,7 @@ export default function PlanPicker() {
   const [protein, setProtein] = useState('')
   const [maxMinutes, setMaxMinutes] = useState(0)
   const [favBy, setFavBy] = useState('')        // member id
+  const [useUp, setUseUp] = useState(false)
   const [proteins, setProteins] = useState<string[]>([])
   const [members, setMembers] = useState<Member[]>([])
   const [items, setItems] = useState<RecipeSummary[]>([])
@@ -38,12 +40,12 @@ export default function PlanPicker() {
   useEffect(() => {
     let ignore = false   // set when the search changes, so that a late answer doesn't replace the new one's
     const t = setTimeout(() => {
-      api.recipes({ query: q || undefined, protein: protein || undefined, maxMinutes: maxMinutes || undefined, favoritedBy: favBy || undefined })
+      api.recipes({ query: q || undefined, protein: protein || undefined, maxMinutes: maxMinutes || undefined, favoritedBy: favBy || undefined, useUp })
         .catch(() => [])
         .then((found) => { if (!ignore) setItems(found) })
     }, 200)
     return () => { ignore = true; clearTimeout(t) }
-  }, [q, protein, maxMinutes, favBy])
+  }, [q, protein, maxMinutes, favBy, useUp])
 
   function assign(r: RecipeSummary) {
     setChosen((prev) => ({ ...prev, [`${activeDay}|${slot}`]: r }))
@@ -94,7 +96,7 @@ export default function PlanPicker() {
 
       {/* Filters */}
       <div className="space-y-2">
-        <SearchField label="Search by title" value={q} onChange={setQ} />
+        <SearchField label={SEARCH_RECIPES} value={q} onChange={setQ} />
         <div className="flex flex-wrap gap-2">
           <PopUp label="Protein" value={protein} onChange={setProtein} active={!!protein}>
             <option value="">All Proteins</option>
@@ -107,6 +109,7 @@ export default function PlanPicker() {
             <option value="">Anyone’s Favorites</option>
             {members.map((m) => <option key={m.id} value={m.id}>♥ {m.name}</option>)}
           </PopUp>
+          <UseUpChip on={useUp} onClick={() => setUseUp((v) => !v)} />
         </div>
       </div>
 
@@ -118,7 +121,7 @@ export default function PlanPicker() {
             <span className="icon-btn glass absolute top-2 right-2 size-9 text-tint"><Icon name="plus" /></span>
             <div className="p-3">
               <div className="text-subhead font-semibold">{r.name}</div>
-              <div className="text-footnote text-secondary">{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}</div>
+              <div className="text-footnote text-secondary">{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}<WhyFound recipe={r} /></div>
               <span className="sr-only">Add to {activeName} {slot}</span>
             </div>
           </button>

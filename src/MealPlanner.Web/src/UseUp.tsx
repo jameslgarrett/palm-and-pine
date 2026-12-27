@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { api, HttpError, type UseUpItem } from './api'
 import { dayLabel } from './dates'
 import { Icon } from './Icon'
@@ -40,6 +41,11 @@ export function UseUp({ plans }: { plans: string }) {
             <button type="button" onClick={() => change(() => api.removeUseUp(i.id))} aria-label={`Remove ${i.name}`} className="icon-btn text-secondary"><Icon name="x" className="size-4" /></button>
           </div>
         ))}
+        {items.length > 0 && (
+          <Link to="/recipes?useUp" className="flex min-h-12 items-center gap-3 px-4 text-tint">
+            <span className="flex-1">Find Recipes With This Food</span><Icon name="right" className="size-4 text-secondary" />
+          </Link>
+        )}
         <form onSubmit={add} className="flex gap-2 px-4 py-3">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Chicken thighs" aria-label="Food to use up" maxLength={100} className="field min-w-0 flex-[2] rounded-full" />
           <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="2 lb" aria-label="How much there is" maxLength={50} className="field min-w-0 flex-1 rounded-full" />
