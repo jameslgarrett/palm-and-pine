@@ -125,7 +125,11 @@ public static class MealPdf
         return new Doc("Weekly menu", Week(plan.WeekStart), PlanSections(plan, drinks, Away));
     }
 
-    public static byte[] GroceryList(DateOnly weekStart, IEnumerable<IGrouping<string, ShoppingListLine>> stores, Func<string, string?> atHome)
+    /// <param name="aisleOf">Sorts it by aisle. What has none comes last, by department.</param>
+    public static byte[] GroceryList(DateOnly weekStart, IEnumerable<IGrouping<string, ShoppingListLine>> stores, Func<string, string?> atHome, Func<ShoppingListLine, Aisle?>? aisleOf = null) =>
+        Render(GroceryListDoc(weekStart, stores, atHome, aisleOf));
+
+    private static Doc GroceryListDoc(DateOnly weekStart, IEnumerable<IGrouping<string, ShoppingListLine>> stores, Func<string, string?> atHome, Func<ShoppingListLine, Aisle?>? aisleOf)
     {
         var sections = new List<Section>();
         var have = new List<string>();
@@ -133,13 +137,14 @@ public static class MealPdf
         foreach (var store in stores)
         {
             var secLines = new List<Line>();
-            foreach (var cat in store.GroupBy(l => l.Category).OrderBy(g => g.Key.ToString(), StringComparer.Ordinal))
+            foreach (var cat in store.GroupBy(l => aisleOf?.Invoke(l) is { } aisle ? (aisle.Order, Name: "", aisle.Label) : (Order: int.MaxValue, Name: l.Category.ToString(), Label: ItemCategories.Label(l.Category)))
+                .OrderBy(g => g.Key.Order).ThenBy(g => g.Key.Name, StringComparer.Ordinal))
             {
-                var toBuy = cat.Where(i => !i.AlreadyHave).ToList();
+                var toBuy = cat.Where(i => !i.AlreadyHave).OrderBy(i => aisleOf is null ? "" : i.Name, StringComparer.OrdinalIgnoreCase).ToList();
                 have.AddRange(cat.Where(i => i.AlreadyHave).Select(i => i.Name));
                 if (toBuy.Count == 0) continue;
 
-                secLines.Add(new Line(ItemCategories.Label(cat.Key), Muted: true, Bold: true));
+                secLines.Add(new Line(cat.Key.Label, Muted: true, Bold: true));
                 foreach (var it in toBuy)
                 {
                     var amount = string.IsNullOrWhiteSpace(it.Amount) ? "" : $" · {it.Amount}";
@@ -155,7 +160,7 @@ public static class MealPdf
             sections.Add(new Section("Already have — skip",
                 have.Select(h => new Line(h, Muted: true, Strike: true)).ToList()));
 
-        return Render(new Doc("Grocery list", Week(weekStart), sections));
+        return new Doc("Grocery list", Week(weekStart), sections);
     }
 
     /// <param name="drinks">The drinks the household keeps with it.</param>
@@ -163,6 +168,7 @@ public static class MealPdf
 
     // What a document says, a line each. The text of a finished PDF can't be read back, so this is what the tests read.
     public static IReadOnlyList<string> RecipeText(Recipe r, IReadOnlyList<DrinkPairing> drinks) => Text(RecipeDoc(r, drinks));
+    public static IReadOnlyList<string> GroceryListText(IEnumerable<IGrouping<string, ShoppingListLine>> stores, Func<ShoppingListLine, Aisle?>? aisleOf) => Text(GroceryListDoc(default, stores, _ => null, aisleOf));
     public static IReadOnlyList<string> WeeklyPlanText(MealPlan plan, ILookup<Guid, DrinkPairing> drinks) => Text(WeeklyPlanDoc(plan, drinks));
     public static IReadOnlyList<string> MenuText(MealPlan plan, IReadOnlyList<HouseholdMember> members, ILookup<Guid, DrinkPairing> drinks) => Text(MenuDoc(plan, members, drinks));
 

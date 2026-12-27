@@ -166,6 +166,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await SaveAsync(page, "removed-items");
         await page.RunAndWaitForResponseAsync(   // the pictures after this need it
             () => page.GetByRole(AriaRole.Button, new() { Name = "Put back Cucumber" }).ClickAsync(), answer => answer.Url.EndsWith("/removed"));
+        await CaptureAislesAsync(page);
 
         await OpenAsync(page, "/order", "Order");
         await page.GetByRole(AriaRole.Checkbox).First.WaitForAsync();
@@ -228,6 +229,32 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByText("Planned Weeks").WaitForAsync();
         await SaveAsync(page, "restore-backup");
         await page.GetByRole(AriaRole.Button, new() { Name = "Change Nothing" }).ClickAsync();
+    }
+
+    /// <summary>The aisles are cleared at the end, so every other picture shows a list without them.</summary>
+    private static async Task CaptureAislesAsync(IPage page)
+    {
+        (string Item, string Aisle)[] aisles = [("Cauliflower rice", "A22"), ("Chicken breast", "Back wall"), ("Chicken thighs", "Back wall"), ("Kalamata olives", "A7"), ("Asparagus", "Produce"), ("Bell peppers", "Produce")];
+        await page.EvaluateAsync("scrollTo(0, 0)");
+        await page.GetByRole(AriaRole.Button, new() { Name = "By Aisle" }).ClickAsync();
+        await SetAsync(clear: false, "set-aisles");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Aisle A7" }).WaitForAsync();
+        await SaveAsync(page, "by-aisle");
+        await SetAsync(clear: true);
+        await page.GetByText("No aisles yet.").WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "By Department" }).ClickAsync();
+
+        async Task SetAsync(bool clear, string? picture = null)
+        {
+            await page.GetByRole(AriaRole.Button, new() { Name = "Set aisles at Walmart" }).ClickAsync();
+            var sheet = page.GetByRole(AriaRole.Dialog);
+            foreach (var (item, aisle) in aisles) await sheet.GetByLabel($"Aisle of {item}").FillAsync(clear ? "" : aisle);
+            await sheet.GetByLabel($"Aisle of {aisles[0].Item}").FocusAsync();   // back to the top of the sheet
+            if (picture is not null) await SaveAsync(page, picture);
+            await sheet.GetByRole(AriaRole.Button, new() { Name = "Save Aisles" }).ClickAsync();
+            await sheet.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+            await Assertions.Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("", new() { Timeout = 10_000 });
+        }
     }
 
     /// <summary>Nothing is saved, so every other picture shows the stores that a new household starts with.</summary>

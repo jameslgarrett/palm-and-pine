@@ -1,23 +1,28 @@
 import { useEffect, useEffectEvent, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { partsOf } from './aisles'
 import type { Shopper, ShoppingItem, ShoppingList } from './api'
 import { useAuth } from './useAuth'
 import { Icon } from './Icon'
 import type { ListPlan } from './keptGroceries'
 import { itemsIn, useGroceries } from './liveGroceries'
 import { MoveItem } from './MoveItem'
-import { Group, Note, Sheet } from './ui'
+import { SetAisles } from './SetAisles'
+import { Group, Note, Segmented, Sheet } from './ui'
 import { zoneLabel } from './zones'
 
 // A week's grocery list, to shop from with several people at once: say what you'll get, tick off what you got, and see what
 // the others do while they do it. Rows stay where they are when somebody gets something, so nobody taps the wrong one.
-export function GroceryList({ plan, first, onGone }: { plan: ListPlan; first?: ShoppingList; onGone: () => void }) {
+export function GroceryList({ plan, first, byAisle, onByAisle, onGone }: {
+  plan: ListPlan; first?: ShoppingList; byAisle: boolean; onByAisle: (byAisle: boolean) => void; onGone: () => void
+}) {
   const { list, connected, seenAt, unsent, news, gone, groceries } = useGroceries(plan, first)
   const { loadFailed, refresh: loadAccount } = useAuth()
   const [item, setItem] = useState('')
   const [others, setOthers] = useState<ShoppingItem>()   // what somebody else is getting, to take over
   const [editing, setEditing] = useState(false)          // each item has Move and Remove instead of who gets it
   const [moving, setMoving] = useState<{ item: ShoppingItem; category: string }>()
+  const [aislesAt, setAislesAt] = useState<string>()     // the store that somebody says the aisles of
 
   useEffect(() => { if (gone) onGone() }, [gone, onGone])
   // The app was opened without a connection, and now there is one.
@@ -47,8 +52,13 @@ export function GroceryList({ plan, first, onGone }: { plan: ListPlan; first?: S
     const now = groceries.snapshot().list?.grouped.flatMap((s) => s.categories.map((c) => ({ store: s.store, ...c }))).find((c) => c.items.some((i) => i.id === item.id))
     if (now) groceries.say(`${item.name} is under ${zoneLabel(now.category)} at ${now.store} now`)
   }
+  async function setAisles(aisles: { lineId: string; aisle: string }[]) {
+    await groceries.setAisles(aisles)
+    setAislesAt(undefined)
+    groceries.say(aisles.length === 1 ? 'Aisle saved' : `${aisles.length} aisles saved`)
+  }
   async function copyList() {
-    try { await navigator.clipboard.writeText(asText(plan, list)); groceries.say('Copied to clipboard') }
+    try { await navigator.clipboard.writeText(asText(plan, byAisle, list)); groceries.say('Copied to clipboard') }
     catch { groceries.say('Copy failed — select & copy manually') }
   }
 
@@ -57,6 +67,7 @@ export function GroceryList({ plan, first, onGone }: { plan: ListPlan; first?: S
   const toBuy = items.filter((i) => !i.alreadyHave)
   const inCart = items.filter((i) => i.gotBy).length
   const atHome = items.length - toBuy.length - inCart
+  const setting = list?.grouped.find((s) => s.store === aislesAt)
 
   return (
     <>
@@ -77,26 +88,40 @@ export function GroceryList({ plan, first, onGone }: { plan: ListPlan; first?: S
         </div>
       )}
 
+      {items.length > 0 && (
+        <Segmented label="Sort the list" value={byAisle ? 'aisle' : 'department'} onChange={(by) => onByAisle(by === 'aisle')} className="print:hidden"
+          options={[{ value: 'department', label: 'By Department' }, { value: 'aisle', label: 'By Aisle' }]} />
+      )}
+
       {!list || items.length === 0 ? <Note>No items yet.</Note> : list.grouped.map((store) => (
         <section key={store.store} className="space-y-4">
-          <h2 className="px-1 text-title font-bold">{store.store}</h2>
-          {store.categories.map((cat) => (
-            <Group key={cat.category} title={zoneLabel(cat.category)}
-              action={list.together && !editing && <ZoneClaim zone={zoneLabel(cat.category)} items={cat.items} onClaim={(those, claimed) => groceries.claim(those, claimed)} />}>
+          <div className="px-1">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="min-w-0 text-title font-bold">{store.store}</h2>
+              {byAisle && itemsIn([store]).some(hasAisle) && (
+                <button type="button" onClick={() => setAislesAt(store.store)} aria-label={`Set aisles at ${store.store}`}
+                  className="-my-3 min-h-11 shrink-0 px-2 text-subhead font-semibold text-tint print:hidden">Set Aisles</button>
+              )}
+            </div>
+            {byAisle && <WithoutAisle items={itemsIn([store]).filter(hasAisle)} />}
+          </div>
+          {partsOf(store, byAisle).map((part) => (
+            <Group key={part.key} title={part.title}
+              action={list.together && !editing && <ZoneClaim zone={part.title} items={part.items} onClaim={(those, claimed) => groceries.claim(those, claimed)} />}>
               <ul className="divide-y divide-line">
-                {[...cat.items].sort((a, b) => Number(isAtHome(a)) - Number(isAtHome(b))).map((it) => (
+                {[...part.items].sort((a, b) => Number(isAtHome(a)) - Number(isAtHome(b))).map((it) => (
                   <li key={it.id} className="flex items-center">
                     <label className={`flex min-h-13 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pl-4 ${it.alreadyHave ? 'text-secondary' : ''}`}>
                       <input type="checkbox" checked={it.alreadyHave} onChange={(e) => groceries.got(it, e.target.checked)} className="check" />
                       <span className="min-w-0 flex-1">
                         <span className={it.alreadyHave ? 'line-through' : ''}>{it.name}</span>
-                        <Details item={it} />
+                        <Details item={it} withAisle={!byAisle} />
                       </span>
                     </label>
                     <span className="flex shrink-0 justify-end pr-3 pl-2">
                       {editing ? (
                         <>
-                          {it.name !== '(photo)' && <RowButton label={`Move ${it.name}`} onClick={() => setMoving({ item: it, category: cat.category })} className="text-tint">Move</RowButton>}
+                          {it.name !== '(photo)' && <RowButton label={`Move ${it.name}`} onClick={() => setMoving({ item: it, category: it.category })} className="text-tint">Move</RowButton>}
                           <RowButton label={`Remove ${it.name}`} onClick={() => remove(it)} className="text-red">Remove</RowButton>
                         </>
                       )
@@ -156,6 +181,10 @@ export function GroceryList({ plan, first, onGone }: { plan: ListPlan; first?: S
           onMove={(category, store) => move(moving.item, category, store)} />
       )}
 
+      {setting && (
+        <SetAisles store={setting.store} items={partsOf(setting, false).flatMap((d) => d.items).filter(hasAisle)} onSave={setAisles} onClose={() => setAislesAt(undefined)} />
+      )}
+
       {others && (
         <Sheet title={others.name} onClose={() => setOthers(undefined)}>
           <div className="space-y-4 px-5 pb-6">
@@ -177,9 +206,21 @@ function clock(time: number) {
 
 const nameOf = (shopper: Shopper) => (shopper.you ? 'You' : shopper.name)
 const isAtHome = (item: ShoppingItem) => item.alreadyHave && !item.gotBy
+/** Something to walk to. Every photo has the same name, so the app couldn't remember which of them is where. */
+const hasAisle = (item: ShoppingItem) => !isAtHome(item) && item.name !== '(photo)'
 
-function Details({ item }: { item: ShoppingItem }) {
-  const details = [item.amount, !item.storeBrand && 'Name brand', item.fromShortcut && 'From a shortcut', item.forADrink && 'For a drink'].filter(Boolean)
+function WithoutAisle({ items }: { items: ShoppingItem[] }) {
+  const missing = items.filter((i) => !i.aisle).length
+  if (missing === 0) return null
+  return (
+    <p className="text-subhead text-secondary print:hidden">
+      {missing === items.length ? 'No aisles yet. Set them once, and every later list has them.' : `${missing} without an aisle, at the end`}
+    </p>
+  )
+}
+
+function Details({ item, withAisle }: { item: ShoppingItem; withAisle: boolean }) {
+  const details = [item.amount, withAisle && item.aisle?.label, !item.storeBrand && 'Name brand', item.fromShortcut && 'From a shortcut', item.forADrink && 'For a drink'].filter(Boolean)
   return (
     <>
       {details.length > 0 && <span className="block text-footnote text-secondary">{details.join(' · ')}</span>}
@@ -230,17 +271,17 @@ function whoGetsWhat(toBuy: ShoppingItem[]) {
 }
 
 /** Plain-text export — paste into Walmart search, Notes, or a text to whoever's shopping. */
-function asText(plan: ListPlan, list?: ShoppingList) {
+function asText(plan: ListPlan, byAisle: boolean, list?: ShoppingList) {
   if (!list) return ''
   const lines: string[] = [`Grocery list — week of ${plan.weekStart}`, '']
   const have: string[] = []
   for (const store of list.grouped) {
     lines.push(store.store.toUpperCase())
-    for (const cat of store.categories) {
-      const toBuy = cat.items.filter((i) => !i.alreadyHave)
-      cat.items.filter((i) => i.alreadyHave).forEach((i) => have.push(i.name))
+    for (const part of partsOf(store, byAisle)) {
+      const toBuy = part.items.filter((i) => !i.alreadyHave)
+      part.items.filter((i) => i.alreadyHave).forEach((i) => have.push(i.name))
       if (toBuy.length === 0) continue
-      lines.push(`  ${zoneLabel(cat.category)}`)
+      lines.push(`  ${part.title}`)
       for (const it of toBuy) lines.push(`    - ${it.name}${it.amount ? ` · ${it.amount}` : ''}${it.atHome ? ` (${it.atHome} at home)` : ''}`)
     }
     lines.push('')

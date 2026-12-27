@@ -37,6 +37,7 @@ public sealed class AppDbContext : DbContext
     public DbSet<Staple> Staples => Set<Staple>();
     public DbSet<GroceryStore> GroceryStores => Set<GroceryStore>();
     public DbSet<ItemPlace> ItemPlaces => Set<ItemPlace>();
+    public DbSet<ItemAisle> ItemAisles => Set<ItemAisle>();
     public DbSet<NeededItem> NeededItems => Set<NeededItem>();
     public DbSet<MealPlan> MealPlans => Set<MealPlan>();
     public DbSet<MealPlanEntry> MealPlanEntries => Set<MealPlanEntry>();
@@ -210,7 +211,8 @@ public sealed class AppDbContext : DbContext
 
     /// <summary>Where this household buys what.</summary>
     public async Task<StoreMap> StoreMapAsync(CancellationToken ct = default) =>
-        new(await GroceryStores.AsNoTracking().OrderBy(s => s.SortOrder).ToListAsync(ct), await ItemPlaces.AsNoTracking().ToListAsync(ct));
+        new(await GroceryStores.AsNoTracking().OrderBy(s => s.SortOrder).ToListAsync(ct), await ItemPlaces.AsNoTracking().ToListAsync(ct),
+            await ItemAisles.AsNoTracking().ToListAsync(ct));
 
     /// <summary>Referenced by the per-entity tenant query filter; re-evaluated per query.</summary>
     public Guid CurrentTenantId => _tenant.TenantId ?? Guid.Empty;
@@ -315,6 +317,14 @@ public sealed class AppDbContext : DbContext
             e.HasIndex(p => new { p.TenantId, p.Item }).IsUnique();
             e.Property(p => p.Item).HasMaxLength(ItemPlace.MaxItemLength);
             e.Property(p => p.Store).HasMaxLength(GroceryStore.MaxNameLength);
+        });
+
+        modelBuilder.Entity<ItemAisle>(e =>
+        {
+            e.HasIndex(a => new { a.TenantId, a.Store, a.Item }).IsUnique();
+            e.Property(a => a.Item).HasMaxLength(ItemPlace.MaxItemLength);
+            e.Property(a => a.Store).HasMaxLength(GroceryStore.MaxNameLength);
+            e.Property(a => a.Aisle).HasMaxLength(Aisles.MaxLength);
         });
 
         modelBuilder.Entity<ShoppingListLine>(e =>         // removing a member must not lose what is on the list

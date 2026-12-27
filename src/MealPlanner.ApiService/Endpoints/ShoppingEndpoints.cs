@@ -16,6 +16,9 @@ public static class ShoppingEndpoints
     public sealed record RemovedDto(Guid LineId, bool Removed);
     /// <param name="Category">The part of the store it goes to, or null for where the app puts it. The same goes for <paramref name="Store"/>.</param>
     public sealed record MovedDto(Guid LineId, string? Category, string? Store);
+    /// <param name="Aisle">Such as "A12" or "Back wall". Empty when nobody knows it after all.</param>
+    public sealed record AisleDto(Guid LineId, string? Aisle);
+    public sealed record AislesDto(AisleDto[]? Items);
     public sealed record ClaimDto(Guid[]? LineIds, bool Claimed, bool TakeOver = false);
 
     public static IEndpointRouteBuilder MapShopping(this IEndpointRouteBuilder app)
@@ -76,6 +79,15 @@ public static class ShoppingEndpoints
             // Every photo is of something else, although all of them have the same name.
             if (await db.ShoppingListLines.AnyAsync(l => l.Id == dto.LineId && l.Name == ShoppingListConsolidator.Photo)) return Results.BadRequest("A photo can't be moved.");
             return await list.MoveAsync(id, dto.LineId, category, store) ? Results.Ok(await list.ReadAsync(id, UserId(ctx))) : Results.NotFound();
+        });
+
+        // Groceries: these items are in these aisles, on every list for their store from now on.
+        group.MapPut("/aisles", async (AppDbContext db, SharedShoppingList list, HttpContext ctx, Guid id, AislesDto dto) =>
+        {
+            var aisles = (dto.Items ?? []).DistinctBy(i => i.LineId).ToDictionary(i => i.LineId, i => Aisles.Read(i.Aisle));
+            if (aisles.Values.Any(a => a?.Length > Aisles.MaxLength)) return Results.BadRequest($"An aisle has up to {Aisles.MaxLength} characters.");
+            if (await db.ShoppingListLines.AnyAsync(l => aisles.Keys.Contains(l.Id) && l.Name == ShoppingListConsolidator.Photo)) return Results.BadRequest("A photo has no aisle.");
+            return await list.SetAislesAsync(id, aisles) ? Results.Ok(await list.ReadAsync(id, UserId(ctx))) : Results.NotFound();
         });
 
         return app;

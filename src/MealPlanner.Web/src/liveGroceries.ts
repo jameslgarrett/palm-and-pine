@@ -84,6 +84,9 @@ class Groceries {
   /** Moves an item for good, see api.moveItem. Throws when that fails. */
   async move(item: ShoppingItem, category: string | null, store: string | null) { this.accept(await api.moveItem(this.planId, item.id, category, store)) }
 
+  /** Says in which aisles items are, for good. Throws when that fails. */
+  async setAisles(aisles: { lineId: string; aisle: string }[]) { this.accept(await api.setAisles(this.planId, aisles)) }
+
   say(news: string, warning = false) {
     if (this.warning && !warning) return
     this.warning = warning

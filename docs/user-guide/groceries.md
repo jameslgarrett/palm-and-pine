@@ -18,6 +18,8 @@
 - **Pantry staples are marked Have,** from the list in your [household settings](household.md).
 - **It says what you have some of,** from your list of [food to use up](planning.md#use-up-whats-left).
 
+For a trip to the store, sort it [by aisle](#sort-the-list-by-aisle) instead.
+
 **Copy** puts the list on the clipboard as text. The buttons at the top print it (`/print/grocery`) or download a PDF. To
 send it to Apple Reminders, see [kitchen display](kitchen-display.md).
 
@@ -42,7 +44,8 @@ Under **Household**, open **Stores** (`/stores`) and say where you buy what:
 4. Tap **Save Stores**. The list of a week that isn't over follows right away.
 
 The list has the stores in the same order. When two of them sell the same, the upper one gets it; move a store up with its arrow.
-What is in the cart already keeps the store you bought it in. When you give a store another name, what you moved there goes along.
+What is in the cart already keeps the store you bought it in. When you give a store another name, what you moved there goes along,
+and so do its [aisles](#sort-the-list-by-aisle).
 
 A new household starts with Walmart, and with Sam's Club for meat, frozen food and dry goods in bulk.
 
@@ -79,6 +82,35 @@ What is sold whole, such as cans, is rounded up too. When you open the meal from
 
 ## In the store
 
+### Sort the list by aisle
+
+<img src="images/set-aisles.jpg" width="260" alt="Aisles at Walmart: each item with a link to find it at Walmart and a field for its aisle"> <img src="images/by-aisle.jpg" width="260" alt="The list by aisle: olives in aisle A7, cauliflower rice in aisle A22, chicken at the back wall">
+
+Tap **By Aisle** to walk through the store once, without going back. The first time, tell the app where things are:
+
+1. Tap **Set Aisles** next to the store's name.
+2. Tap **Find at Walmart** under an item. Walmart's website opens with a search for it. Choose your own store there first. For
+   most things it then says the aisle, such as A12.
+3. Type the aisle next to the item. Leave out what you don't know.
+4. Tap **Save Aisles**.
+
+**You do this once for each item.** Every later list has its aisle, for everyone in your household, also when a recipe calls it
+something else. When the store moves something, type the new aisle. To forget one, empty its field.
+
+- **The order:** aisle A2 comes before A10. After the numbers come places with a name, such as "Back wall" or "Bakery", from A to Z.
+  What has no aisle yet is at the end, by department.
+- **Every store has its own aisles.** They stay with the store when it gets another name. Two branches of the same chain are laid
+  out differently, so if you shop at both, add each of them in [your stores](#your-stores) with a name of its own, such as "Walmart North".
+- **Other stores:** the link is there for stores with Walmart, Sam's Club or Kroger in their name. For any other store, read the signs
+  or look in the store's own app, and type what you find.
+- **The app doesn't fetch aisles by itself.** Walmart shows them to people, but its terms don't allow a program to collect them.
+- **Your phone remembers** whether you like the list by department or by aisle. **Copy**, the printed list and the PDF have the same order.
+  It works [without reception](#without-reception) too; only setting aisles needs a connection.
+
+**By Department**, the aisle is next to the amount of each item.
+
+### Check things off
+
 Check off each item as you put it in the cart. It then says **You got it**, and the line at the top counts what is left. Uncheck
 it if you put it back.
 
@@ -90,7 +122,7 @@ Two or more people can split the store, each with their own phone. Everyone need
 sign-in](household.md#let-someone-sign-in). Without a second one, Groceries shows only the checkboxes.
 
 1. Everyone opens **Groceries** on the same week.
-2. Tap **I'll get it** next to an item, or **I'll Get These** to take what is left of a whole department. Your items say
+2. Tap **I'll get it** next to an item, or **I'll Get These** to take what is left of a whole department or aisle. Your items say
    **You**. On the other phones they show your name.
 3. Check off what you got. The others see it right away.
 

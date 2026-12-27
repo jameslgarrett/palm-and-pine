@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
+import { partsOf } from '../../aisles'
 import { api, type Plan, type ShoppingList } from '../../api'
 import { useAutoPrint } from './printUtils'
-import { zoneLabel } from '../../zones'
 
 const Box = () => <span className="inline-block w-4 h-4 border-2 border-stone-500 rounded-[3px] mr-2 align-text-bottom shrink-0" />
 
 // Printable grocery checklist — an empty checkbox beside every item to buy, so
-// you can tick things off in the aisle. Opened in a new window and auto-printed.
+// you can tick things off in the aisle. With ?by=aisle in the order of the aisles. Opened in a new window and auto-printed.
 export default function PrintGrocery() {
   const { id } = useParams()
+  const byAisle = useSearchParams()[0].get('by') === 'aisle'
   const [plan, setPlan] = useState<Plan | null>(null)
   const [list, setList] = useState<ShoppingList | null>(null)
   const [error, setError] = useState('')
@@ -47,12 +48,12 @@ export default function PrintGrocery() {
         {list.grouped.map((store) => (
           <section key={store.store} className="mb-4 break-inside-avoid">
             <h2 className="font-bold border-b border-stone-300 pb-0.5 mb-1">{store.store}</h2>
-            {store.categories.map((cat) => {
-              const toBuy = cat.items.filter((i) => !i.alreadyHave)
+            {partsOf(store, byAisle).map((part) => {
+              const toBuy = part.items.filter((i) => !i.alreadyHave)
               if (toBuy.length === 0) return null
               return (
-                <div key={cat.category} className="mb-2 break-inside-avoid">
-                  <div className="text-xs uppercase tracking-wide text-stone-500">{zoneLabel(cat.category)}</div>
+                <div key={part.key} className="mb-2 break-inside-avoid">
+                  <div className="text-xs uppercase tracking-wide text-stone-500">{part.title}</div>
                   <ul>
                     {toBuy.map((it, i) => (
                       <li key={i} className="flex items-start py-0.5 text-sm">
