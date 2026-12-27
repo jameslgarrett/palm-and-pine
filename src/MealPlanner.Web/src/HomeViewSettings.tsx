@@ -3,18 +3,19 @@ import { api, type KitchenLink } from './api'
 import { kitchenUrl } from './kitchen'
 import { LinkActions } from './LinkActions'
 import { Group } from './ui'
+import { useAnswer } from './useAnswer'
 
 // Household settings card: turn the kitchen link on or off, and what to do with it on Apple HomeView.
 export default function HomeViewSettings() {
-  const [link, setLink] = useState<KitchenLink | null>(null)
+  const [link, show] = useAnswer<KitchenLink | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => { api.kitchenLink().then(setLink).catch(() => setError('Could not load the kitchen link.')) }, [])
+  useEffect(() => { show(api.kitchenLink()).catch(() => setError('Could not load the kitchen link.')) }, [show])
 
   async function run(action: () => Promise<KitchenLink>) {
     setBusy(true); setError('')
-    try { setLink(await action()) } catch { setError('That didn’t work. Please try again.') } finally { setBusy(false) }
+    try { await show(action()) } catch { setError('That didn’t work. Please try again.') } finally { setBusy(false) }
   }
   const turnOn = () => run(api.createKitchenLink)
   const replace = () => {

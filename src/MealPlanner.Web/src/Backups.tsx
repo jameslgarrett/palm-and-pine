@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, HttpError, type Backblaze, type BackupSummary, type StoredBackup } from './api'
 import { Icon } from './Icon'
 import { signOut } from './signIn'
 import { Group, Sheet } from './ui'
+import { useAnswer } from './useAnswer'
 
 const GUIDE = 'https://github.com/jameslgarrett/palm-and-pine/blob/main/docs/user-guide/backups.md#every-day-to-backblaze-b2'
 const FEW = 5
@@ -11,15 +12,15 @@ type Choice = { file: File } | { stored: StoredBackup }
 
 /** Backups of every household: one to keep yourself, and one a day in Backblaze B2. */
 export function Backups() {
-  const [cloud, setCloud] = useState<Backblaze>()
+  const [cloud, show] = useAnswer<Backblaze | undefined>(undefined)
   const [busy, setBusy] = useState('')
   const [problem, setProblem] = useState('')
   const [choice, setChoice] = useState<Choice>()
   const [all, setAll] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
 
-  const load = () => api.backblaze().then(setCloud)
-  useEffect(() => { load().catch(() => setProblem('Could not read the backups in Backblaze.')) }, [])
+  const load = useCallback(() => show(api.backblaze()), [show])
+  useEffect(() => { load().catch(() => setProblem('Could not read the backups in Backblaze.')) }, [load])
 
   async function run(what: string, work: () => Promise<unknown>, failed: string) {
     setBusy(what); setProblem('')

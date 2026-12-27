@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react'
 import { api, type GuestOf as Hosts } from './api'
 import { Group } from './ui'
+import { useAnswer } from './useAnswer'
 
 /** The households that cook to this person's own profile when they come for dinner, and the way to stop that. Nothing without any. */
 export default function GuestOf() {
-  const [hosts, setHosts] = useState<Hosts[]>([])
+  const [hosts, show] = useAnswer<Hosts[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => { api.guestOf().then(setHosts).catch(() => setError('Could not load where you are a dinner guest. Reload this page to try again.')) }, [])
+  useEffect(() => { show(api.guestOf()).catch(() => setError('Could not load where you are a dinner guest. Reload this page to try again.')) }, [show])
 
   async function stop(h: Hosts) {
     setBusy(true); setError('')
-    try { await api.stopBeingGuestOf(h.id); setHosts(await api.guestOf()) }
+    try { await api.stopBeingGuestOf(h.id); await show(api.guestOf()) }
     catch { setError('That didn’t work. Please try again.') } finally { setBusy(false) }
   }
 

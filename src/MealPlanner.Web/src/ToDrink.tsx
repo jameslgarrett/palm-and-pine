@@ -6,14 +6,15 @@ import { KINDS, listed } from './drinks'
 import { Icon } from './Icon'
 import { Spinner } from './Spinner'
 import { Group, Sheet } from './ui'
+import { useAnswer } from './useAnswer'
 
 /** The drinks a household keeps with a recipe, and the way to more of them. */
 export function ToDrink({ recipeId, recipeName, mealId }: { recipeId: string; recipeName: string; mealId: string | null }) {
-  const [kept, setKept] = useState<DrinkPairing[] | null>(null)
+  const [kept, show] = useAnswer<DrinkPairing[] | null>(null)
   const [choosing, setChoosing] = useState(false)
   const [error, setError] = useState('')
 
-  const load = useCallback(() => api.pairings(recipeId).then(setKept).catch(() => setKept(null)), [recipeId])
+  const load = useCallback(() => show(api.pairings(recipeId).catch(() => null)), [recipeId, show])
   useEffect(() => { load() }, [load])
 
   async function remove(p: DrinkPairing) {

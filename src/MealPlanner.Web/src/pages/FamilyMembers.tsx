@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, setActiveTenant, type Member } from '../api'
 import { useAuth } from '../auth'
 import { dayLabel } from '../dates'
@@ -7,18 +7,15 @@ import InviteToSignIn, { signInStatus } from '../InviteToSignIn'
 import { DrinkFields, WordsField as Field } from '../preferences'
 import { csv, parseCsv } from '../words'
 import { Avatar } from './ProfileMenu'
+import { useAnswer } from '../useAnswer'
 
 export default function FamilyMembers() {
-  const [members, setMembers] = useState<Member[]>([])
+  const [members, show] = useAnswer<Member[]>([])
   const [newName, setNewName] = useState('')
   const [busy, setBusy] = useState(false)
 
-  async function load() {
-    setMembers(await api.members())
-  }
-  useEffect(() => {
-    load()
-  }, [])
+  const load = useCallback(() => show(api.members()), [show])
+  useEffect(() => { load() }, [load])
 
   async function add() {
     if (!newName.trim()) return
