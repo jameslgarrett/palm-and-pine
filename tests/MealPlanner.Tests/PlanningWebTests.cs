@@ -145,6 +145,85 @@ public sealed class PlanningWebTests(MealPlannerApp app)
         Assert.True(await page.EvaluateAsync<double>("scrollY") > place / 2);
     }
 
+    /// <summary>It said "Swapped to …" whatever happened, or that there was no plan, and then nobody shopped for the right dinner.</summary>
+    [Fact]
+    public async Task A_swap_without_a_connection_says_that_it_did_not_work_and_the_meal_stays()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);   // lemon chicken on Monday, bean chili on Tuesday
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await page.GotoAsync("/review");
+
+        await SwapMondayForChiliAsync(page, justBefore: () => page.RouteAsync("**/api/**", route => route.AbortAsync()));
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Could not swap in Seeded Bean Chili. Please try again.");
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToBeInViewportAsync();   // next to the meal, not at the end of the page
+        await Assertions.Expect(SwapButton(page, "Seeded Lemon Chicken")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.GetByText("Swapped to")).ToHaveCountAsync(0);
+        await Browser.SaveStepAsync(page, "swap-failed-1-no-connection");
+
+        await page.UnrouteAsync("**/api/**");
+        await SwapMondayForChiliAsync(page);
+        await Assertions.Expect(page.GetByText("Swapped to Seeded Bean Chili")).ToBeVisibleAsync();
+        await Assertions.Expect(SwapButton(page, "Seeded Bean Chili")).ToHaveCountAsync(2);
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveCountAsync(0);
+        await Browser.SaveStepAsync(page, "swap-failed-2-tried-again");
+    }
+
+    [Fact]
+    public async Task A_swap_in_a_week_that_somebody_planned_again_says_so_and_shows_the_new_week()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await page.GotoAsync("/review");
+
+        await SwapMondayForChiliAsync(page, justBefore: async () =>
+        {
+            (await alex.DeleteAsync($"/api/plans/{seeded.PlanId}", Ct)).EnsureSuccessStatusCode();
+            await PickAsync(alex, seeded.WeekStart, "Lemon Chicken");
+        });
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Could not swap in Seeded Bean Chili. Please try again.");
+        await Assertions.Expect(SwapButton(page, "Seeded Bean Chili")).ToHaveCountAsync(0);   // the new week has only Monday's chicken
+        await Browser.SaveStepAsync(page, "swap-failed-3-planned-again-dark");
+
+        await SwapMondayForChiliAsync(page);
+        await Assertions.Expect(SwapButton(page, "Seeded Bean Chili")).ToHaveCountAsync(1);
+    }
+
+    [Fact]
+    public async Task Meals_never_says_that_there_is_no_plan_or_that_it_was_sent_when_the_server_did_not_answer()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        await PickAsync(alex, seeded.WeekStart.AddDays(7), "Lemon Chicken");   // a draft, which can still be sent to the others
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var send = page.GetByRole(AriaRole.Button, new() { Name = "Send to Household for Review" });
+
+        await page.RouteAsync("**/api/plans/**", route => route.AbortAsync());
+        await page.GotoAsync("/review");
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "No Connection" })).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(page, "swap-failed-4-meals-without-connection");
+        await page.UnrouteAsync("**/api/plans/**");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Try Again" }).ClickAsync();
+        await Assertions.Expect(send).ToBeVisibleAsync();
+
+        await page.RouteAsync("**/submit-review", route => route.AbortAsync());
+        await send.ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Could not send the plan. Please try again.");
+        await Browser.SaveStepAsync(page, "swap-failed-5-not-sent");
+        await page.UnrouteAsync("**/submit-review");
+        await send.ClickAsync();
+        await Assertions.Expect(page.GetByText("Sent to household for review")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveCountAsync(0);
+        await Assertions.Expect(send).ToHaveCountAsync(0);
+    }
+
     [Fact]
     public async Task Food_to_use_up_is_planned_and_shows_on_the_grocery_list()
     {
@@ -247,5 +326,26 @@ public sealed class PlanningWebTests(MealPlannerApp app)
 
         await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("That was not saved. Please try again.");
         await Assertions.Expect(page.GetByLabel("Food to use up")).ToHaveValueAsync("Cabbage");
+    }
+
+    // ---- Meals ----
+
+    private static ILocator SwapButton(IPage page, string recipe) => page.GetByRole(AriaRole.Button, new() { NameRegex = new($"^Swap .*, {recipe}$") });
+
+    /// <summary>Replaces Monday's lemon chicken on Meals. The recipes to choose from are there before <paramref name="justBefore"/> happens.</summary>
+    private static async Task SwapMondayForChiliAsync(IPage page, Func<Task>? justBefore = null)
+    {
+        await SwapButton(page, "Seeded Lemon Chicken").ClickAsync();
+        var chili = page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { NameRegex = new("Seeded Bean Chili") });
+        await chili.WaitForAsync();
+        if (justBefore is not null) await justBefore();
+        await chili.ClickAsync();
+    }
+
+    /// <summary>Plans a week by hand, with one dinner on its first day.</summary>
+    private static async Task PickAsync(HttpClient client, DateOnly weekStart, string recipe)
+    {
+        var entries = new[] { new { date = $"{weekStart:yyyy-MM-dd}", slot = "Dinner", recipeId = await ApiTests.FindRecipeAsync(client, recipe), isEasyNight = false } };
+        (await client.PostAsJsonAsync("/api/plans/manual", new { weekStart = $"{weekStart:yyyy-MM-dd}", entries }, Ct)).EnsureSuccessStatusCode();
     }
 }

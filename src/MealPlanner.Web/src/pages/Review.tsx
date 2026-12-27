@@ -9,7 +9,8 @@ import { PrintActions } from '../PrintActions'
 import { bySlot } from '../slots'
 import { dayLabel, weekRange } from '../dates'
 import { Icon } from '../Icon'
-import { Page, Placeholder } from '../ui'
+import { isUnreachable } from '../offline'
+import { NoConnection, Page, Placeholder } from '../ui'
 import { useAnswer } from '../useAnswer'
 
 // Review the weekly MEAL PLAN — per-day cards, who's away that day, propose swaps, send for review.
@@ -17,29 +18,42 @@ export default function Review() {
   const [loaded, show] = useAnswer<{ plan?: Plan; members: Member[] } | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [problem, setProblem] = useState<{ at: string; text: string } | null>(null)   // `at` is a day, or the button that sends the plan
+  const [unreachable, setUnreachable] = useState(false)
   const [swapEntry, setSwapEntry] = useState<PlanEntry | null>(null)
 
-  const reload = useCallback(() => show(
-    Promise.all([api.currentPlan().catch(() => undefined), api.members().catch(() => [])]).then(([plan, members]) => ({ plan, members })),
-  ), [show])
-  useEffect(() => { reload() }, [reload])
+  // Without an answer, a plan that is on screen stays.
+  const load = useCallback(() => show(
+    Promise.all([
+      api.currentPlan().catch((e) => { if (isUnreachable(e)) throw e; return undefined }),
+      api.members().catch(() => []),
+    ]).then(([plan, members]) => ({ plan, members })),
+  ).catch(() => setUnreachable(true)), [show])
+  useEffect(() => { load() }, [load])
 
   function flash(m: string) { setMsg(m); setTimeout(() => setMsg(''), 2500) }
 
+  if (!loaded && unreachable) return (
+    <Page title="Meals">
+      <NoConnection onTryAgain={() => { setUnreachable(false); load() }}>Without one, only your grocery list works.</NoConnection>
+    </Page>
+  )
   if (!loaded) return <Placeholder title="Meals">Loading…</Placeholder>
   const { plan, members } = loaded
   if (!plan) return <Placeholder title="Meals">No plan to review.</Placeholder>
 
   async function doSwap(recipeId: string, name: string) {
     if (!plan || !swapEntry) return
-    setSwapEntry(null)
-    await api.swapEntry(plan.id, swapEntry.id, recipeId).catch(() => {})
-    flash(`Swapped to ${name}`); reload()
+    setSwapEntry(null); setProblem(null)
+    try { await api.swapEntry(plan.id, swapEntry.id, recipeId); flash(`Swapped to ${name}`) }
+    catch { setProblem({ at: swapEntry.date, text: `Could not swap in ${name}. Please try again.` }) }
+    load()   // after a failure too: somebody else may have changed the week
   }
   async function sendToHousehold() {
     if (!plan) return
-    setBusy(true)
-    try { await api.submitReview(plan.id); flash('Sent to household for review'); await reload() }
+    setBusy(true); setProblem(null)
+    try { await api.submitReview(plan.id); flash('Sent to household for review'); await load() }
+    catch { setProblem({ at: 'send', text: 'Could not send the plan. Please try again.' }) }
     finally { setBusy(false) }
   }
 
@@ -78,6 +92,7 @@ export default function Review() {
                 </li>
               ))}
             </ul>
+            {problem?.at === date && <p role="alert" className="px-4 text-subhead text-red">{problem.text}</p>}
           </section>
         )
       })}
@@ -91,6 +106,7 @@ export default function Review() {
           {busy && <Spinner />}Send to Household for Review
         </button>
       )}
+      {problem?.at === 'send' && <p role="alert" className="text-center text-subhead text-red">{problem.text}</p>}
 
       <p role="status" className="text-center text-subhead text-green">{msg}</p>
 

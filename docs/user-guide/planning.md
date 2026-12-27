@@ -93,7 +93,8 @@ The [grocery list](groceries.md) follows every change by itself.
 <img src="images/meals.jpg" width="260" alt="Meals: each day with who is home and a Swap button per meal"> <img src="images/swap-meal.jpg" width="260" alt="Choosing a replacement recipe for a meal">
 
 **Meals** (`/review`) lists the plan for the latest week you have planned, with who is away each day. **Swap** is here
-too: it replaces one meal with another recipe from your library, without AI.
+too: it replaces one meal with another recipe from your library, without AI. If that doesn't work, for example without a
+connection, the page says so under that day and the meal stays.
 
 A new plan is a draft. **Send to Household for Review** marks it as in review, and after 24 hours it becomes final. Everyone
 else in the household who turned on [notifications](household.md#notifications) hears about it on their phone.
