@@ -9,7 +9,7 @@ import { PrintActions } from '../PrintActions'
 import { bySlot } from '../slots'
 import { dayLabel, weekRange } from '../dates'
 import { Icon } from '../Icon'
-import { isUnreachable } from '../offline'
+import { ifRefused } from '../offline'
 import { NoConnection, Page, Placeholder } from '../ui'
 import { useAnswer } from '../useAnswer'
 
@@ -24,10 +24,7 @@ export default function Review() {
 
   // Without an answer, a plan that is on screen stays.
   const load = useCallback(() => show(
-    Promise.all([
-      api.currentPlan().catch((e) => { if (isUnreachable(e)) throw e; return undefined }),
-      api.members().catch(() => []),
-    ]).then(([plan, members]) => ({ plan, members })),
+    Promise.all([api.currentPlan().catch(ifRefused), api.members().catch(() => [])]).then(([plan, members]) => ({ plan, members })),
   ).catch(() => setUnreachable(true)), [show])
   useEffect(() => { load() }, [load])
 

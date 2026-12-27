@@ -385,7 +385,7 @@ export const api = {
   groceryPdf: (planId: string) => download(`/plans/${planId}/shopping-list/pdf`, 'grocery-list.pdf'),
   recipePdf: (recipeId: string) => download(`/recipes/${recipeId}/pdf`, 'recipe.pdf'),
   setHave: (planId: string, lineId: string, alreadyHave: boolean) =>
-    http(`/plans/${planId}/shopping-list/have`, { method: 'PUT', body: JSON.stringify({ lineId, alreadyHave }) }),
+    http(`/plans/${planId}/shopping-list/have`, { method: 'PUT', body: JSON.stringify({ lineId, alreadyHave }), signal: AbortSignal.timeout(10_000) }),
   // Shopping together. Both answer with the list as it is afterwards, because somebody else may have been first.
   setGot: (planId: string, lineId: string, got: boolean) =>
     http<ShoppingList>(`/plans/${planId}/shopping-list/got`, { method: 'PUT', body: JSON.stringify({ lineId, got }), signal: AbortSignal.timeout(10_000) }),
