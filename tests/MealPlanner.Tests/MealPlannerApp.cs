@@ -21,8 +21,14 @@ namespace MealPlanner.Tests;
 /// to call Claude, place an order or reach a real Backblaze bucket. Planning runs a stand-in script that answers with a fixed
 /// plan, recipe pages come from <see cref="RecipeSite"/>, and backups go to a container that plays Backblaze.
 /// </summary>
-public sealed class MealPlannerApp : IAsyncLifetime
+public class MealPlannerApp : IAsyncLifetime
 {
+    /// <summary>What a copy of its own starts with besides, for tests of something that is off unless asked for.</summary>
+    protected virtual string[] MoreSettings => [];
+
+    /// <summary>Two copies from the same folder, such as yours and this one, can't share it: Vite refuses to start the second.</summary>
+    protected virtual string ViteCache => "node_modules/.vite-tests";
+
     // Generous because the first run also downloads container images and npm packages.
     private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(5);
 
@@ -59,6 +65,7 @@ public sealed class MealPlannerApp : IAsyncLifetime
                 "Parameters:b2-application-key=stand-in-key",
                 "REMOTE_ADDRESS=true",   // with an example, so a test never puts the address this computer has saved in a link
                 $"Parameters:remote-address={RemoteAddress}",
+                .. MoreSettings,
             ],
             (options, _) => options.DisableDashboard = false);   // it collects the traces that TraceAsync reads
 
@@ -90,6 +97,7 @@ public sealed class MealPlannerApp : IAsyncLifetime
             .WithEnvironment("Reminders__LookEverySeconds", "1");   // instead of once a minute
         builder.CreateResourceBuilder<IResourceWithEnvironment>("mcp")   // it reads calendars, too
             .WithEnvironment("RecipePages__TestSite", RecipeSite.HostAndPort).WithEnvironment("Kitchen__TimeZone", "UTC");
+        builder.CreateResourceBuilder<IResourceWithEnvironment>("web").WithEnvironment("VITE_CACHE", ViteCache);
 
         builder.Services.AddLogging(logging => logging
             .AddFilter("Aspire", LogLevel.Warning)
@@ -145,13 +153,16 @@ public sealed class MealPlannerApp : IAsyncLifetime
     private async Task<string> LastLogLinesAsync(string name)
     {
         var lines = new List<string>();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        try
+        foreach (var log in Resources.Select(r => r.Name).Where(r => r == name || r == $"{name}-installer").Order())   // npm install comes before the web app
         {
-            await foreach (var batch in App.Services.GetRequiredService<ResourceLoggerService>().GetAllAsync(name).WithCancellation(timeout.Token))
-                lines.AddRange(batch.Select(l => l.Content));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try
+            {
+                await foreach (var batch in App.Services.GetRequiredService<ResourceLoggerService>().GetAllAsync(log).WithCancellation(timeout.Token))
+                    lines.AddRange(batch.Select(l => l.Content));
+            }
+            catch (OperationCanceledException) { }
         }
-        catch (OperationCanceledException) { }
         return string.Join('\n', lines.TakeLast(30));
     }
 

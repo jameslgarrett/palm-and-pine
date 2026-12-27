@@ -27,6 +27,11 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await CaptureDashboardAsync(browser);
         await CapturePlannedAmountsAsync(browser);
         await CaptureWalkthroughAsync(browser);
+
+        await app.App.StopAsync(TestContext.Current.CancellationToken);   // the Aspire CLI is to find only one copy in this folder, and this one is no longer needed
+        await using var counting = new AnalyticsApp();
+        await counting.InitializeAsync();
+        await CaptureAnalyticsAsync(browser, counting);
     }
 
     private async Task CaptureAppAsync(IBrowser browser)

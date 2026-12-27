@@ -231,6 +231,14 @@ sign in with, and open the link it gives you.
 
 ![The dialog in the Aspire dashboard, with admin@home.local as the email](images/dashboard-password-link.jpg)
 
+### Usage statistics
+
+Whoever runs the app can [count how it is used](analytics.md). Only then does **Your Profile** have **Usage Statistics**, with **Count Me
+on This Device**. Turn it off, and nothing you do on this device is counted any more. Turn it on, and you are somebody new.
+
+It counts which pages are opened, and whether a planned dinner gets shopped for, cooked and rated. It never knows
+[who you are or what you eat](analytics.md#what-is-never-counted).
+
 ## Notifications
 
 <img src="images/notifications.jpg" width="260" alt="Notifications in Your Profile: this device is on, with buttons to send a test and to turn it off">

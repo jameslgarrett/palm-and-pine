@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { partsOf } from './aisles'
+import { did } from './analytics'
 import type { Shopper, ShoppingItem, ShoppingList } from './api'
 import { useAuth } from './useAuth'
 import { Icon } from './Icon'
@@ -59,6 +60,10 @@ export function GroceryList({ plan, first, byAisle, onByAisle, onGone }: {
     setAislesAt(undefined)
     groceries.say(aisles.length === 1 ? 'Aisle saved' : `${aisles.length} aisles saved`)
   }
+  function got(item: ShoppingItem, checked: boolean) {
+    groceries.got(item, checked)
+    if (checked && toBuy.every((i) => i.id === item.id)) did('shopping done')   // it was the last one
+  }
   async function copyList() {
     try { await navigator.clipboard.writeText(asText(plan, byAisle, list)); groceries.say('Copied to clipboard') }
     catch { groceries.say('Copy failed — select & copy manually') }
@@ -114,7 +119,7 @@ export function GroceryList({ plan, first, byAisle, onByAisle, onGone }: {
                 {[...part.items].sort((a, b) => Number(isAtHome(a)) - Number(isAtHome(b))).map((it) => (
                   <li key={it.id} className="flex items-center">
                     <label className={`flex min-h-13 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pl-4 ${it.alreadyHave ? 'text-secondary' : ''}`}>
-                      <input type="checkbox" checked={it.alreadyHave} onChange={(e) => groceries.got(it, e.target.checked)} className="check" />
+                      <input type="checkbox" checked={it.alreadyHave} onChange={(e) => got(it, e.target.checked)} className="check" />
                       <span className="min-w-0 flex-1">
                         <span className={it.alreadyHave ? 'line-through' : ''}>{it.name}</span>
                         <Details item={it} withAisle={!byAisle} />

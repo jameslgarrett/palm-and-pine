@@ -8,6 +8,7 @@ import { Group, Page } from '../ui'
 import NotificationSettings from '../NotificationSettings'
 import ReminderSettings from '../ReminderSettings'
 import GuestOf from '../GuestOf'
+import { UsageStatistics } from '../UsageStatistics'
 import ChangePassword from './ChangePassword'
 import { Avatar } from './ProfileMenu'
 
@@ -106,6 +107,8 @@ export default function UserProfile() {
 
       <NotificationSettings />
       {drinks && <ReminderSettings />}
+
+      <UsageStatistics />
 
       <ChangePassword />
 

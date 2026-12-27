@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { did } from '../analytics'
 import { api, setActiveTenant, type Invitation } from '../api'
 import { useAuth } from '../useAuth'
 import { Segmented } from '../ui'
@@ -49,6 +50,7 @@ function OpenInvitation() {
     try {
       const { subdomain } = await api.acceptInvitation(token)
       setActiveTenant(subdomain)
+      did('household joined')
       openApp()
     } catch (e) { explain(e); setBusy(false) }
   }

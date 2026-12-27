@@ -55,6 +55,29 @@ public sealed class AppHostTests(MealPlannerApp app)
         Assert.Equal(on, commands.Any(c => c.Name == "seed"));
     }
 
+    /// <summary>Nobody is counted in a family's app because of a setting that somebody forgot.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true, "ANALYTICS=true")]
+    public async Task Umami_is_off_unless_asked_for(bool on, params string[] settings)
+    {
+        var resources = await ModelAsync(settings);
+
+        Assert.Equal(on, resources.OfType<UmamiResource>().Any());
+        Assert.Equal(on, resources.Any(r => r.Name == "umamidb"));
+    }
+
+    [Fact]
+    public async Task Umami_has_a_password_of_its_own_and_nobody_waits_for_it()
+    {
+        var resources = await ModelAsync("ANALYTICS=true");
+
+        var password = Assert.Single(resources.OfType<ParameterResource>(), p => p.Name == "umami-password");
+        Assert.True(password.Secret);
+        Assert.NotNull(password.Default);
+        Assert.DoesNotContain(resources.SelectMany(r => r.Annotations.OfType<WaitAnnotation>()), w => w.Resource is UmamiResource);
+    }
+
     /// <summary>Whoever can't sign in as master admin needs it, so it is there without asking for it.</summary>
     [Fact]
     public async Task Aspire_can_always_reset_a_password()

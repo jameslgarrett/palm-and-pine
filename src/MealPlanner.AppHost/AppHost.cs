@@ -86,6 +86,27 @@ var web = builder.AddJavaScriptApp("web", "../MealPlanner.Web", "dev")
     .WithExternalHttpEndpoints()
     .WithHttpHealthCheck("/");
 
+// How people use the app: which pages they open and how far they get, as funnels in Umami. Open source, and it keeps everything on
+// this computer. Off unless asked for, because most families don't want to be counted. See docs/user-guide/analytics.md.
+if (builder.Configuration["ANALYTICS"] == "true")
+{
+    var umamiPassword = builder.AddParameter("umami-password", new GenerateParameterDefault { MinLength = 20, Special = false }, secret: true, persist: true)
+        .WithDescription("Signs in admin to Umami. It replaces the password that every new Umami has.");
+    var umami = builder.AddUmami("umami")
+        .WithImageTag("3.5")                               // the first version that understands SALT_ROTATION=never
+        .WithPostgreSQL(postgres.AddDatabase("umamidb"))   // the same server, but a database of its own
+        .WithEnvironment("DISABLE_TELEMETRY", "1")         // Umami would report to its makers that somebody uses it
+        .WithEnvironment("DISABLE_UPDATES", "1")
+        .WithEnvironment("SALT_ROTATION", "never")         // or everybody would be somebody new each month, in the middle of a funnel
+        .WithFunnels(umamiPassword)
+        .WithPretendVisitorsCommand(umamiPassword)
+        .WithCampaignLinkCommand($"http://localhost:{webPort}/");
+
+    // The web app tells the API, and only the API talks to Umami. Neither waits for it: the app works while Umami is off.
+    apiService.WithReference(umami).WithEnvironment("Analytics__Enabled", "true");
+    web.WithEnvironment("VITE_ANALYTICS", "true");
+}
+
 // Away from home: a web address that only the owner's Microsoft or GitHub account can open. DEV_TUNNEL is the tunnel's name;
 // without it there is none. A tunnel has one host at a time, so a second checkout, which has another port, must not take it
 // from the copy the family is using. See docs/remote-access.md.

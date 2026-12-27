@@ -2,6 +2,7 @@
 // request and lasts an hour. The refresh token gets the next pair and lasts two weeks, so only someone who stays away
 // longer than that has to sign in again. No token = show the sign-in page.
 
+import { forgetVisitor } from './analytics'
 import { forgetDevice } from './notificationDevice'
 
 /** What the server answers to a sign-in and to a renewal. */
@@ -33,6 +34,7 @@ export function rememberPerson(email: string) {
 /** Signing out also forgets who it was and which household they had open, and ends their notifications here. */
 export function signOut() {
   forgetDevice()
+  forgetVisitor()
   localStorage.removeItem('activeTenant')
   localStorage.removeItem('signedInAs')
   endSignIn()

@@ -26,6 +26,7 @@ with one command.
 10. [Testing, step by step](testing-walkthrough.md): from a unit test to a pretend Claude in your terminal, with code and pictures
 11. [Testing the whole app](aspire-testing.md): how the tests start the real thing, safely
 12. [Ready-made households for tests](seeding.md): start a test, or a try by hand, from the state you need
+13. [Counting how people use the app](analytics.md): funnels, goals and campaigns for beginners, with Umami
 
 [Troubleshooting](troubleshooting.md) covers both halves.
 

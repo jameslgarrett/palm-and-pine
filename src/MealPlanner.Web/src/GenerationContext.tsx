@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { did } from './analytics'
 import { api, getActiveTenant } from './api'
 import { GenerationPopup, PlanningFailed } from './GenerationPopup'
 import { Spinner } from './Spinner'
@@ -7,6 +8,7 @@ import { GenerationContext } from './useGeneration'
 // The household this browser is waiting for. A phone may drop the page while Claude works, and then has to say afterwards
 // how it went. Others in the household didn't ask for anything, so they aren't told.
 const WAITING = 'waitingForPlan'
+const NEW_WEEK = 'waitingForNewWeek'   // and not for a change to one: only a new week is counted
 
 export function GenerationProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState(false)
@@ -22,7 +24,11 @@ export function GenerationProvider({ children }: { children: ReactNode }) {
   function end(didFail: boolean) {
     setFailed(didFail)
     if (didFail) giveBackRef.current?.()
-    else localStorage.removeItem(WAITING)
+    else {
+      if (localStorage.getItem(NEW_WEEK)) did('week planned', 'claude')
+      localStorage.removeItem(WAITING)
+    }
+    localStorage.removeItem(NEW_WEEK)
     giveBackRef.current = null
   }
   function closeFailed() { setFailed(false); localStorage.removeItem(WAITING) }
@@ -51,7 +57,11 @@ export function GenerationProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; stopPoll() }
   }, [])
 
-  function begin(t: string, giveBack: () => void) { giveBackRef.current = giveBack; setTitle(t); setProgress([]); follow() }
+  function begin(t: string, giveBack: () => void, newWeek = false) {
+    if (newWeek) localStorage.setItem(NEW_WEEK, 'true')
+    else localStorage.removeItem(NEW_WEEK)
+    giveBackRef.current = giveBack; setTitle(t); setProgress([]); follow()
+  }
 
   return (
     <GenerationContext.Provider value={{ active, title, progress, completedAt, begin }}>

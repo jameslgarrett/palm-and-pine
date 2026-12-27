@@ -27,8 +27,8 @@ orchestrator comes with it). A run takes about a minute once the images are down
 `dotnet test --project tests/MealPlanner.UnitTests` checks calculations and database queries without starting the app, in about 25
 seconds. Run it too, and first: it is the quickest way to find a mistake.
 
-Start one run per checkout at a time. With two at once the web app of one failed to start, probably because each run
-installs the web packages into the same folder first.
+Start one run per checkout at a time. With two at once the web app of one doesn't start: Vite refuses to
+start twice with the same cache, and all test runs of a checkout share one. A copy that somebody uses has another one, so it can stay on.
 
 If a resource never gets healthy, the failure message includes the last lines of its own log. Read those first.
 

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { did } from './analytics'
 import { api, HttpError, type EarlierWeek } from './api'
 import { thisWeek, weekRange } from './dates'
 import { Icon } from './Icon'
@@ -13,7 +14,7 @@ export function RepeatWeek({ week, weeks, onDone, onTaken, onClose }: {
 
   async function repeat(from: EarlierWeek) {
     setBusy(true); setError('')
-    try { await api.repeatWeek(from.id, week); onDone() }
+    try { await api.repeatWeek(from.id, week); did('week planned', 'repeated'); onDone() }
     catch (e) {
       const taken = e instanceof HttpError && e.status === 409
       setError(taken ? 'Somebody planned this week in the meantime. Close this to see it.' : 'That didn’t work. Please try again.')

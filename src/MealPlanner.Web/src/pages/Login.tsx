@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { did } from '../analytics'
 import { login, register, ssoProviders } from '../api'
 import { useAuth } from '../useAuth'
 import { PASSWORD_RULES, refusalText } from '../passwords'
@@ -56,6 +57,7 @@ export function SignInForm({ newAccount = false }: { newAccount?: boolean }) {
     try {
       if (newAccount) {
         try { await register(email, password) } catch (e) { setError(refusalText(e)); return }
+        did('signed up')
       }
       await login(email, password)
       await auth.refresh()

@@ -248,4 +248,4 @@ exist.
   tests, or **Restart** in the dashboard, makes it happen now.
 - **The tests' households disappear** with their database. Those you make by hand stay in that copy.
 
-Back to [testing the whole app](aspire-testing.md).
+Next: [counting how people use the app](analytics.md).
