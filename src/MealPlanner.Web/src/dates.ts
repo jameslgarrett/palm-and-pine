@@ -17,5 +17,7 @@ const short = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day
 export function weekRange(week: string) { const mon = parseIso(week); return `${short(mon)} – ${short(addDays(mon, 6))}` }
 /** "Monday, Dec 21" */
 export function dayLabel(date: string) { return parseIso(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) }
+/** "Monday" */
+export function dayName(date: string) { return parseIso(date).toLocaleDateString(undefined, { weekday: 'long' }) }
 export function thisWeek() { return iso(mondayOf(new Date())) }
 export function nextWeek() { return iso(addDays(mondayOf(new Date()), 7)) }

@@ -23,7 +23,7 @@ There is no second description of the app to maintain for tests. What changes is
 
 ## Safe by design
 
-[`MealPlannerApp.cs`](../../tests/MealPlanner.Tests/MealPlannerApp.cs) makes ten changes:
+[`MealPlannerApp.cs`](../../tests/MealPlanner.Tests/MealPlannerApp.cs) makes eleven changes:
 
 | Change | Why |
 | --- | --- |
@@ -32,6 +32,7 @@ There is no second description of the app to maintain for tests. What changes is
 | Turns off ordering, and gives planning a stand-in for `claude` | A test can't buy groceries or use up a subscription |
 | Drops the [check for `claude`](aspire-tour.md#a-program-the-app-needs) | Thanks to the stand-in, you can run the tests without it |
 | Serves a few recipe pages itself | Saving a recipe from its link is tested without the internet |
+| Looks for [dinner reminders](household.md#dinner-reminders) every second instead of every minute | Nobody wants to wait a minute for a test |
 | Turns the [tunnel](aspire-tour.md#a-way-in-from-outside) off | A test never opens the app to the internet, whatever this computer has saved |
 | Sets the [first account's password](aspire-tour.md#a-password-nobody-has-to-think-of) | The tests know it, and none is saved on this computer |
 | Sends [backups](backups.md) to a container that plays Backblaze | A test never reads or fills your real storage, whatever this computer has saved |
@@ -89,6 +90,20 @@ var steps = await app.TraceAsync(test.TraceId, until: "plan a week");
 [`TraceTests.cs`](../../tests/MealPlanner.Tests/TraceTests.cs) uses this to check that
 [planning is one trace](aspire-tour.md#our-own-steps-in-a-trace) from the request to the saved meals.
 
+## Losing the signal
+
+Chrome can be told to go offline, but it leaves connections that are open alone, and a phone in a store often has a bit of signal
+that isn't enough. [`PhoneSignal`](../../tests/MealPlanner.Tests/PhoneSignal.cs) is an address of its own in front of the web app.
+It passes everything on until a test says otherwise:
+
+```csharp
+await using var signal = new PhoneSignal(app.WebUrl);
+var phone = await SignInAtAsync(browser, signal.Url, trip.RobinsEmail);
+signal.Becomes(PhoneSignal.Reception.Weak);   // what is asked for goes out, and nothing ever comes back
+```
+
+Aspire goes on running all of the app meanwhile, so the other person in the test still has a connection.
+
 ## What is covered
 
 These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations and database queries have quicker ones in
@@ -109,22 +124,22 @@ These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations
 | `RecipeEditingTests` | Recipe pages are read correctly, missing times are filled in from them, addresses inside your network are refused, also after a redirect, and nobody can change another household's recipe |
 | `NutritionTests` | What a serving has comes from the recipe's page or from a person, for a saved link, a planned dinner, an older recipe and one from Claude Desktop. Without it nothing is shown, and what somebody cleared doesn't come back |
 | `RecipePhotoTests` | An own photo takes the place of the page's picture until it is removed, a replaced one can't be opened any more, only real photos are kept, and kitchen screens get them too. Claude adds and removes one through a real MCP client, only in its own household. A file goes to a link that is good for one photo and that nobody can make up, and what the camera saved with it is left out |
-| `PlanningTests` | An earlier week can be repeated with its leftovers and easy nights, only as it was last planned, and never over another plan. Food to use up goes into one plan, shows on every grocery list, and is gone after its meal. A new week gets the favorite nobody had for the longest |
+| `PlanningTests` | An earlier week can be repeated with its leftovers and easy nights, only as it was last planned, and never over another plan. Food to use up goes into one plan, shows on every grocery list, and is gone after its meal. A new week gets the favorite nobody had for the longest. A dinner that moves takes its leftovers along, the grocery list follows, and leftovers can't come before their dinner. A search finds recipes by what goes into them and says why, for people and for Claude Desktop |
 | `CookingTests` | The grocery list buys for who is home and for leftovers, and the recipe and the kitchen display say to cook the same amount. Past meals count as cooked, and only their own household sees or corrects that |
 | `CalendarTests` | A busy evening gets an easy dinner. A calendar is seen only by its own household, a link that leads anywhere else is refused, and the link is in no answer, log or trace |
-| `NotificationTests` | Who asked for a week hears when it is planned or couldn't be, and the others when it is up for review, on each of their devices. Someone who left the household hears nothing. A pretend phone checks the signature and decrypts the message itself. Nothing is sent into the home network, and a phone's address is in no log or trace |
+| `NotificationTests` | Who asked for a week hears when it is planned or couldn't be, and the others when it is up for review, on each of their devices. Someone who left the household hears nothing. A pretend phone checks the signature and decrypts the message itself. Nothing is sent into the home network, and a phone's address is in no log or trace. A [dinner reminder](household.md#dinner-reminders) comes once to whoever asked for it, also when the app was off when it was due, and not to someone who is away |
 | `KitchenLinkTests` | The sign-in-free link opens only its own household, and stops working when turned off |
 | `McpTests` | Claude Desktop's tools work through a real MCP client, but only with a member's key and only for the household it was made in. Claude knows whose favorite a recipe is, what is in the home bar, who is at the table on an evening and who of them is 21, and which drinks are kept with a recipe. The grocery list brings the household's own notes, and recording an order takes what was bought off it. It is sorted like the one in the app |
 | `ShoppingTests` | Each item is in its part of the store. Of two people who want the same item only the first one gets it, a change reaches the other phone at once, the list follows a swapped meal, a day of dining out, a tweak and an edited recipe without losing what people got, and someone who was removed from the household sees nothing more |
 | `StoreListTests` | The list is split by the household's own stores, in their order. A moved item is there on every later list, under whatever name, and goes along when its store is renamed. What is in the cart keeps its store, and another household has its own |
 | `WebTests` | In Chrome, a person can save, type in, change, delete and cook a recipe, pick a breakfast, see the cooking times of a meal that Claude planned, hear that planning failed and try again, add to the grocery list, check off what they bought, and connect Claude Desktop with what Household settings shows. Late answers never put another week's plan, list or order on screen, so a change only ever reaches the week you are looking at, and they never replace the results of the recipe search you typed last. An expired sign-in is renewed once, also with two tabs open, or leads to the sign-in page, and a slow or failing server signs nobody out |
-| `AccountWebTests` | In Chrome, a person can choose a profile photo, say what they eat in Your Profile and see the same on their own card, change their password, choose a new one after forgetting it, invite a family member, join from the link with a new account, and turn notifications on and off. Chrome shows a notification and opens its page. The app shows the same name everywhere, and its icon has the size and corners that a Home Screen and a browser tab need. An invitation and a link for a forgotten password start with the app's address away from home |
+| `AccountWebTests` | In Chrome, a person can choose a profile photo, say what they eat in Your Profile and see the same on their own card, change their password, choose a new one after forgetting it, invite a family member, join from the link with a new account, turn notifications on and off, and choose their dinner reminders. Chrome shows a notification and opens its page. The app shows the same name everywhere, and its icon has the size and corners that a Home Screen and a browser tab need. An invitation and a link for a forgotten password start with the app's address away from home |
 | `GuestWebTests` | In Chrome, a host invites a guest for an evening, the guest says what they eat on a phone without signing in, and the week is planned and cooked for both. A cancelled link shows nothing more. A guest with an account uses their own profile and stops again, also from their own profile page, and someone who lives in the household can't be its guest. The link starts with the app's address away from home. Where the app has none, the page says that the link only opens on the home network |
 | `DrinkWebTests` | In Chrome, a person fills the home bar and moves a bottle to another shelf, ticks 21+, pairs a drink with a dinner, keeps one with the recipe and asks for others. Your Profile and a person's own card show the same 21+ and drink notes, whichever was changed. A guest says what they drink and is at the table of their dinner. One tap puts what a drink still takes on the grocery list, which says what it is for. Kept drinks are on the printed recipe, the printed week and the kitchen display. The page says when Claude can't answer, and tries again. Claude is asked once each time, and no longer when the sheet is closed |
 | `BackupWebTests` | In Chrome, the master admin downloads a backup, sees what is in it, restores it and signs in again. The page says what is missing when Backblaze isn't set up |
-| `PlanningWebTests` | In Chrome, an empty week is planned like an earlier one, and whoever is too late sees the plan somebody else made. Food to use up is added, planned and removed |
+| `PlanningWebTests` | In Chrome, an empty week is planned like an earlier one, and whoever is too late sees the plan somebody else made. Food to use up is added, planned and removed. The meals of a day are moved, added, swapped and removed by hand, and the page says before what happens to leftovers. Recipes are found by an ingredient and by the food to use up, also when a meal is swapped or a week is picked |
 | `CookingWebTests` | In Chrome, a planned meal opens with the amounts that the grocery list buys, timers count down and ring while a recipe is open, a person corrects the days a recipe was cooked, connects a calendar, and gives a recipe a photo, which arrives upright and without the camera's data. So does a photo that Claude sent as a file |
-| `ShoppingWebTests` | In two Chrome windows, two people split the store and see each other's progress. What one of them checks off without reception is sent later, and never as somebody else |
+| `ShoppingWebTests` | In two Chrome windows, two people split the store and see each other's progress. What one of them checks off without reception is sent later, and never as somebody else. The app opens without a connection and with one so weak that nothing arrives, also after it was closed, and never shows an old version while the server can be reached |
 | `NutritionWebTests` | In Chrome, a person saves a recipe from its link with its nutrition, corrects it, sees it on the recipe and sorts by carbs. One tap fills it in for a recipe that was saved before |
 | `StoreWebTests` | In Chrome, a person chooses two stores and sees the list split by them, then moves an item, which the other phone shows at once |
 

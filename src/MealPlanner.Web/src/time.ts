@@ -7,6 +7,9 @@ export function fmtMins(m: number): string {
   return r ? `${h}h ${r}m` : `${h}h`
 }
 
+/** "18:00:00" as people read it: "6:00 PM". */
+export const fmtTime = (time: string) => new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+
 // Total wall-clock time = hands-on prep + unattended cook.
 export function totalMins(r?: { prepMinutes?: number; cookMinutes?: number } | null): number {
   return (r?.prepMinutes ?? 0) + (r?.cookMinutes ?? 0)

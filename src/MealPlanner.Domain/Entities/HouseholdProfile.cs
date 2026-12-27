@@ -12,5 +12,10 @@ public sealed class HouseholdProfile : TenantEntity
     public List<string> Dislikes { get; set; } = [];
     public List<string> PantryStaples { get; set; } = [];   // always on hand — auto-marked "have", not re-bought
     public string? Notes { get; set; }
+
+    /// <summary>When they eat, on the kitchen's clock. Reminders count back from it.</summary>
+    public TimeOnly DinnerTime { get; set; } = UsualDinnerTime;
+    public static readonly TimeOnly UsualDinnerTime = new(18, 0);
+
     public string? SalesAdUrl { get; set; }   // weekly sales-ad link; planning favors ingredients on sale
 }

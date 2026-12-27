@@ -45,7 +45,7 @@ These need a native iPhone app, so a web app can't offer them: widgets, Live Act
   key for [Claude Desktop](claude-desktop.md#your-key). Everything under `/api` needs a sign-in, also in development mode
   (`aspire run`), with one exception: `/api/guest-link` answers whoever has a
   [dinner guest's link](user-guide/household.md#let-a-guest-say-what-they-eat), with that guest's own invitation and nothing else.
-- "Tonight", and which planned meals are over, follow the server's clock. If the server is in another time zone, set `Kitchen:TimeZone`, for example
+- "Tonight", which planned meals are over, and [dinner reminders](user-guide/household.md#dinner-reminders) follow the server's clock. If the server is in another time zone, set `Kitchen:TimeZone`, for example
   `America/Chicago`.
 - The web port is 18115. To run a second checkout at the same time, set `WEB_PORT` for one of them.
 

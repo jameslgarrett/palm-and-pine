@@ -15,6 +15,9 @@ public sealed class Household
     // Secret part of the household's kitchen link (recipes without a sign-in, for Apple HomeView). Null = off.
     public string? KitchenToken { get; set; }
 
+    // Dinner reminders that were due until then have been sent. Null = nobody looked yet.
+    public DateTimeOffset? RemindedUntil { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }

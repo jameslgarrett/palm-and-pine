@@ -12,18 +12,26 @@ public static class RecipeTools
 {
     public sealed record RecipeIngredientInput(string Name, string? Amount, string Category);
 
-    [McpServerTool(Name = "search_recipes"), Description("Search the saved recipe library by name or tag. ALWAYS try this before searching the web — saved recipes are instant. favoriteOf names the family members whose favorite a recipe is.")]
+    [McpServerTool(Name = "search_recipes"), Description("Search the saved recipe library by name, ingredient or tag. ALWAYS try this before searching the web — saved recipes are instant. favoriteOf names the family members whose favorite a recipe is, and matchingIngredients why a recipe was found whose name doesn't say it.")]
     public static async Task<object> SearchRecipes(AppDbContext db, IConfiguration settings,
-        [Description("Text to match in the recipe name (optional)")] string? query = null,
+        [Description("Words that all have to be in the recipe's name or ingredients, such as 'spinach' or 'lemon chicken' (optional)")] string? query = null,
         [Description("Tag to filter by, e.g. 'crockpot' (optional)")] string? tag = null,
         [Description("Only the family's favorites, the ones they haven't cooked for the longest first")] bool favorites = false)
     {
         var q = db.Recipes.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(query))
-            q = q.Where(r => EF.Functions.ILike(r.Name, $"%{query}%"));
         if (!string.IsNullOrWhiteSpace(tag))
             q = q.Where(r => r.Tags.Contains(tag));
         if (favorites) q = q.Where(r => db.RecipeFavorites.Any(f => f.RecipeId == r.Id));
+
+        var why = new Dictionary<Guid, IReadOnlyList<string>>();
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            var search = new RecipeSearch(query);
+            foreach (var r in await q.Select(r => new { r.Id, r.Name, Ingredients = r.Ingredients.OrderBy(i => i.Order).Select(i => i.Name).ToList() }).ToListAsync())
+                if (search.Find(r.Name, r.Ingredients) is { } with) why[r.Id] = with;
+            var ids = why.Keys.ToList();
+            q = q.Where(r => ids.Contains(r.Id));
+        }
 
         var cooked = await db.CookedDaysAsync(KitchenClock.Today(settings[KitchenClock.Setting]));
         var found = (await q.OrderBy(r => r.Name)
@@ -34,10 +42,11 @@ public static class RecipeTools
                 }).ToListAsync())
             .Select(r => new
             {
-                id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, ownPhoto = r.PhotoUrl != null, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, nutritionPerServing = r.Nutrition, tags = r.Tags, r.favoriteOf,
+                id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, ownPhoto = r.PhotoUrl != null, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, nutritionPerServing = r.Nutrition, tags = r.Tags, r.favoriteOf, matchingIngredients = why.GetValueOrDefault(r.Id) ?? [],
                 timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
             });
-        return (favorites ? found.OrderBy(r => r.lastCooked ?? DateOnly.MinValue) : found.OrderByDescending(r => r.lastCooked)).Take(50);
+        // What is called like that comes before what only has it inside, or it could be beyond the 50.
+        return (favorites ? found.OrderBy(r => r.lastCooked ?? DateOnly.MinValue) : found.OrderBy(r => r.matchingIngredients.Count > 0).ThenByDescending(r => r.lastCooked)).Take(50);
     }
 
     [McpServerTool(Name = "get_recipe"), Description("Get a saved recipe's full ingredients and steps by id. ownPhoto says whether the household gave it a photo of its own, which is shown instead of imageUrl. toDrink is the drinks the household keeps with it: what each is, why it goes with the dish, what goes into it and how to mix it.")]

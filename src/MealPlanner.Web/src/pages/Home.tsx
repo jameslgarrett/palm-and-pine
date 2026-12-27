@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { api, type EarlierWeek, type GuestsAtDinner, type Plan, type PlanEntry, type PlanRevision } from '../api'
 import { addDays, dayLabel, iso, nextWeek, parseIso, thisWeek, weekRange } from '../dates'
 import { FoodImage } from '../foodImage'
+import { ChangeDay } from '../ChangeDay'
 import { fmtMins, totalMins } from '../time'
 import { Icon } from '../Icon'
 import { Spinner } from '../Spinner'
@@ -10,7 +11,8 @@ import { useGeneration } from '../GenerationContext'
 import { PrintActions } from '../PrintActions'
 import { RepeatWeek } from '../RepeatWeek'
 import { bySlot } from '../slots'
-import { Note, Page } from '../ui'
+import { isUnreachable } from '../offline'
+import { NoConnection, Note, Page } from '../ui'
 import { UseUp } from '../UseUp'
 import { WeekBar } from '../WeekBar'
 
@@ -23,6 +25,7 @@ export default function Home() {
   const [company, setCompany] = useState<GuestsAtDinner[]>([])   // who comes for dinner this week
   const [earlier, setEarlier] = useState<EarlierWeek[]>([])   // weeks to repeat, only while this one has no plan
   const [repeating, setRepeating] = useState(false)
+  const [changing, setChanging] = useState('')   // the day whose meals are being changed
   const [busy, setBusy] = useState(false)
   const [starting, setStarting] = useState(false)
   const [feedback, setFeedback] = useState('')
@@ -34,17 +37,20 @@ export default function Home() {
   const [changes, setChanges] = useState(0)
   const wanted = `${week}/${changes}/${gen.completedAt}`
   const [loaded, setLoaded] = useState('')
-  const loading = loaded !== wanted   // true as soon as the week changes, so no button acts on another week's plan
+  const [unreachable, setUnreachable] = useState(false)
+  const loading = !loaded.startsWith(`${week}/`)   // true as soon as the week changes, so no button acts on another week's plan
+  const reloading = loaded !== wanted   // the same week again: it stays where it is, and its buttons wait
 
   useEffect(() => {
     let ignore = false   // set when something else is wanted, so that a late answer doesn't replace it
     async function load() {
-      const p = await api.planByWeek(week).catch(() => undefined)
+      let noAnswer = false
+      const p = await api.planByWeek(week).catch((e) => { noAnswer = isUnreachable(e); return undefined })
       const r = p ? await api.planRevisions(p.id).catch(() => []) : []
       const e = p ? [] : await api.earlierWeeks(week).catch(() => [])
       const g = await api.guestsAtDinner(week, iso(addDays(parseIso(week), 6))).catch(() => [])
       if (ignore) return
-      setPlan(p); setRevisions(r); setEarlier(e); setCompany(g); setLoaded(wanted)   // together, so the page never mixes two weeks
+      setPlan(p); setRevisions(r); setEarlier(e); setCompany(g); setUnreachable(noAnswer); setLoaded(wanted)   // together, so the page never mixes two weeks
     }
     load()
     return () => { ignore = true }
@@ -90,11 +96,13 @@ export default function Home() {
 
   return (
     <Page title={title} subtitle={weekRange(week)}
-      actions={!loading && plan && <PrintActions printPath={`/print/plan/${plan.id}`} onPdf={() => api.planPdf(plan.id)} label="meal plan" />}>
+      actions={!reloading && plan && <PrintActions printPath={`/print/plan/${plan.id}`} onPdf={() => api.planPdf(plan.id)} label="meal plan" />}>
       <WeekBar week={week} onChange={setWeek} />
 
       {loading ? (
         <Note>Loading…</Note>
+      ) : unreachable ? (
+        <NoConnection onTryAgain={() => setChanges((n) => n + 1)}>Without one, only your grocery list works.</NoConnection>
       ) : !plan ? (
         <div className="card space-y-4 p-6 text-center">
           <div>
@@ -124,9 +132,9 @@ export default function Home() {
           <PlanSummary plan={plan} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {Array.from({ length: 7 }, (_, i) => iso(addDays(parseIso(week), i))).map((date) => (
-              <DayCard key={date} date={date} entries={plan.entries.filter((e) => e.date === date)} busy={busy}
+              <DayCard key={date} date={date} entries={plan.entries.filter((e) => e.date === date)} busy={busy || reloading} working={gen.active}
                 guests={company.find((c) => c.date === date)?.names ?? []}
-                diningOut={(plan.diningOutDates ?? []).includes(date)} onDiningOut={(on) => toggleDiningOut(date, on)} />
+                diningOut={(plan.diningOutDates ?? []).includes(date)} onDiningOut={(on) => toggleDiningOut(date, on)} onChange={() => setChanging(date)} />
             ))}
           </div>
 
@@ -174,7 +182,7 @@ export default function Home() {
                 </button>
               </div>
             </details>
-            <button type="button" onClick={remove} disabled={busy || gen.active} className="block min-h-12 w-full px-4 text-left text-red disabled:opacity-40">
+            <button type="button" onClick={remove} disabled={busy || reloading || gen.active} className="block min-h-12 w-full px-4 text-left text-red disabled:opacity-40">
               Delete Week &amp; Start Over
             </button>
           </div>
@@ -182,6 +190,10 @@ export default function Home() {
       )}
 
       <UseUp plans={loaded} />
+
+      {changing && plan && !loading && (
+        <ChangeDay key={changing} plan={plan} date={changing} onClose={() => setChanging('')} onDone={() => { setChanging(''); setChanges((n) => n + 1) }} />
+      )}
 
       {repeating && (
         <RepeatWeek week={week} weeks={earlier} onTaken={() => setChanges((n) => n + 1)} onClose={() => setRepeating(false)}
@@ -218,8 +230,8 @@ function entryMeta(e: PlanEntry) {
   return [e.slot === 'Dinner' && e.isEasyNight && 'Easy night', e.isLeftover ? 'Leftovers' : e.recipe && totalMins(e.recipe) > 0 && fmtMins(totalMins(e.recipe))].filter(Boolean).join(' · ')
 }
 
-function DayCard({ date, entries, guests, diningOut, busy, onDiningOut }: {
-  date: string; entries: PlanEntry[]; guests: string[]; diningOut: boolean; busy: boolean; onDiningOut: (on: boolean) => void
+function DayCard({ date, entries, guests, diningOut, busy, working, onDiningOut, onChange }: {
+  date: string; entries: PlanEntry[]; guests: string[]; diningOut: boolean; busy: boolean; working: boolean; onDiningOut: (on: boolean) => void; onChange: () => void
 }) {
   const label = dayLabel(date)
   const today = date === iso(new Date())
@@ -261,10 +273,18 @@ function DayCard({ date, entries, guests, diningOut, busy, onDiningOut }: {
           <Icon name="right" className="size-4 text-secondary" />
         </Link>
       ))}
-      <button type="button" onClick={() => onDiningOut(!diningOut)} disabled={busy} aria-label={`${diningOut ? 'Plan This Day Instead' : 'Mark as Dining Out'}, ${label}`}
-        className="block min-h-11 w-full px-4 text-left text-subhead text-tint disabled:opacity-40 print:hidden">
-        {diningOut ? 'Plan This Day Instead' : 'Mark as Dining Out'}
-      </button>
+      <div className="flex divide-x divide-line text-subhead print:hidden">
+        {!diningOut && (
+          <button type="button" onClick={onChange} disabled={busy || working /* a tweak replaces all meals when it is done */} aria-label={`${meals.length > 0 ? 'Change Meals' : 'Add a Meal'}, ${label}`}
+            className="min-h-11 flex-1 px-4 text-left text-tint disabled:opacity-40">
+            {meals.length > 0 ? 'Change Meals' : 'Add a Meal'}
+          </button>
+        )}
+        <button type="button" onClick={() => onDiningOut(!diningOut)} disabled={busy} aria-label={`${diningOut ? 'Plan This Day Instead' : 'Mark as Dining Out'}, ${label}`}
+          className="min-h-11 flex-1 px-4 text-left text-tint disabled:opacity-40">
+          {diningOut ? 'Plan This Day Instead' : 'Mark as Dining Out'}
+        </button>
+      </div>
     </article>
   )
 }

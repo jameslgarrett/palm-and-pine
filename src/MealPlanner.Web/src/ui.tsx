@@ -44,6 +44,19 @@ export function Note({ children }: { children: ReactNode }) {
   return <p className="px-4 py-8 text-center text-secondary">{children}</p>
 }
 
+/** The server didn't answer. `children` says what that means here. */
+export function NoConnection({ onTryAgain, children }: { onTryAgain: () => void; children: ReactNode }) {
+  return (
+    <div className="card space-y-4 p-6 text-center">
+      <div>
+        <h2 className="text-title font-bold">No Connection</h2>
+        <p className="text-subhead text-secondary">{children}</p>
+      </div>
+      <button type="button" onClick={onTryAgain} className="btn bg-fill px-5 text-tint">Try Again</button>
+    </div>
+  )
+}
+
 /** A page's loading or "nothing here" state, with its title kept in place. */
 export function Placeholder({ title, children }: { title: string; children: ReactNode }) {
   return <Page title={title}><Note>{children}</Note></Page>

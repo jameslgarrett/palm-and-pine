@@ -81,6 +81,117 @@ public sealed class ShoppingWebTests(MealPlannerApp app)
         await Assertions.Expect(robin.GetByText("No connection.")).ToHaveCountAsync(0);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // nothing fails, and nothing comes either
+    public async Task The_app_opens_without_reception_and_sends_what_was_ticked_off_later(bool aBitOfSignal)
+    {
+        var store = aBitOfSignal ? PhoneSignal.Reception.Weak : PhoneSignal.Reception.None;
+        await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
+        await using var signal = new PhoneSignal(app.WebUrl);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var phone = await SignInAtAsync(browser, signal.Url, trip.RobinsEmail);
+        await ReadyForStoreAsync(phone);   // at home. Nobody opened Groceries yet
+        await phone.CloseAsync();
+        await trip.GotAsync(trip.Demo, "Rice");   // on the way, so this phone doesn't know
+
+        signal.Becomes(store);
+        phone = await phone.Context.NewPageAsync();
+        await phone.GotoAsync("/");
+        await Assertions.Expect(phone.GetByRole(AriaRole.Alert)).ToContainTextAsync("Your grocery list is on this device.", new() { Timeout = 25_000 });
+        if (store == PhoneSignal.Reception.None) await Assertions.Expect(phone.GetByRole(AriaRole.Heading, new() { Name = "No Connection" })).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(phone, $"no-signal-1-app-opens-{store}");
+        await phone.GetByRole(AriaRole.Link, new() { Name = "grocery list" }).ClickAsync();
+        await Assertions.Expect(phone.GetByRole(AriaRole.Status)).ToContainTextAsync("No connection. This is the list from ", new() { Timeout = 25_000 });
+        await Browser.SaveStepAsync(phone, $"no-signal-2-list-{store}");
+        await Item(phone, "Milk").GetByRole(AriaRole.Checkbox).CheckAsync();
+        await Item(phone, "Feta").GetByRole(AriaRole.Checkbox).CheckAsync();
+        await phone.GetByRole(AriaRole.Button, new() { Name = "I’ll get it: Lettuce" }).ClickAsync();
+        await Assertions.Expect(phone.GetByRole(AriaRole.Status)).ToHaveTextAsync("No connection. 3 changes will be sent later.");
+        await phone.CloseAsync();
+
+        // The app was closed, and there is still no reception.
+        phone = await phone.Context.NewPageAsync();
+        await phone.GotoAsync("/groceries");
+        await Assertions.Expect(Item(phone, "Milk")).ToContainTextAsync("You got it", new() { Timeout = 25_000 });
+        await Item(phone, "Feta").GetByRole(AriaRole.Checkbox).UncheckAsync();   // back on the shelf
+        await Assertions.Expect(phone.GetByRole(AriaRole.Status)).ToHaveTextAsync("No connection. 4 changes will be sent later.", new() { Timeout = 25_000 });
+        await Browser.SaveStepAsync(phone, $"no-signal-3-opened-again-{store}");
+        Assert.False((await trip.ItemsAsync(trip.Demo))["Milk"].GetProperty("alreadyHave").GetBoolean());
+
+        signal.Becomes(PhoneSignal.Reception.Good);
+        await Assertions.Expect(phone.GetByText("4 to buy")).ToHaveCountAsync(0);
+        await Assertions.Expect(phone.GetByText("5 to buy · 2 in the cart")).ToBeVisibleAsync(new() { Timeout = 25_000 });   // with the rice
+        await Assertions.Expect(phone.GetByText("No connection.")).ToHaveCountAsync(0, new() { Timeout = 25_000 });
+        await Assertions.Expect(phone.GetByRole(AriaRole.Button, new() { Name = "Account menu" })).ToHaveAttributeAsync("title", trip.RobinsEmail);
+        await Browser.SaveStepAsync(phone, $"no-signal-4-all-sent-{store}");
+        for (var tries = 0; tries < 50 && await UnsentAsync() != "[]"; tries++) await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.Equal("[]", await UnsentAsync());
+        var items = await trip.ItemsAsync(trip.Demo);
+        Assert.Equal("Robin", items["Milk"].GetProperty("gotBy").GetProperty("name").GetString());
+        Assert.False(items["Feta"].GetProperty("alreadyHave").GetBoolean());
+        Assert.Equal("Robin", items["Lettuce"].GetProperty("claimedBy").GetProperty("name").GetString());
+
+        Task<string> UnsentAsync() => phone.EvaluateAsync<string>("localStorage.unsentGroceries");
+    }
+
+    /// <summary>On a phone, somebody closes the app right after the last tick, and next opens it at home on another page.</summary>
+    [Fact]
+    public async Task What_waited_is_sent_as_soon_as_the_app_is_open_again_on_any_page()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
+        await using var signal = new PhoneSignal(app.WebUrl);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var phone = await SignInAtAsync(browser, signal.Url, trip.RobinsEmail);
+        await phone.GetByRole(AriaRole.Link, new() { Name = "Groceries", Exact = true }).ClickAsync();
+        await Assertions.Expect(Item(phone, "Milk")).ToBeVisibleAsync();
+        signal.Becomes(PhoneSignal.Reception.None);
+        await Item(phone, "Milk").GetByRole(AriaRole.Checkbox).CheckAsync();
+        await Assertions.Expect(phone.GetByRole(AriaRole.Status)).ToHaveTextAsync("No connection. 1 change will be sent later.");
+        await phone.CloseAsync();
+
+        signal.Becomes(PhoneSignal.Reception.Good);
+        phone = await phone.Context.NewPageAsync();
+        await phone.GotoAsync("/recipes");
+        for (var tries = 0; tries < 50 && !await HasMilkAsync(); tries++) await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.True(await HasMilkAsync());
+
+        // The next person who signs in on this phone doesn't get to see any of it.
+        Assert.NotNull(await phone.EvaluateAsync<string?>("localStorage.groceryLists"));
+        await phone.GetByRole(AriaRole.Button, new() { Name = "Account menu" }).ClickAsync();
+        await phone.GetByRole(AriaRole.Button, new() { Name = "Sign Out" }).ClickAsync();
+        await phone.GetByLabel("Password").WaitForAsync();
+        Assert.Null(await phone.EvaluateAsync<string?>("localStorage.groceryLists"));
+        Assert.Null(await phone.EvaluateAsync<string?>("localStorage.unsentGroceries"));
+
+        async Task<bool> HasMilkAsync() => (await trip.ItemsAsync(trip.Demo))["Milk"].GetProperty("alreadyHave").GetBoolean();
+    }
+
+    [Fact]
+    public async Task The_copy_on_the_phone_is_only_used_when_the_server_does_not_answer_and_has_no_data_in_it()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
+        await using var signal = new PhoneSignal(app.WebUrl);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var phone = await SignInAtAsync(browser, signal.Url, trip.RobinsEmail);
+        await ReadyForStoreAsync(phone);
+        await phone.GotoAsync("/groceries");
+        await Assertions.Expect(Item(phone, "Milk")).ToBeVisibleAsync();
+        var kept = await phone.EvaluateAsync<string[]>("async () => (await (await caches.open('app')).keys()).map((file) => new URL(file.url).pathname)");
+        Assert.Contains("/", kept);
+        Assert.Contains("/src/GroceryList.tsx", kept);
+        Assert.DoesNotContain(kept, path => path.StartsWith("/api") || path.StartsWith("/auth") || path == "/groceries");
+
+        // An old copy, as after an update of the app.
+        await phone.EvaluateAsync("async () => (await caches.open('app')).put('/', new Response('<h1>Old Version</h1>', { headers: { 'Content-Type': 'text/html' } }))");
+        await phone.ReloadAsync();
+        await Assertions.Expect(Item(phone, "Milk")).ToBeVisibleAsync();
+        await Assertions.Expect(phone.GetByText("Old Version")).ToHaveCountAsync(0);
+    }
+
     [Fact]
     public async Task Getting_what_somebody_else_just_got_is_pointed_out()
     {
@@ -294,6 +405,22 @@ public sealed class ShoppingWebTests(MealPlannerApp app)
         await Browser.SaveWholePageAsync(demo, "shop-alone-1-only-ticks");
         await demo.GetByRole(AriaRole.Link, new() { Name = "Invite them" }).ClickAsync();
         await Assertions.Expect(demo.GetByRole(AriaRole.Heading, new() { Name = "Family Members" })).ToBeVisibleAsync();
+    }
+
+    private static async Task<IPage> SignInAtAsync(IBrowser browser, string address, string email)
+    {
+        var page = await Browser.NewPageAsync(browser, address);
+        await page.GotoAsync("/");
+        await Browser.SignInAsync(page, email, MealPlannerApp.NewAccountPassword);
+        return page;
+    }
+
+    /// <summary>Nobody waits for this on a real phone: it takes about a second after the app was opened.</summary>
+    private static async Task ReadyForStoreAsync(IPage page)
+    {
+        const string ready = "async () => !!localStorage.groceryLists && !!(await (await caches.open('app')).match('/src/GroceryList.tsx'))";
+        for (var tries = 0; tries < 50 && !await page.EvaluateAsync<bool>(ready); tries++) await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.True(await page.EvaluateAsync<bool>(ready));
     }
 
     private async Task<IPage> OpenGroceriesAsync(IBrowser browser, string? email = null)

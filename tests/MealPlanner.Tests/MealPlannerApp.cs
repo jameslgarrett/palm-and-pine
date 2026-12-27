@@ -86,7 +86,8 @@ public sealed class MealPlannerApp : IAsyncLifetime
             .WithEnvironment("Ordering__Enabled", "false")
             .WithEnvironment("RecipePages__TestSite", RecipeSite.HostAndPort)   // the one private address it may read
             .WithEnvironment("Backblaze__EncryptAtRest", "false")   // the one thing its stand-in can't do
-            .WithEnvironment("Kitchen__TimeZone", "UTC");   // the same "today" as the sample plan and the test browser
+            .WithEnvironment("Kitchen__TimeZone", "UTC")   // the same "today" as the sample plan and the test browser
+            .WithEnvironment("Reminders__LookEverySeconds", "1");   // instead of once a minute
         builder.CreateResourceBuilder<IResourceWithEnvironment>("mcp")   // it reads calendars, too
             .WithEnvironment("RecipePages__TestSite", RecipeSite.HostAndPort).WithEnvironment("Kitchen__TimeZone", "UTC");
 

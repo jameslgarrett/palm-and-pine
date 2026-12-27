@@ -33,7 +33,8 @@ again. If it keeps happening, tell the person who runs Palm & Pine for you: [the
 2. Tap a recipe. For dinners, the next day is selected for you.
 3. Tap **Create Plan**.
 
-Filter by protein, total time, or a family member's favorites.
+Search by name or ingredient, or filter by protein, total time, a family member's favorites, or the food to
+[use up first](recipes.md#find-a-recipe).
 
 ### Repeat a week
 
@@ -43,7 +44,7 @@ Filter by protein, total time, or a family member's favorites.
 the same days. The [grocery list](groceries.md#how-much-is-bought) buys for the people who are home this time. The days you
 ate out then stay empty, and that week's last-minute items don't come along.
 
-It doesn't look at your calendar. If an evening is busy now, swap that dinner.
+It doesn't look at your calendar. If an evening is busy now, [move or swap](#adjust-it) that dinner.
 
 ### Use up what's left
 
@@ -60,16 +61,25 @@ like. The list belongs to the household and stays until the food is used:
   some other way.
 - **The grocery list says what you have:** "You have half at home". The item stays on the list, because only you can tell
   whether that is enough. If it is, [check it off](groceries.md#check-off-and-order).
+- **Find Recipes With This Food** shows [your recipes that use it](recipes.md#find-a-recipe).
 
 The app goes by the name. "Chicken thighs" is found in a recipe with "boneless skinless chicken thighs", but "Milk" isn't
 found in "coconut milk". If a meal uses something and the list doesn't notice, remove the item yourself.
 
 ## Adjust it
 
-<img src="images/this-week.jpg" width="260" alt="This Week with a card per day and Mark as Dining Out under each">
+<img src="images/this-week.jpg" width="260" alt="This Week with a card per day, and Change Meals and Mark as Dining Out under each"> <img src="images/change-day.jpg" width="260" alt="Tuesday with its dinner, which can be moved, swapped or removed, and Add a Meal below it"> <img src="images/move-meal.jpg" width="260" alt="The days a dinner can move to, with the meal it trades places with and where its leftovers go">
 
 - **Change something in your own words.** Under **Tweak This Plan**, write "Swap Tuesday for chicken". Claude changes only
   that, and the conversation stays with the plan. It knows your favorites here too: "One of Robin's favorites on Friday".
+- **Change a day by hand, without AI.** Tap **Change Meals** on it, or **Add a Meal** on an empty day:
+  - **Move** lists the other days of the week. A free day gets the meal. If there is a meal at that time of day already, the two
+    trade places. This also helps when you didn't get to cook something: move it to a later day.
+  - **Swap** puts another recipe in its place, and **Remove** takes the meal off the plan.
+  - **Breakfast**, **Lunch** or **Dinner** under **Add a Meal** adds one, from your recipes or as **leftovers of** something you
+    cook earlier that week.
+- **Leftovers go along with their dinner,** the same number of days. **Move** says so for each day before you choose it. If they
+  have no place any more, or would come before their dinner, it says that they come off the plan.
 - **Eating out?** Tap **Mark as Dining Out** on the day. Its meals are removed, and **Plan This Day Instead** opens the
   day again, without the old meals.
 - **Start over.** **Re-plan This Week from Scratch** asks Claude for a new plan and keeps the week's
@@ -82,8 +92,8 @@ The [grocery list](groceries.md) follows every change by itself.
 
 <img src="images/meals.jpg" width="260" alt="Meals: each day with who is home and a Swap button per meal"> <img src="images/swap-meal.jpg" width="260" alt="Choosing a replacement recipe for a meal">
 
-**Meals** (`/review`) lists the plan for the latest week you have planned, with who is away each day. **Swap** replaces one meal with another recipe
-from your library, without AI.
+**Meals** (`/review`) lists the plan for the latest week you have planned, with who is away each day. **Swap** is here
+too: it replaces one meal with another recipe from your library, without AI.
 
 A new plan is a draft. **Send to Household for Review** marks it as in review, and after 24 hours it becomes final. Everyone
 else in the household who turned on [notifications](household.md#notifications) hears about it on their phone.

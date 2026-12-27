@@ -1,17 +1,17 @@
 import { useState, useSyncExternalStore } from 'react'
 import { api, HttpError, type Shopper, type ShoppingItem, type ShoppingList, type ShoppingStore } from './api'
+import { dropChange, dropList, keepChange, keepList, keptList, plansWithUnsent, unsentChanges, type Change, type ListPlan } from './keptGroceries'
 import { signInEvents } from './signIn'
 
 // A week's grocery list while people shop for it. What this person does shows at once and is sent in the background. What
-// others do arrives by itself. Stores have bad reception, so what could not be sent waits here and is sent later.
-
-/** Something this person did that the server may not know yet. */
-type Change = { lineIds: string[] } & ({ got: boolean } | { claimed: boolean; takeOver: boolean } | { removed: boolean })
+// others do arrives by itself. Stores have bad reception, so what could not be sent waits here and is sent later, also when the
+// app was closed in the meantime.
 
 type State = {
   list?: ShoppingList      // the latest from the server
   unsent: Change[]
   connected: boolean
+  seenAt?: number          // while all we have is what this phone kept: when it was last up to date
   news: string             // a short message, for a few seconds
   gone: boolean            // the plan was deleted, or this person left the household
 }
@@ -25,9 +25,11 @@ const WARNING_MS = 10_000
 const YOU: Shopper = { name: '', you: true }
 export const itemsIn = (stores?: ShoppingStore[]) => stores?.flatMap((s) => s.categories.flatMap((c) => c.items)) ?? []
 
+type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never
+
 class Groceries {
   readonly planId: string
-  state: State = { unsent: [], connected: true, news: '', gone: false }
+  state: State
   private listeners = new Set<() => void>()
   private connection?: AbortController
   private watching = false
@@ -36,7 +38,11 @@ class Groceries {
   private newsTimer?: number
   private warning = false      // the news is about something to put right, so smaller news must not take its place
 
-  constructor(planId: string) { this.planId = planId }
+  constructor(planId: string) {
+    this.planId = planId
+    const kept = keptList(planId)
+    this.state = { list: kept?.list, seenAt: kept?.seenAt, unsent: unsentChanges(planId), connected: true, news: '', gone: false }
+  }
 
   snapshot = () => this.state
 
@@ -49,6 +55,7 @@ class Groceries {
       if (this.state.news) this.showNews()
     }
     void this.watch()
+    void this.send()
     return () => {
       this.listeners.delete(listener)
       if (this.listeners.size) return
@@ -91,13 +98,15 @@ class Groceries {
     this.newsTimer = window.setTimeout(() => { this.warning = false; this.set({ news: '' }) }, this.warning ? WARNING_MS : NEWS_MS)
   }
 
-  private change(change: Change) {
+  private change(done: WithoutId<Change>) {
+    const change: Change = { ...done, id: `${Date.now()}-${Math.random()}` }
+    keepChange(this.planId, change)
     this.set({ unsent: [...this.state.unsent, change] })
     void this.send()
   }
 
   /** One after another and in order, so the last thing somebody did is also the last thing the server hears. */
-  private async send() {
+  async send() {
     if (this.sending) return
     this.sending = true
     while (this.state.unsent.length) {
@@ -107,14 +116,15 @@ class Groceries {
           ? await api.setGot(this.planId, change.lineIds[0], change.got)
           : 'removed' in change ? await api.setRemoved(this.planId, change.lineIds[0], change.removed)
           : await api.setClaims(this.planId, change.lineIds, change.claimed, change.takeOver)
-        this.set({ unsent: this.state.unsent.slice(1), connected: true })
+        this.sent(change)
+        this.set({ connected: true })
         this.accept(list)
         this.reportConflict(change)
       } catch (e) {
         if (e instanceof HttpError && e.status < 500) {
           const { grouped = [], removed = [] } = this.state.list ?? {}
           const name = itemsIn([...grouped, ...removed]).find((i) => i.id === change.lineIds[0])?.name ?? 'That item'
-          this.set({ unsent: this.state.unsent.slice(1) })
+          this.sent(change)
           this.say(`${name} is no longer on the list.`, true)
           await this.load().catch(() => {})
         } else {
@@ -124,6 +134,11 @@ class Groceries {
       }
     }
     this.sending = false
+  }
+
+  private sent(change: Change) {
+    dropChange(change.id)
+    this.set({ unsent: this.state.unsent.filter((c) => c !== change) })
   }
 
   forget() { this.set({ unsent: [] }) }
@@ -143,7 +158,8 @@ class Groceries {
   accept(list: ShoppingList) {
     const before = this.state.list
     if (before && list.readAt < before.readAt) return
-    this.set({ list })
+    this.set({ list, seenAt: undefined })
+    this.keep()
     if (!before) return
     const had = new Set(itemsIn(before.grouped).filter((i) => i.alreadyHave).map((i) => i.id))
     const mine = new Set(this.state.unsent.flatMap((c) => c.lineIds))
@@ -156,6 +172,10 @@ class Groceries {
     // Somebody who said that they would get it may be looking for it right now.
     if (gone.length) this.say(`${gone[0].removedBy!.name} removed ${gone.length === 1 ? gone[0].name : `${gone.length} items`}`, gone.some((i) => i.claimedBy?.you))
   }
+
+  /** For the plan's week, which only the page knows. */
+  weekStart?: string
+  private keep() { if (this.weekStart && this.state.list) keepList({ id: this.planId, weekStart: this.weekStart }, this.state.list) }
 
   private get onScreen() { return this.listeners.size > 0 && document.visibilityState === 'visible' && !this.state.gone }
 
@@ -172,6 +192,7 @@ class Groceries {
           silence = window.setTimeout(() => connection.abort('silent'), SILENCE_MS)
           if (!this.state.connected) { this.set({ connected: true }); this.wake() }
           if (event.type === 'list') this.accept(JSON.parse(event.data))
+          else this.keep()   // still up to date
         }
       } catch (e) {
         if (e instanceof HttpError && (e.status === 403 || e.status === 404)) this.leave()
@@ -184,7 +205,9 @@ class Groceries {
 
   private leave() {
     all.delete(this.planId)
-    this.set({ gone: true })
+    dropList(this.planId)
+    for (const change of this.state.unsent) dropChange(change.id)
+    this.set({ gone: true, unsent: [] })
   }
 
   // ---- The connection ----
@@ -219,11 +242,24 @@ const all = new Map<string, Groceries>()
 // The next person to sign in on this phone may be somebody else.
 signInEvents.addEventListener('ended', () => { for (const groceries of all.values()) groceries.forget(); all.clear() })
 
+function groceriesOf(planId: string, weekStart?: string) {
+  const groceries = all.get(planId) ?? new Groceries(planId)
+  groceries.weekStart ??= weekStart
+  all.set(planId, groceries)
+  return groceries
+}
+
+/** Gets ready for the store while there is a connection: sends what waited, and keeps the latest list on this phone. */
+export async function prepareForStore() {
+  for (const planId of plansWithUnsent()) void groceriesOf(planId).send()
+  const plan = await api.currentPlan()
+  if (plan) groceriesOf(plan.id, plan.weekStart).accept(await api.shoppingList(plan.id))
+}
+
 /** The list of this plan with everything this person did, whether it was sent or not. `first` is the list to start with. */
-export function useGroceries(planId: string, first?: ShoppingList) {
+export function useGroceries(plan: ListPlan, first?: ShoppingList) {
   const [groceries] = useState(() => {
-    const known = all.get(planId) ?? new Groceries(planId)
-    all.set(planId, known)
+    const known = groceriesOf(plan.id, plan.weekStart)
     if (first) known.accept(first)
     return known
   })

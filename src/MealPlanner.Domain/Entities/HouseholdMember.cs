@@ -19,6 +19,12 @@ public sealed class HouseholdMember : TenantEntity
     /// <summary>What they say about what they drink, as in "Dry reds, no gin".</summary>
     public string DrinkNotes { get; set; } = "";
 
+    // What their phone reminds them of before dinner. Each person chooses for themselves; see DinnerReminder.
+    public StartReminder StartReminder { get; set; }
+    public int StartReminderMinutes { get; set; } = 30;          // before it is time to start
+    public bool ThawReminder { get; set; }                       // to take the meat out of the freezer
+    public TimeOnly ThawReminderTime { get; set; } = new(19, 0);  // the evening before
+
     public List<MemberAwayDay> AwayDays { get; set; } = [];
 }
 
