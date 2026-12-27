@@ -130,6 +130,8 @@ Tap **By Aisle** to walk through the store once, without going back. The first t
 3. Type the aisle next to the item. Leave out what you don't know.
 4. Tap **Save Aisles**.
 
+**Faster with a photo:** show Claude Desktop the signs above the aisles, and it [fills in many at once](claude-desktop.md#the-aisles-of-a-store).
+
 **You do this once for each item.** Every later list has its aisle, for everyone in your household, also when a recipe calls it
 something else. When the store moves something, type the new aisle. To forget one, empty its field.
 

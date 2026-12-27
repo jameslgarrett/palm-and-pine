@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MealPlanner.Domain.Seeding;
+using ModelContextProtocol.Protocol;
 using Store = MealPlanner.Tests.StoreListTests.Store;
 
 namespace MealPlanner.Tests;
@@ -34,6 +36,51 @@ public sealed class AisleTests(MealPlannerApp app)
         (await trip.Demo.DeleteAsync($"/api/plans/{plan}", Ct)).EnsureSuccessStatusCode();
         await RecipeEditingTests.DeleteAsync(trip.Demo, sauce);
         await SetAsync(trip, ("Milk", null), ("Rice", null));
+    }
+
+    [Fact]
+    public async Task Claude_saves_many_aisles_at_once_from_what_somebody_tells_or_shows_it()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        await using var ours = await StoreListTests.SaveAsync(alex, new Store("Corner Shop"), new Store("Farm Stand"));
+        await using var claude = await McpTests.ConnectAsync(app, alex);
+        await ApiTests.GroceriesAsync(alex, seeded.PlanId);   // chicken thighs, lemons, black beans and an onion
+
+        var before = await McpTests.CallAsync(claude, "get_aisles", new() { ["store"] = "corner shop" });
+        Assert.Equal("""[{"store":"Corner Shop","aisles":[],"withoutAisle":[{"item":"Black beans","department":"Pantry"},{"item":"Chicken thighs","department":"Meat \u0026 Deli"},{"item":"Lemons","department":"Produce"},{"item":"Onion","department":"Produce"}]}]""",
+            before.GetRawText());
+
+        var saved = await SaveAsync("Corner Shop", ("Black beans", "aisle 12"), ("Chicken thighs", "Back wall"), ("Onions", "Produce"), ("Oat milk", "3"));   // which isn't on a list yet
+        Assert.Equal((4, 0), (saved.GetProperty("saved").GetInt32(), saved.GetProperty("forgotten").GetInt32()));
+        Assert.Equal("""{"store":"Corner Shop","aisles":[{"aisle":"Aisle 3","items":["oat milk"]},{"aisle":"Aisle 12","items":["black bean"]},{"aisle":"Back wall","items":["chicken thigh"]},{"aisle":"Produce","items":["onion"]}],"withoutAisle":[]}""",
+            saved.GetProperty("stores")[0].GetRawText());   // the lemons are in the department that the onion named
+
+        // The list in the app has them, and so does the one that Claude reads.
+        Assert.Equal(["Black beans: Aisle 12, 1", "Chicken thighs: Back wall, 2", "Lemons: Produce, 3", "Onion: Produce, 3"], await AislesAsync(alex, seeded.PlanId));
+        var reviewed = await McpTests.CallAsync(claude, "review_grocery_list", new() { ["planId"] = seeded.PlanId });
+        Assert.Equal(["Lemons: Produce", "Onion: Produce", "Chicken thighs: Back wall", "Black beans: Aisle 12"], reviewed.GetProperty("grouped")[0].GetProperty("categories").EnumerateArray()
+            .SelectMany(c => c.GetProperty("items").EnumerateArray()).Select(i => $"{i.GetProperty("name").GetString()}: {i.GetProperty("aisle").GetString()}"));
+
+        // What is not named stays. An empty aisle is forgotten.
+        Assert.Equal(1, (await SaveAsync("Corner Shop", ("black beans", ""))).GetProperty("forgotten").GetInt32());
+        Assert.Equal(["Chicken thighs: Back wall, 1", "Lemons: Produce, 2", "Onion: Produce, 2"], await AislesAsync(alex, seeded.PlanId));
+
+        // A mistake says what is wrong, and saves nothing of the rest.
+        Assert.Contains("It has Corner Shop, Farm Stand.", await RefusedAsync("Nowhere", ("Rice", "1")));
+        Assert.Contains("two aisles: 1 and 2", await RefusedAsync("Corner Shop", ("Rice", "1"), ("rice", "2")));
+        Assert.Contains("up to 30 characters", await RefusedAsync("Corner Shop", ("Rice", "1"), ("Beans", new string('x', 31))));
+        Assert.DoesNotContain("rice", (await McpTests.CallAsync(claude, "get_aisles", [])).GetRawText());
+
+        Task<JsonElement> SaveAsync(string store, params (string Item, string Aisle)[] aisles) => McpTests.CallAsync(claude, "save_aisles", Arguments(store, aisles));
+        async Task<string> RefusedAsync(string store, params (string Item, string Aisle)[] aisles)
+        {
+            var answer = await claude.CallToolAsync("save_aisles", Arguments(store, aisles), cancellationToken: Ct);
+            Assert.True(answer.IsError);
+            return string.Concat(answer.Content.OfType<TextContentBlock>().Select(c => c.Text));
+        }
+        static Dictionary<string, object?> Arguments(string store, (string Item, string Aisle)[] aisles) =>
+            new() { ["store"] = store, ["aisles"] = aisles.Select(a => new { item = a.Item, aisle = a.Aisle }) };
     }
 
     [Fact]

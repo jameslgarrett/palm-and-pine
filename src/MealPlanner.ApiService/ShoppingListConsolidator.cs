@@ -164,8 +164,7 @@ public static partial class ShoppingListConsolidator
         return (onList, left.FindAll(l => !stays(l)));
     }
 
-    /// <summary>The name of every item that was sent as a photo, whatever is in it.</summary>
-    public const string Photo = "(photo)";
+    public const string Photo = NeededItem.Photo;
 
     private static bool IsSameThing(ShoppingListLine a, ShoppingListLine b) => GroceryName.IsSameThing(a.Name, b.Name);
 

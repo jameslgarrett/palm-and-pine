@@ -106,7 +106,7 @@ public static partial class KitchenEndpoints
             var list = planId is { } pid ? await WeekShoppingList.GetOrBuildAsync(db, pid, rebuild: false) : null;
             var atHome = await db.AtHomeAsync(planId ?? Guid.Empty, KitchenClock.Today(cfg[KitchenClock.Setting]), ct);
             var stores = await db.StoreMapAsync(ct);
-            var toBuy = stores.ByStore((list?.lines ?? []).Where(l => !l.AlreadyHave)).SelectMany(stores.ByDepartment).SelectMany(d => d.OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase));
+            var toBuy = stores.ByStore((list?.lines ?? []).Where(l => !l.AlreadyHave)).SelectMany(stores.ByDepartment).SelectMany(d => d);
             var lines = toBuy.Select(l =>
                 string.Join(", ", new[] { l.Amount, atHome(l.Name) is { } some ? $"{some} at home" : null }.Where(about => !string.IsNullOrWhiteSpace(about))) is { Length: > 0 } about
                     ? $"{l.Name} ({about})" : l.Name);

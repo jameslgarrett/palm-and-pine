@@ -43,7 +43,8 @@ public static class PlanningPrompts
         4. REMINDER (do not skip): if householdNotes in that answer says anything about ordering, such as a rewards site to
            click through first or how early to order, tell the user now.
         5. Use the Playwright MCP tools to build a cart from the remaining items, one store after another and only in stores that
-           sell online (store-brand unless name-brand is clearly better). For the others, give the user the list to take along.
+           sell online (store-brand unless name-brand is clearly better). For the others, give the user the list to take along,
+           sorted by aisle where the items have one.
         6. STOP before checkout — the user does the final "Place Order", after anything the notes ask for first. Remind them of it here.
         7. After they confirm, call record_order to log what was purchased. Pass the ids of the needed items that were
            bought as neededItemIds, or they come back on the next list.

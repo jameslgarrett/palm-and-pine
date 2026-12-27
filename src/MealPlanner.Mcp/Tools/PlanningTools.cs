@@ -128,7 +128,7 @@ public static class PlanningTools
         };
     }
 
-    [McpServerTool(Name = "review_grocery_list"), Description("Review the weekly GROCERY LIST for a plan: the built shopping list grouped by store, then by department in the order the household walks through that store. \"removed\" is what somebody took off the list. Use this for the 'review the list' step — separate from the meal plan. It is as it was when somebody last opened it in the app, so call build_shopping_list first if none exists or if the plan has changed since.")]
+    [McpServerTool(Name = "review_grocery_list"), Description("Review the weekly GROCERY LIST for a plan: the built shopping list grouped by store, then by department in the order the household walks through that store. \"aisle\" is where the household found an item in that store. \"removed\" is what somebody took off the list. Use this for the 'review the list' step — separate from the meal plan. It is as it was when somebody last opened it in the app, so call build_shopping_list first if none exists or if the plan has changed since.")]
     public static async Task<object> ReviewGroceryList(AppDbContext db, [Description("Meal plan id (GUID)")] Guid planId)
     {
         var list = await db.ShoppingLists.AsNoTracking()
@@ -147,7 +147,7 @@ public static class PlanningTools
                     .Select(cg => new
                     {
                         category = cg.Key.ToString(),
-                        items = cg.Select(l => new { l.Name, l.Amount, storeBrand = l.IsStoreBrand }).ToList(),
+                        items = cg.Select(l => new { l.Name, l.Amount, storeBrand = l.IsStoreBrand, aisle = stores.AisleOf(l)?.Label }).ToList(),
                     }).ToList(),
             }).ToList();
 
