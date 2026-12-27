@@ -116,7 +116,7 @@ waits there. It is sent the next time you open the app with a connection, on any
 - **There is nothing to prepare.** The phone gets the latest list each time you open the app at home. Without a connection
   the page says from when its list is.
 - **Only the grocery list works without a connection,** for up to four weeks that you looked at. Last-minute items can be added
-  once you are back online.
+  once you are back online. Other pages say **No Connection**, with a **Try Again** button.
 - **It needs an address that starts with `https://`.** Browsers keep a copy of an app only there, so set up
   [remote access](../remote-access.md) first. At the `.local` address of your home Wi-Fi, what you checked off is kept too, but
   the app doesn't open without a connection.

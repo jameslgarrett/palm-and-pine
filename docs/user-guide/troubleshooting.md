@@ -20,6 +20,7 @@
 | "Invalid email or password" on a new copy | Sign in as `admin@home.local` with the [password from the dashboard](getting-started.md#sign-in). It works until you change the email or password in the app |
 | "Could not reach the server" when signing in | Check that `apiservice` is healthy in the dashboard, then reload the page |
 | "Couldn't Load Your Account" | You are still signed in. The connection dropped, or the server was restarting. Tap **Try Again** |
+| A page says "No Connection" | Nothing is lost: the app couldn't ask what there is. Tap **Try Again**. If it stays, check that the computer that runs the app is on, and that this phone can reach it |
 | The sign-in page appears although you didn't sign out | Your sign-in could not be renewed, usually because you hadn't opened the app for two weeks. [Sign in again](getting-started.md#sign-in). Nothing is lost, and your household is still chosen |
 | "You're Not in a Household" | That account isn't a member of any household, or was removed from it. Ask a member to [invite you](household.md#let-someone-sign-in), or tap **Sign Out** and use the account that is |
 | "This invitation no longer works" | It was used, cancelled or replaced, or is more than 7 days old. Ask for [a new link](household.md#let-someone-sign-in) |

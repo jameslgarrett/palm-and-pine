@@ -151,6 +151,7 @@ These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations
 | `NutritionWebTests` | In Chrome, a person saves a recipe from its link with its nutrition, corrects it, sees it on the recipe and sorts by carbs. One tap fills it in for a recipe that was saved before |
 | `StoreWebTests` | In Chrome, a person chooses two stores and sees the list split by them, then moves an item, which the other phone shows at once |
 | `LateAnswerWebTests` | In Chrome, an answer that the server gave before a change, and that arrives after it, doesn't undo the change on screen. Nine pages are checked, among them the one that shows a Claude Desktop key only once |
+| `NoAnswerWebTests` | In Chrome, a page that gets no answer says that there is no connection, and shows everything after **Try Again**. It never says that there are no recipes, that a recipe was deleted, that everyone is home or that somebody has no access. A favorite never loses its heart, a planned meal never shows other amounts than the list bought, and a printed week is never missing a recipe |
 
 ## The guide is a test too
 
