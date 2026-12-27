@@ -92,7 +92,7 @@ too. The [grocery lists](groceries.md) change with it, except for weeks that are
 
 **Delete Recipe** is at the bottom of the form. It asks first, and it can't be undone. If plans use the recipe, the question
 lists those meals, and **Delete Recipe and 2 Meals** takes them off the plans as well. **Keep Recipe** changes nothing. To
-keep a day planned, swap in another recipe on [Meals](planning.md) first.
+keep a day planned, [swap in another recipe](planning.md#adjust-it) first.
 
 ## Cook it
 

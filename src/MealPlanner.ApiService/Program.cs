@@ -143,6 +143,7 @@ app.MapDrinks();
 
 // Adding, editing and deleting recipes.
 app.MapRepeatWeek();
+app.MapPlannedMeals();
 app.MapUseUp();
 app.MapRecipeEditing();
 app.MapRecipePhotos();

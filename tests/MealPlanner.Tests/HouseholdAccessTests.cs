@@ -296,6 +296,9 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("PUT", $"/api/plans/{d.Plan}/shopping-list/claims", new { lineIds = new[] { d.Line }, claimed = true, takeOver = true }),
         ("PUT", $"/api/plans/{d.Plan}/shopping-list/removed", new { lineId = d.Line, removed = true }),
         ("PUT", $"/api/plans/{d.Plan}/entries/{d.Entry}/recipe", new { recipeId = d.Recipe }),
+        ("GET", $"/api/plans/{d.Plan}/entries/{d.Entry}/days", null),
+        ("PUT", $"/api/plans/{d.Plan}/entries/{d.Entry}/day", new { date = "2033-01-04" }),
+        ("POST", $"/api/plans/{d.Plan}/entries", new { date = HouseholdData.Week, slot = "Breakfast", recipeId = d.Recipe }),
         ("POST", $"/api/plans/{d.Plan}/suggestions", new { type = "AddItem", text = "Changed" }),
         ("POST", $"/api/plans/{d.Plan}/submit-review", null),
         ("POST", $"/api/plans/{d.Plan}/finalize", null),
@@ -326,6 +329,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
 
         ("DELETE", "/api/kitchen-link", null),
         ("DELETE", $"/api/use-up/{d.Food}", null),
+        ("DELETE", $"/api/plans/{d.Plan}/entries/{d.Entry}", null),
         ("DELETE", $"/api/members/{d.Member}/invitation", null),
         ("DELETE", $"/api/guests/{d.Guest}/link", null),
         ("DELETE", $"/api/guests/{d.Guest}", null),

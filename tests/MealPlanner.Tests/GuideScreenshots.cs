@@ -123,6 +123,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Stop the 12 min timer") }).ClickAsync();
 
         await CaptureRecipeFormAsync(page);
+        await CaptureChangedDayAsync(page);
 
         await OpenAsync(page, "/review", "Meals");
         await SaveAsync(page, "meals");
@@ -484,6 +485,26 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await SaveAsync(page, "kitchen-tonight");
         await page.GotoAsync($"/kitchen/{token}/recipe/{recipe}");
         await SaveAsync(page, "kitchen-recipe");
+    }
+
+    /// <summary>Changing a day by hand, with leftovers that go along. The week is as it was afterwards.</summary>
+    private async Task CaptureChangedDayAsync(IPage page)
+    {
+        using var owner = await app.SignInAsync();
+        var plan = await owner.GetFromJsonAsync<JsonElement>("/api/plans/current");
+        var dinner = plan.GetProperty("entries").EnumerateArray().Single(e => e.GetProperty("recipe").GetProperty("name").GetString()!.Contains("Salmon"));
+        var meals = $"/api/plans/{plan.GetProperty("id").GetString()}/entries";
+        var thursday = DateOnly.Parse(plan.GetProperty("weekStart").GetString()!).AddDays(3);
+        var added = await owner.PostAsJsonAsync(meals, new { date = $"{thursday:yyyy-MM-dd}", slot = "Lunch", recipeId = dinner.GetProperty("recipeId").GetString(), isLeftover = true });
+        added.EnsureSuccessStatusCode();
+
+        await OpenAsync(page, "/", "This Week");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Change Meals, Tue") }).ClickAsync();
+        await SaveAsync(page, "change-day");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Move dinner") }).ClickAsync();
+        await page.GetByText("Trades places with").First.WaitForAsync();
+        await SaveAsync(page, "move-meal");
+        (await owner.DeleteAsync($"{meals}/{(await added.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()}")).EnsureSuccessStatusCode();
     }
 
     /// <summary>The Aspire dashboard, showing what the pages above just made the services do.</summary>
