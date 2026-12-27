@@ -11,7 +11,8 @@ import { useGeneration } from '../GenerationContext'
 import { PrintActions } from '../PrintActions'
 import { RepeatWeek } from '../RepeatWeek'
 import { bySlot } from '../slots'
-import { Note, Page } from '../ui'
+import { isUnreachable } from '../offline'
+import { NoConnection, Note, Page } from '../ui'
 import { UseUp } from '../UseUp'
 import { WeekBar } from '../WeekBar'
 
@@ -36,18 +37,20 @@ export default function Home() {
   const [changes, setChanges] = useState(0)
   const wanted = `${week}/${changes}/${gen.completedAt}`
   const [loaded, setLoaded] = useState('')
+  const [unreachable, setUnreachable] = useState(false)
   const loading = !loaded.startsWith(`${week}/`)   // true as soon as the week changes, so no button acts on another week's plan
   const reloading = loaded !== wanted   // the same week again: it stays where it is, and its buttons wait
 
   useEffect(() => {
     let ignore = false   // set when something else is wanted, so that a late answer doesn't replace it
     async function load() {
-      const p = await api.planByWeek(week).catch(() => undefined)
+      let noAnswer = false
+      const p = await api.planByWeek(week).catch((e) => { noAnswer = isUnreachable(e); return undefined })
       const r = p ? await api.planRevisions(p.id).catch(() => []) : []
       const e = p ? [] : await api.earlierWeeks(week).catch(() => [])
       const g = await api.guestsAtDinner(week, iso(addDays(parseIso(week), 6))).catch(() => [])
       if (ignore) return
-      setPlan(p); setRevisions(r); setEarlier(e); setCompany(g); setLoaded(wanted)   // together, so the page never mixes two weeks
+      setPlan(p); setRevisions(r); setEarlier(e); setCompany(g); setUnreachable(noAnswer); setLoaded(wanted)   // together, so the page never mixes two weeks
     }
     load()
     return () => { ignore = true }
@@ -98,6 +101,8 @@ export default function Home() {
 
       {loading ? (
         <Note>Loading…</Note>
+      ) : unreachable ? (
+        <NoConnection onTryAgain={() => setChanges((n) => n + 1)}>Without one, only your grocery list works.</NoConnection>
       ) : !plan ? (
         <div className="card space-y-4 p-6 text-center">
           <div>

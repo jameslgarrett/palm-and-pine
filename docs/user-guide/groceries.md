@@ -104,12 +104,25 @@ You can check off any item, also one that nobody said they would get.
 
 ### Without reception
 
-You can go on checking things off. The page says **No connection** and how many changes will be sent later, and sends them by
-itself once there is reception. Until then you don't see what the others get. Keep the page open: closing or reloading it, or
-signing out, loses what wasn't sent yet.
+<img src="images/no-reception.jpg" width="260" alt="Groceries with two items checked off, and the message: No connection. 2 changes will be sent later">
 
-The list comes from the computer at home that runs the app. To open it in a store, set up
-[remote access](../remote-access.md) first.
+Many stores have none, or so little that nothing loads. You can go on checking things off, say what you'll get, and remove
+items. The page says **No connection** and how many changes will be sent later, and it sends them by itself once there is
+reception. Until then you don't see what the others get.
+
+**You can also close the app and open it again.** Your phone keeps a copy of the app and of the list, and what you checked off
+waits there. It is sent the next time you open the app with a connection, on any page.
+
+- **There is nothing to prepare.** The phone gets the latest list each time you open the app at home. Without a connection
+  the page says from when its list is.
+- **Only the grocery list works without a connection,** for up to four weeks that you looked at. Last-minute items can be added
+  once you are back online.
+- **It needs an address that starts with `https://`.** Browsers keep a copy of an app only there, so set up
+  [remote access](../remote-access.md) first. At the `.local` address of your home Wi-Fi, what you checked off is kept too, but
+  the app doesn't open without a connection.
+- **On an iPhone,** add the app to the Home Screen: open the `https://` address in Safari, tap **Share**, then **Add to Home
+  Screen**. Safari deletes what a web page kept after seven days without a visit, but not for apps on the Home Screen.
+- **Signing out** deletes the list from the phone, and what wasn't sent yet.
 
 ## Add something else
 

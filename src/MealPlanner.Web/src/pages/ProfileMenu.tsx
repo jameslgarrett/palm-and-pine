@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { useAuth } from '../auth'
 import { Icon } from '../Icon'
+import { keptLists } from '../keptGroceries'
 
 const row = 'flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-fill'
 
@@ -18,7 +19,10 @@ export function Avatar({ photo, initials, className = 'size-9 text-footnote' }: 
 export function AccountNotice() {
   const { loadFailed, retry } = useAuth()
   const [busy, setBusy] = useState(false)
+  const { pathname } = useLocation()
   if (!loadFailed) return null
+  const hasList = keptLists().length > 0
+  if (hasList && pathname === '/groceries') return null   // it works, and says itself that there is no connection
 
   async function tryAgain() {
     setBusy(true)
@@ -27,7 +31,8 @@ export function AccountNotice() {
 
   return (
     <div role="alert" className="card flex items-center justify-between gap-3 p-4 print:hidden">
-      <p className="text-subhead"><span className="block font-semibold">Couldn’t Load Your Account</span>You are still signed in.</p>
+      <p className="text-subhead"><span className="block font-semibold">Couldn’t Load Your Account</span>You are still signed in.
+        {hasList && <> Your <Link to="/groceries" className="text-tint">grocery list</Link> is on this device.</>}</p>
       <button type="button" onClick={tryAgain} disabled={busy} className="btn shrink-0 bg-fill px-4 text-tint">{busy ? 'Trying…' : 'Try Again'}</button>
     </div>
   )

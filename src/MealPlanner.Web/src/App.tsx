@@ -1,9 +1,12 @@
+import { useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from './auth'
 import Login from './pages/Login'
 import NoHousehold from './pages/NoHousehold'
 import { GenerationProvider } from './GenerationContext'
 import { Icon, type IconName } from './Icon'
+import { prepareForStore } from './liveGroceries'
+import { keepApp } from './offline'
 
 const tabs: { to: string; label: string; icon: IconName; end: boolean }[] = [
   { to: '/', label: 'This Week', icon: 'calendar', end: true },
@@ -16,6 +19,12 @@ const tabs: { to: string; label: string; icon: IconName; end: boolean }[] = [
 
 export default function App() {
   const auth = useAuth()
+  const ready = !!auth.email && auth.tenants.length > 0   // the account has loaded, so there is a connection
+  useEffect(() => {
+    if (!ready) return
+    keepApp().catch(() => {})   // it is there for a bad connection, so without it nothing else changes
+    prepareForStore().catch(() => {})
+  }, [ready])
 
   if (!auth.authed) return <Login />
   if (auth.email && auth.tenants.length === 0) return <NoHousehold />   // the email is there once the account has loaded

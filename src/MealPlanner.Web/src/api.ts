@@ -290,7 +290,7 @@ export type OrderDecision = { itemName: string; store: string; choseStoreBrand: 
 export type OrderRun = { runId: string; status: string; startedAt: string; finishedAt?: string | null; summary?: string | null; decisions: OrderDecision[] }
 
 export const api = {
-  myTenants: () => http<Tenant[]>('/my-tenants'),
+  myTenants: () => http<Tenant[]>('/my-tenants', { signal: AbortSignal.timeout(10_000) }),   // with a weak signal, no answer comes at all
   currentPlan: () => http<Plan | undefined>('/plans/current'),
   planByWeek: (weekStart: string) => http<Plan | undefined>(`/plans/week/${weekStart}`),
   plan: (id: string) => http<Plan>(`/plans/${id}`),
@@ -444,7 +444,7 @@ export const api = {
   addAway: (id: string, date: string) => http(`/members/${id}/away`, { method: 'POST', body: JSON.stringify({ date }) }),
   removeAway: (id: string, date: string) => http(`/members/${id}/away/${date}`, { method: 'DELETE' }),
   // `drinks`: what is on their own card under Family Members. Null without a household, where nobody has a card.
-  me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null; drinks: Drinks | null }>('/me'),
+  me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null; drinks: Drinks | null }>('/me', { signal: AbortSignal.timeout(10_000) }),
   updateMe: (firstName: string, lastName: string, email: string, drinks?: Drinks | null) =>
     http<{ firstName: string | null; lastName: string | null; email: string | null; drinks: Drinks | null }>('/me', { method: 'PUT', body: JSON.stringify({ firstName, lastName, email, ...drinks }) }),
   uploadPhoto: (dataUrl: string) => http('/me/photo', { method: 'PUT', body: JSON.stringify({ photo: dataUrl }) }),
