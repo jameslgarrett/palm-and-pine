@@ -95,7 +95,7 @@ public static class PlanningTools
             .Select(n => new { id = n.Id, n.RawCapture, captured = n.CreatedAt })
             .ToListAsync();
 
-    [McpServerTool(Name = "review_meal_plan"), Description("Review the weekly MEAL PLAN for a week: the planned meals per day/slot plus any household suggestions (proposed swaps). Use this for the 'review the plan' step — separate from the grocery list.")]
+    [McpServerTool(Name = "review_meal_plan"), Description("Review the weekly MEAL PLAN for a week: the planned meals per day/slot plus any household suggestions (proposed swaps). Each meal has its recipeId, for get_recipe. Use this for the 'review the plan' step — separate from the grocery list.")]
     public static async Task<object> ReviewMealPlan(AppDbContext db,
         [Description("ISO date (yyyy-MM-dd) of the week start")] string weekStart)
     {
@@ -117,7 +117,7 @@ public static class PlanningTools
             reviewClosesAt = plan.ReviewClosesAt,
             meals = plan.Entries
                 .OrderBy(e => e.Date).ThenBy(e => e.Slot.DayOrder())
-                .Select(e => new { date = e.Date.ToString("yyyy-MM-dd"), slot = e.Slot.ToString(), recipe = e.Recipe!.Name, e.IsEasyNight })
+                .Select(e => new { date = e.Date.ToString("yyyy-MM-dd"), slot = e.Slot.ToString(), recipe = e.Recipe!.Name, recipeId = e.RecipeId, e.IsEasyNight })
                 .ToList(),
             suggestions = plan.Suggestions.Where(s => s.Status != SuggestionStatus.Rejected)
                 .Select(s => new { type = s.Type.ToString(), s.Text, s.TargetEntryId, s.ProposedRecipeId })

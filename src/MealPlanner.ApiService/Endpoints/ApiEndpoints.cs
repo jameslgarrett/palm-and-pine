@@ -33,7 +33,9 @@ public static class ApiEndpoints
         bool StoreBrandByDefault, string[] Dislikes, string[] Appliances, string? Notes, string? SalesAdUrl, string[] PantryStaples,
         TimeOnly? DinnerTime = null);   // left out, it stays as it is
     /// <param name="IsOfDrinkingAge">21 or older, for their own card under Family Members. Left out, it stays as it is, and so do the notes.</param>
-    public sealed record MeUpdateDto(string? FirstName, string? LastName, string? Email, bool? IsOfDrinkingAge = null, string? DrinkNotes = null);
+    /// <param name="Likes">What they like to eat, for the same card. Left out, it stays as it is, and so do the other two lists.</param>
+    public sealed record MeUpdateDto(string? FirstName, string? LastName, string? Email, bool? IsOfDrinkingAge = null, string? DrinkNotes = null,
+        string[]? Likes = null, string[]? Dislikes = null, string[]? DietaryRestrictions = null);
     public sealed record DiningOutDto(string Date, bool DiningOut);
     public sealed record SwapDto(Guid RecipeId);
     public sealed record ManualPlanDto(string WeekStart, ManualEntryDto[] Entries);
@@ -60,6 +62,13 @@ public static class ApiEndpoints
     /// in this household, the one Family Members shows. Null: no household, so no card.
     /// </summary>
     private static object? OwnDrinks(HouseholdMember? card) => card is null ? null : new { card.IsOfDrinkingAge, card.DrinkNotes };
+
+    /// <summary>The same for what they eat: the three lists of that card, which the planner goes by on the days they are home.</summary>
+    private static object? OwnFood(HouseholdMember? card) => card is null ? null : new { card.Likes, card.Dislikes, card.DietaryRestrictions };
+
+    /// <summary>A list as somebody typed it, without the empty places. Left out, it stays as it is.</summary>
+    private static List<string> Typed(string[]? words, List<string> asItIs) =>
+        words is null ? asItIs : [.. words.Select(w => (w ?? "").Trim()).Where(w => w.Length > 0)];
 
     // Ordering opens ~a week before the cooking week — past/current/next week only (prevents far-ahead orders → food waste).
     private static bool IsOrderable(DateOnly weekStart) =>
@@ -172,6 +181,33 @@ public static class ApiEndpoints
         return (list.Id, lines);
     }
 
+    /// <summary>
+    /// Keeps what people say about a plan. An item to add goes with the plan's week, and straight onto the grocery list that is
+    /// there, as "Add a Last-Minute Item" does: only now is it known that somebody wants it although it may be checked off.
+    /// </summary>
+    internal static async Task SuggestAsync(AppDbContext db, ShoppingListUpdates updates, Guid planId, IReadOnlyCollection<PlanSuggestion> suggestions)
+    {
+        db.PlanSuggestions.AddRange(suggestions);
+        await BuildingList.WaitAsync();   // or a list that is updated right now would get the item a second time
+        try
+        {
+            var items = suggestions.Where(s => s.Type == SuggestionType.AddItem).ToList();
+            if (items.Count > 0)
+            {
+                var storeBrand = (await db.Profiles.AsNoTracking().FirstOrDefaultAsync())?.StoreBrandByDefault ?? true;
+                var list = await db.ShoppingLists.Include(l => l.Lines).Where(l => l.MealPlanId == planId)
+                    .OrderByDescending(l => l.GeneratedAt).FirstOrDefaultAsync();
+                var stores = list is null ? null : await db.StoreMapAsync();
+                foreach (var item in items)
+                    if (list is not null && ShoppingListConsolidator.AddRequested(list.Lines, item.Text!, stores!, storeBrand) is { } line)
+                        db.ShoppingListLines.Add(line);
+            }
+            await db.SaveChangesAsync();
+        }
+        finally { BuildingList.Release(); }
+        updates.Changed(planId);
+    }
+
     public static IEndpointRouteBuilder MapMealPlannerApi(this IEndpointRouteBuilder app)
     {
         // The signed-in person's own account, which works without a household. Everything else belongs to one.
@@ -193,10 +229,11 @@ public static class ApiEndpoints
                 firstName = user?.FirstName,
                 lastName = user?.LastName,
                 drinks = OwnDrinks(card),
+                food = OwnFood(card),
             });
         });
 
-        // Update the signed-in user's own profile: name + email, and what they drink.
+        // Update the signed-in user's own profile: name + email, and what they eat and drink.
         account.MapPut("/me", async (HttpContext ctx, UserManager<AppUser> users, AppDbContext db, MeUpdateDto dto) =>
         {
             var userId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -209,13 +246,16 @@ public static class ApiEndpoints
             var updateResult = await users.UpdateAsync(user);
             if (!updateResult.Succeeded) return Results.BadRequest(updateResult.Errors.Select(e => e.Description));
 
-            // Kept in one place: their own card, where the rest of the household sees it and the drinks are chosen from.
+            // Kept in one place: their own card, where the rest of the household sees it, the week is planned from and the
+            // drinks are chosen from.
             var card = await CurrentMemberAsync(ctx, db);
-            if (card is not null && (dto.IsOfDrinkingAge is not null || dto.DrinkNotes is not null))
+            if (card is not null)
             {
                 card.IsOfDrinkingAge = dto.IsOfDrinkingAge ?? card.IsOfDrinkingAge;
                 card.DrinkNotes = dto.DrinkNotes is { } notes ? GuestWords.Tidy(notes, GuestWords.MaxNotesLength) : card.DrinkNotes;
-                await db.SaveChangesAsync();
+                (card.Likes, card.Dislikes, card.DietaryRestrictions) =
+                    (Typed(dto.Likes, card.Likes), Typed(dto.Dislikes, card.Dislikes), Typed(dto.DietaryRestrictions, card.DietaryRestrictions));
+                await db.SaveChangesAsync();   // nothing, when everything was left out
             }
 
             var newEmail = dto.Email?.Trim();
@@ -226,7 +266,7 @@ public static class ApiEndpoints
                 await users.SetUserNameAsync(user, newEmail);   // username == email in this app
                 await users.UpdateAsync(user);
             }
-            return Results.Ok(new { user.FirstName, user.LastName, user.Email, drinks = OwnDrinks(card) });
+            return Results.Ok(new { user.FirstName, user.LastName, user.Email, drinks = OwnDrinks(card), food = OwnFood(card) });
         });
 
         account.MapPut("/me/photo", async (HttpContext ctx, UserManager<AppUser> users, PhotoDto dto) =>
@@ -496,7 +536,7 @@ public static class ApiEndpoints
         api.MapGet("/recipes/{id:guid}/pdf", async (AppDbContext db, Guid id) =>
             await db.Recipes.AsNoTracking().Include(r => r.Ingredients.OrderBy(i => i.Order)).Include(r => r.Steps)
                 .FirstOrDefaultAsync(r => r.Id == id) is { } r
-                ? Results.File(MealPdf.Recipe(r), "application/pdf", $"{MealPdf.Slug(r.Name)}.pdf")
+                ? Results.File(MealPdf.Recipe(r, [.. (await db.DrinksWithAsync([id]))[id]]), "application/pdf", $"{MealPdf.Slug(r.Name)}.pdf")
                 : Results.NotFound());
 
         // schema.org Recipe data, which cook mode adds to its page so Safari can recognize the recipe.
@@ -545,7 +585,7 @@ public static class ApiEndpoints
         api.MapGet("/plans/{id:guid}/pdf", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, Guid id) =>
             await db.MealPlans.AsNoTracking().Include(p => p.Entries).ThenInclude(e => e.Recipe)
                 .FirstOrDefaultAsync(p => p.Id == id) is { } plan
-                ? Results.File(MealPdf.WeeklyPlan(plan), "application/pdf", $"meal-plan-{plan.WeekStart:yyyy-MM-dd}.pdf")
+                ? Results.File(MealPdf.WeeklyPlan(plan, await db.DrinksWithAsync(plan.Entries.Select(e => e.RecipeId))), "application/pdf", $"meal-plan-{plan.WeekStart:yyyy-MM-dd}.pdf")
                 : Results.NotFound());
 
         // Printable weekly menu (PDF) — same days but annotated with who's away.
@@ -555,7 +595,7 @@ public static class ApiEndpoints
                 .FirstOrDefaultAsync(p => p.Id == id);
             if (plan is null) return Results.NotFound();
             var members = await db.Members.AsNoTracking().Include(m => m.AwayDays).OrderBy(m => m.Name).ToListAsync();
-            return Results.File(MealPdf.Menu(plan, members), "application/pdf", $"menu-{plan.WeekStart:yyyy-MM-dd}.pdf");
+            return Results.File(MealPdf.Menu(plan, members, await db.DrinksWithAsync(plan.Entries.Select(e => e.RecipeId))), "application/pdf", $"menu-{plan.WeekStart:yyyy-MM-dd}.pdf");
         });
 
         // Autonomously generate a Draft plan via the headless claude CLI (subscription).
@@ -851,23 +891,7 @@ public static class ApiEndpoints
                 MemberId = dto.MemberId,
             };
             if (s.Type == SuggestionType.AddItem && string.IsNullOrWhiteSpace(s.Text)) return Results.BadRequest("Name the item.");
-            db.PlanSuggestions.Add(s);
-            await BuildingList.WaitAsync();   // or a list that is updated right now would get the item a second time
-            try
-            {
-                if (s.Type == SuggestionType.AddItem)
-                {
-                    var storeBrand = (await db.Profiles.AsNoTracking().FirstOrDefaultAsync())?.StoreBrandByDefault ?? true;
-                    // Straight onto the list that is there: only now is it known that somebody wants it although it may be checked off.
-                    var list = await db.ShoppingLists.Include(l => l.Lines).Where(l => l.MealPlanId == id)
-                        .OrderByDescending(l => l.GeneratedAt).FirstOrDefaultAsync();
-                    if (list is not null && ShoppingListConsolidator.AddRequested(list.Lines, s.Text!, await db.StoreMapAsync(), storeBrand) is { } line)
-                        db.ShoppingListLines.Add(line);
-                }
-                await db.SaveChangesAsync();
-            }
-            finally { BuildingList.Release(); }
-            updates.Changed(id);
+            await SuggestAsync(db, updates, id, [s]);
             return Results.Ok(new { s.Id });
         });
 

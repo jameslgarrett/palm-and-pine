@@ -315,6 +315,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("POST", "/api/guests", Member("Added")),
         ("PUT", $"/api/bar/{d.Bottle}", new { name = "Changed", shelf = "Other" }),
         ("POST", "/api/bar", new { text = "Added" }),
+        ("POST", "/api/bar/shopping", new { names = new[] { "Added" }, mealId = d.Entry }),
         ("POST", $"/api/recipes/{d.Recipe}/pairings/suggest", new { mealId = d.Entry }),
         ("POST", $"/api/recipes/{d.Recipe}/pairings", Pairing("Added")),
         ("POST", "/api/recipes", RecipeEditingTests.Recipe("Added")),

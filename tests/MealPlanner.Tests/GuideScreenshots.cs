@@ -191,6 +191,9 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await SaveAsync(page, "claude-desktop-key");
         await CaptureBusyEveningsAsync(page);
         var admin = page.Locator(".card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Admin", Exact = true }) });
+        await admin.GetByLabel("Likes", new() { Exact = true }).FillAsync("Salmon, Thai food");
+        await admin.GetByLabel("Dislikes", new() { Exact = true }).FillAsync("Olives");
+        await admin.GetByLabel("Dietary Restrictions").FillAsync("No peanuts");
         await admin.GetByLabel("21+").CheckAsync();
         await admin.GetByLabel("Drink Notes").FillAsync("Dry whites, no rum");
         await admin.GetByRole(AriaRole.Button, new() { Name = "Save Admin" }).ClickAsync();
@@ -205,8 +208,12 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await CaptureStoresAsync(page);
 
         await OpenAsync(page, "/me", "Your Profile");
-        await Assertions.Expect(page.GetByLabel("Drink Notes")).ToHaveValueAsync("Dry whites, no rum");   // what the card under Family Members says
+        await Assertions.Expect(page.GetByLabel("Likes", new() { Exact = true })).ToHaveValueAsync("Salmon, Thai food");   // what the card under Family Members says
+        await Assertions.Expect(page.GetByLabel("Drink Notes")).ToHaveValueAsync("Dry whites, no rum");
+        var phone = page.ViewportSize!;
+        await page.SetViewportSizeAsync(phone.Width, 1160);   // what you eat and what you drink, which a phone scrolls to
         await SaveAsync(page, "profile");
+        await page.SetViewportSizeAsync(phone.Width, phone.Height);
         await CaptureNotificationsAsync(page);
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Change Password" }));
         await SaveAsync(page, "change-password");
@@ -507,6 +514,12 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await SaveAsync(page, "kitchen-tonight");
         await page.GotoAsync($"/kitchen/{token}/recipe/{recipe}");
         await SaveAsync(page, "kitchen-recipe");
+
+        // The fajita bowls have the Negroni that was added to them where the drinks were photographed.
+        await page.GotoAsync($"/kitchen/{token}/recipe/{dinners[1]}");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "To Drink" }).EvaluateAsync("e => e.scrollIntoView({ block: 'start' })");
+        await page.GetByText("Negroni").WaitForAsync();
+        await SaveAsync(page, "kitchen-to-drink");
     }
 
     /// <summary>Changing a day by hand, with leftovers that go along. The week is as it was afterwards.</summary>

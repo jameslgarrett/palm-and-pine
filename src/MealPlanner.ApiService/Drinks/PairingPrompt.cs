@@ -50,5 +50,5 @@ public static class PairingPrompt
     }
 
     /// <summary>Bottles first, and what nobody could name last.</summary>
-    public static int Order(BarShelf shelf) => shelf == BarShelf.Other ? int.MaxValue : (int)shelf;
+    public static int Order(BarShelf shelf) => BarShelves.Order(shelf);
 }

@@ -18,7 +18,7 @@ public sealed class McpTests(MealPlannerApp app)
         await using var client = await ConnectAsync("demo");
         var names = (await client.ListToolsAsync(cancellationToken: Ct)).Select(t => t.Name).ToList();
 
-        foreach (var expected in new[] { "search_recipes", "upsert_recipe", "save_plan", "build_shopping_list", "get_dinner_guests" })
+        foreach (var expected in new[] { "search_recipes", "upsert_recipe", "save_plan", "build_shopping_list", "get_dinner_guests", "get_home_bar", "get_drinkers" })
             Assert.Contains(expected, names);
     }
 
@@ -306,6 +306,8 @@ public sealed class McpTests(MealPlannerApp app)
         var recipe = await RecipeEditingTests.AddAsync(demo, RecipeEditingTests.Recipe("Private Chowder"));
         var plan = await ApiTests.CreatePlanAsync(demo, week, (0, recipe));
         await ApiTests.AddByShortcutAsync(demo, "private shampoo");
+        (await DrinkTests.StockAsync(demo, "Private Reserve Rum")).EnsureSuccessStatusCode();
+        (await DrinkTests.KeepAsync(demo, recipe, new { kind = "Cocktail", name = "Private Punch" })).EnsureSuccessStatusCode();
         var item = (await demo.GetFromJsonAsync<JsonElement>("/api/needed-items", Ct)).EnumerateArray()
             .Single(n => n.GetProperty("name").GetString() == "private shampoo").GetProperty("id").GetGuid();
         await ApiTests.GroceriesAsync(demo, plan);
@@ -322,6 +324,8 @@ public sealed class McpTests(MealPlannerApp app)
             ("get_recent_meals", new() { ["weeks"] = 4 }),
             ("get_needed_items", []),
             ("get_staples", []),
+            ("get_home_bar", []),
+            ("get_drinkers", new() { ["date"] = $"{week:yyyy-MM-dd}" }),
             ("review_meal_plan", new() { ["weekStart"] = $"{week:yyyy-MM-dd}" }),
             ("review_grocery_list", new() { ["planId"] = plan }),
             ("build_shopping_list", new() { ["planId"] = plan }),
@@ -342,6 +346,8 @@ public sealed class McpTests(MealPlannerApp app)
         Assert.Single(await SearchAsync(home, "Home Stew"));
 
         await ApiTests.CheckOffAsync(demo, plan, (await ApiTests.GroceriesAsync(demo, plan)).Keys.Single(k => k.Equals("private shampoo", StringComparison.OrdinalIgnoreCase)));
+        var rum = (await demo.GetFromJsonAsync<JsonElement>("/api/bar", Ct)).EnumerateArray().Single(b => b.GetProperty("name").GetString() == "Private Reserve Rum").GetProperty("id").GetGuid();
+        (await demo.DeleteAsync($"/api/bar/{rum}", Ct)).EnsureSuccessStatusCode();
         (await demo.DeleteAsync($"/api/plans/{plan}", Ct)).EnsureSuccessStatusCode();
         (await demo.DeleteAsync($"/api/recipes/{recipe}", Ct)).EnsureSuccessStatusCode();
     }
@@ -452,6 +458,63 @@ public sealed class McpTests(MealPlannerApp app)
         Assert.Empty(who[0].GetProperty("likes").EnumerateArray());
         Assert.Equal(["Mushrooms"], who[1].GetProperty("dislikes").EnumerateArray().Select(w => w.GetString()));
         Assert.DoesNotContain(guests.Email, evening.ToString());
+    }
+
+    /// <summary>
+    /// What Claude Desktop needs to say what to drink with a meal: the home bar, who is at the table that evening, and the
+    /// drinks that are kept with a recipe already. The week's plan says which recipe a meal is.
+    /// </summary>
+    [Fact]
+    public async Task Claude_knows_the_home_bar_who_is_at_the_table_and_the_drinks_kept_with_a_recipe()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        await using var claude = await ConnectAsync(alex, []);
+        var (chicken, _) = await DrinkTests.DinnerAsync(alex, seeded.PlanId, 0);
+        var saturday = seeded.WeekStart.AddDays(5);
+        static string[] Shelves(JsonElement bar) => [.. bar.GetProperty("shelves").EnumerateArray()
+            .Select(s => $"{s.GetProperty("shelf").GetString()}: {string.Join(", ", s.GetProperty("items").EnumerateArray().Select(i => i.GetString()))}")];
+        static string[] Table(JsonElement drinkers) => [.. drinkers.GetProperty("table").EnumerateArray().Select(d =>
+            $"{d.GetProperty("name").GetString()}{(d.GetProperty("isGuest").GetBoolean() ? " (guest)" : "")}: {(d.GetProperty("isOfDrinkingAge").GetBoolean() ? "21+" : "not 21")}, \"{d.GetProperty("drinkNotes").GetString()}\"")];
+
+        // Nothing yet: an empty bar, nobody who is 21, no drinks with the recipe.
+        var empty = await CallAsync(claude, "get_home_bar", []);
+        Assert.True(empty.GetProperty("isEmpty").GetBoolean());
+        Assert.Empty(Shelves(empty));
+        var nobody = await CallAsync(claude, "get_drinkers", []);
+        Assert.True(nobody.GetProperty("alcoholFreeOnly").GetBoolean());
+        Assert.Equal(["Alex: not 21, \"\""], Table(nobody));
+        Assert.Empty((await CallAsync(claude, "get_recipe", new() { ["id"] = chicken })).GetProperty("toDrink").EnumerateArray());
+
+        (await DrinkTests.StockAsync(alex, $"{DrinkTests.Bar}, Angostura bitters, Paper umbrellas")).EnsureSuccessStatusCode();
+        var bar = await CallAsync(claude, "get_home_bar", []);
+        Assert.False(bar.GetProperty("isEmpty").GetBoolean());
+        Assert.Equal(["Spirits: London Dry Gin", "Liqueurs: Campari", "Beer: Pilsner", "Mixers: Angostura bitters, Tonic water", "Garnishes: Lime", "Other: Paper umbrellas"], Shelves(bar));
+
+        // Alex is 21. Robin isn't, and is away on Saturday, when Sam comes for dinner.
+        await DrinkTests.SayAsync(alex, "Alex", ofAge: true, notes: "Dry whites");
+        await CookingTests.AwayAsync(alex, await CookingTests.AddMemberAsync(alex, "Robin"), saturday);
+        var sam = await GuestTests.AddAsync(alex, "Sam");
+        await GuestTests.ComeAsync(alex, sam, saturday);
+        (await alex.PutAsJsonAsync($"/api/guests/{sam}", new { name = "Sam", isOfDrinkingAge = true, drinkNotes = "No gin" }, Ct)).EnsureSuccessStatusCode();
+
+        var family = await CallAsync(claude, "get_drinkers", []);
+        Assert.Equal(["Alex: 21+, \"Dry whites\"", "Robin: not 21, \"\""], Table(family));
+        Assert.False(family.GetProperty("alcoholFreeOnly").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, family.GetProperty("date").ValueKind);
+        var thatEvening = await CallAsync(claude, "get_drinkers", new() { ["date"] = $"{saturday:yyyy-MM-dd}" });
+        Assert.Equal(["Alex: 21+, \"Dry whites\"", "Sam (guest): 21+, \"No gin\""], Table(thatEvening));
+        Assert.Equal($"{saturday:yyyy-MM-dd}", thatEvening.GetProperty("date").GetString());
+        Assert.Equal(["Alex: 21+, \"Dry whites\"", "Robin: not 21, \"\""], Table(await CallAsync(claude, "get_drinkers", new() { ["date"] = $"{saturday.AddDays(1):yyyy-MM-dd}" })));
+
+        // The drinks that are kept with a recipe come with the recipe, and the week says which recipe a meal is.
+        await DrinkTests.KeepThreeAsync(alex, chicken);
+        var meal = (await CallAsync(claude, "review_meal_plan", new() { ["weekStart"] = $"{seeded.WeekStart:yyyy-MM-dd}" })).GetProperty("meals")[0];
+        Assert.Equal(("Seeded Lemon Chicken", chicken), (meal.GetProperty("recipe").GetString(), meal.GetProperty("recipeId").GetGuid()));
+        var toDrink = (await CallAsync(claude, "get_recipe", new() { ["id"] = meal.GetProperty("recipeId").GetGuid() })).GetProperty("toDrink").EnumerateArray().ToList();
+        Assert.Equal(["Cocktail: Negroni", "Wine: Dry Riesling", "AlcoholFree: Ginger <Lime> Fizz"], toDrink.Select(d => $"{d.GetProperty("kind").GetString()}: {d.GetProperty("name").GetString()}"));
+        Assert.Equal(("Bitter & bright.", "Stir over ice."), (toDrink[0].GetProperty("why").GetString(), toDrink[0].GetProperty("method").GetString()));
+        Assert.Equal(["Gin", "Campari", "Sweet vermouth"], toDrink[0].GetProperty("ingredients").EnumerateArray().Select(i => i.GetString()));
     }
 
     [Fact]

@@ -34,6 +34,23 @@ public sealed class ItemCategoryTests
     [InlineData("Everything bagel seasoning", SpicesSeasonings)]
     public void The_last_word_counts(string name, ItemCategory category) => Assert.Equal(category, ItemCategories.Guess(name));
 
+    /// <summary>A bottle for the home bar is with the drinks. What only has a bottle's name in it is where it was.</summary>
+    [Theory]
+    [InlineData("Gin", Beverages)]
+    [InlineData("London Dry Gin", Beverages)]
+    [InlineData("Sweet vermouth", Beverages)]
+    [InlineData("Orange liqueur", Beverages)]
+    [InlineData("Angostura bitters", Beverages)]
+    [InlineData("Tonic water", Beverages)]
+    [InlineData("Ginger beer", Beverages)]
+    [InlineData("Prosecco", Beverages)]
+    [InlineData("Ginger", Produce)]                         // no gin
+    [InlineData("Rum extract", PantryDry)]
+    [InlineData("Vodka sauce", PantryDry)]
+    [InlineData("Bourbon chicken", MeatDeli)]
+    [InlineData("Rump roast", MeatDeli)]                    // no rum
+    public void A_bottle_is_with_the_drinks(string name, ItemCategory category) => Assert.Equal(category, ItemCategories.Guess(name));
+
     /// <summary>Some things have the name of another one in them.</summary>
     [Theory]
     [InlineData("Eggs", Refrigerated)]

@@ -1,10 +1,11 @@
-import { type Ingredient, type Recipe } from '../../api'
+import { type DrinkPairing, type Ingredient, type Recipe } from '../../api'
+import { KINDS } from '../../drinks'
 import { nutritionText } from '../../nutrition'
 import { fmtMins } from '../../time'
 import { zoneLabel } from '../../zones'
 
-// Full recipe rendered for print: title, prep/cook, grouped ingredients, numbered steps.
-export function RecipeBody({ r }: { r: Recipe }) {
+// Full recipe rendered for print: title, prep/cook, grouped ingredients, numbered steps, and the drinks the household keeps with it.
+export function RecipeBody({ r, drinks = [] }: { r: Recipe; drinks?: DrinkPairing[] }) {
   const byCat = r.ingredients.reduce<Record<string, Ingredient[]>>((acc, i) => {
     ;(acc[i.category] ??= []).push(i)
     return acc
@@ -42,6 +43,22 @@ export function RecipeBody({ r }: { r: Recipe }) {
         <>
           <h3 className="font-semibold mt-4 mb-1 border-b border-stone-300 pb-1">Notes</h3>
           <p className="whitespace-pre-line">{r.notes}</p>
+        </>
+      )}
+
+      {drinks.length > 0 && (
+        <>
+          <h3 className="font-semibold mt-4 mb-1 border-b border-stone-300 pb-1">To Drink</h3>
+          <ul className="space-y-2">
+            {drinks.map((d) => (
+              <li key={d.id} className="break-inside-avoid">
+                <div><span className="font-medium">{d.name}</span> <span className="text-sm text-stone-500">{KINDS[d.kind]}</span></div>
+                {d.why && <div className="text-sm text-stone-600">{d.why}</div>}
+                {d.ingredients.length > 1 && <div className="text-sm">{d.ingredients.join(', ')}</div>}
+                {d.method && <div className="text-sm">{d.method}</div>}
+              </li>
+            ))}
+          </ul>
         </>
       )}
 

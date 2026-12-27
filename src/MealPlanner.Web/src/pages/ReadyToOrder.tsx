@@ -114,7 +114,7 @@ export default function ReadyToOrder() {
                           <span className={`flex-1 ${it.alreadyHave ? 'line-through' : ''}`}>
                             {it.name}{!it.storeBrand && <span className="block text-footnote text-secondary">Name brand</span>}
                             {!it.alreadyHave && it.atHome && <span className="block text-footnote text-orange">You have {it.atHome} at home. Check it off if that is enough.</span>}
-                            {!it.alreadyHave && it.fromShortcut && <span className="block text-footnote text-secondary">From a shortcut. It stays on your lists until you check it off.</span>}
+                            {!it.alreadyHave && (it.fromShortcut || it.forADrink) && <span className="block text-footnote text-secondary">{it.forADrink ? 'For a drink' : 'From a shortcut'}. It stays on your lists until you check it off.</span>}
                           </span>
                           {it.amount && <span className="shrink-0 text-secondary">{it.amount}</span>}
                         </label>

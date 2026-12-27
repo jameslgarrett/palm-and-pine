@@ -100,6 +100,59 @@ public sealed class AccountWebTests(MealPlannerApp app)
         await Assertions.Expect(picture).ToHaveAttributeAsync("src", kept);
     }
 
+    /// <summary>Your Profile has the three lists of the person's own card, so either page can change them.</summary>
+    [Fact]
+    public async Task Your_profile_and_your_card_say_the_same_about_what_you_eat()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var errors = new List<string>();
+        page.PageError += (_, error) => errors.Add(error);
+        var heading = page.GetByRole(AriaRole.Heading, new() { Name = "What You Eat" });
+        var (likes, dislikes, restrictions) = (page.GetByLabel("Likes", new() { Exact = true }), page.GetByLabel("Dislikes", new() { Exact = true }), page.GetByLabel("Dietary Restrictions"));
+        var save = page.GetByRole(AriaRole.Button, new() { Name = "Save Profile" });
+
+        await page.GotoAsync("/me");
+        await Assertions.Expect(heading).ToBeVisibleAsync();
+        await Assertions.Expect(likes).ToHaveValueAsync("");
+        await Assertions.Expect(page.GetByText("The week is planned around these on the days you’re home.")).ToBeVisibleAsync();
+        await likes.FillAsync("Salmon,  Thai food, ");
+        await dislikes.FillAsync("Olives");
+        await restrictions.FillAsync("No peanuts");
+        await save.ClickAsync();
+        await Assertions.Expect(page.GetByText("Saved", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(likes).ToHaveValueAsync("Salmon, Thai food");   // as it was saved
+        await restrictions.BlurAsync();
+        await heading.EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
+        await Browser.SaveStepAsync(page, "profile-food-1-what-you-eat");
+        await page.ReloadAsync();
+        await Assertions.Expect(likes).ToHaveValueAsync("Salmon, Thai food");
+        await Assertions.Expect(dislikes).ToHaveValueAsync("Olives");
+        await Assertions.Expect(restrictions).ToHaveValueAsync("No peanuts");
+
+        // The household sees it on Alex's card, where the week is planned from.
+        await page.GotoAsync("/settings");
+        var card = page.Locator(".card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Alex", Exact = true }) });
+        await Assertions.Expect(card.GetByLabel("Likes", new() { Exact = true })).ToHaveValueAsync("Salmon, Thai food");
+        await Assertions.Expect(card.GetByLabel("Dislikes", new() { Exact = true })).ToHaveValueAsync("Olives");
+        await Assertions.Expect(card.GetByLabel("Dietary Restrictions")).ToHaveValueAsync("No peanuts");
+        await card.EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
+        await Browser.SaveStepAsync(page, "profile-food-2-the-same-on-your-card");
+
+        // And what the card says is what Your Profile shows.
+        await card.GetByLabel("Dislikes", new() { Exact = true }).FillAsync("Olives, Blue cheese");
+        await card.GetByRole(AriaRole.Button, new() { Name = "Save Alex" }).ClickAsync();
+        await Assertions.Expect(card.GetByRole(AriaRole.Button, new() { Name = "Saved Alex" })).ToBeVisibleAsync();
+        await page.GotoAsync("/me");
+        await Assertions.Expect(dislikes).ToHaveValueAsync("Olives, Blue cheese");
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await heading.EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
+        await Browser.SaveStepAsync(page, "profile-food-3-after-the-card-dark");
+        Assert.Empty(errors);
+    }
+
     [Fact]
     public async Task Changing_the_password_keeps_this_device_signed_in()
     {

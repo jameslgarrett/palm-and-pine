@@ -131,6 +131,30 @@ public sealed class AppDbContext : DbContext
             ? own : GuestPreferences.TypedIn(g));
     }
 
+    /// <summary>
+    /// Who the drinks are for. With a day, the family members who are home then, and with <paramref name="withGuests"/> the
+    /// guests who come for that dinner too. Without a day, the family.
+    /// </summary>
+    public async Task<List<Drinker>> DrinkersAsync(DateOnly? day = null, bool withGuests = false, CancellationToken ct = default)
+    {
+        var members = await Members.AsNoTracking().Include(m => m.AwayDays).OrderBy(m => m.Name).ThenBy(m => m.Id).ToListAsync(ct);
+        var home = day is null ? members : [.. members.Where(m => m.AwayDays.All(a => a.Date != day))];
+        if (home.Count == 0) home = members;   // a meal on a day that everyone is away: they know better, as Batch says
+        var table = home.Select(m => new Drinker(m.Name, m.IsOfDrinkingAge, m.DrinkNotes)).ToList();
+        if (day is { } evening && withGuests)
+            table.AddRange((await DinnerGuestsAsync(evening, evening, ct: ct))
+                .Select(g => new Drinker(g.Name, g.Preferences.IsOfDrinkingAge, g.Preferences.DrinkNotes, IsGuest: true)));
+        return table;
+    }
+
+    /// <summary>The drinks the household keeps with each of these recipes, in the order it chose them.</summary>
+    public async Task<ILookup<Guid, DrinkPairing>> DrinksWithAsync(IEnumerable<Guid> recipeIds, CancellationToken ct = default)
+    {
+        var ids = recipeIds.Distinct().ToList();
+        return (await DrinkPairings.AsNoTracking().Where(p => ids.Contains(p.RecipeId)).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id).ToListAsync(ct))
+            .ToLookup(p => p.RecipeId);
+    }
+
     /// <summary>What is cooked for one meal, which can be an earlier meal that it is the leftovers of.</summary>
     public async Task<(Batch Batch, MealPlanEntry Meal)?> BatchOfAsync(Guid mealId, CancellationToken ct = default)
     {

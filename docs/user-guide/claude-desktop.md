@@ -27,6 +27,10 @@ Do this on the computer that runs both the app and Claude Desktop. It needs Node
   site? Write it in **Notes for the Planner** under [Household](household.md#preferences), and Claude reminds you. Tell Claude when you have, and it records what you bought. That also takes
   items you sent with a [voice or camera shortcut](groceries.md#by-voice-or-camera) off your lists.
 
+- "What goes with Friday's dinner, from what we have?" Claude reads your [home bar](household.md#home-bar), who is at the
+  table that evening, and the drinks you already [kept with the recipe](recipes.md#pair-a-drink). It can only read these. To
+  change the bar, keep a drink with a recipe or put a bottle on the grocery list, use the app.
+
 Plans, recipes and lists made this way appear in the app right away, and the other way round.
 
 ## A photo for a recipe
@@ -60,6 +64,7 @@ How the photo gets to the app depends on what Claude can do where you use it.
 | For | Tools |
 | --- | --- |
 | Knowing your household | `get_profile`, `get_staples`, `get_recent_meals`, `get_meeting_nights`, `get_dinner_guests`, `get_food_to_use_up` |
+| Drinks | `get_home_bar`, `get_drinkers` |
 | Recipes | `search_recipes`, `get_recipe`, `upsert_recipe` |
 | A recipe's own photo | `set_recipe_photo`, `get_recipe_photo_upload_link`, `remove_recipe_photo` |
 | Plans | `save_plan`, `review_meal_plan` |
@@ -68,6 +73,15 @@ How the photo gets to the app depends on what Claude can do where you use it.
 `get_meeting_nights` answers with the [busy evenings](household.md#busy-evenings) of a week. Without a connected calendar, Claude asks
 you about them. `get_dinner_guests` answers with the [guests](household.md#guests) who come for dinner that week, and what each of
 them likes, dislikes and can't eat.
+
+`get_home_bar` answers with your [home bar](household.md#home-bar), shelf by shelf. `get_drinkers` answers with who the drinks
+are for: your family, or for the date of a dinner whoever is home that day and the guests of that evening. For each person it
+says whether **21+** is ticked and what their **Drink Notes** are, and it tells Claude to suggest only drinks without alcohol
+when nobody at the table has **21+** ticked. Here it is Claude that keeps to this and that works out what you are missing. In
+[Pair a Drink](recipes.md#pair-a-drink) the app checks both itself.
+
+`get_recipe` also gives the drinks kept with a recipe, and `review_meal_plan` says which recipe each meal is, so Claude can
+look them up for a planned dinner.
 
 `get_recipe` and `search_recipes` give a recipe's [nutrition per serving](recipes.md#nutrition-per-serving), when it is known.
 `search_recipes` looks at names and [ingredients](recipes.md#find-a-recipe), and says which ingredient it found. It also says whose

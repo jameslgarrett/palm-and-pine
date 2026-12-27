@@ -135,6 +135,9 @@ The item belongs to that week. It stays when you refresh the list or plan the we
 list. **Delete Week & Start Over** deletes it too. If you typed something by mistake,
 [remove it](#take-something-off-the-list).
 
+What a drink still takes gets here the same way, without typing: under a drink in
+[Pair a Drink](recipes.md#buy-what-a-drink-still-takes), tap **Add to the Grocery List**.
+
 ### By voice or camera
 
 <img src="images/shortcut-item.jpg" width="260" alt="Eggs in Order, marked as from a shortcut, with a checkbox">
@@ -151,6 +154,9 @@ Items sent with the [voice and camera shortcuts](../apple-shortcut.md) join a li
 
 Checking it off in Apple Reminders or on paper does not count, because the app can't see that. If you delete the week, the
 item is kept for another list. The app does not recognize what is in a photo: it is on the list as **(photo)**.
+
+An item that says **For a drink** is kept the same way. It came from
+[Pair a Drink](recipes.md#buy-what-a-drink-still-takes), for a recipe that no week of yours was open for.
 
 ## Take something off the list
 

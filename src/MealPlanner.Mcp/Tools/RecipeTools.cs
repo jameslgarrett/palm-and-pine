@@ -49,7 +49,7 @@ public static class RecipeTools
         return (favorites ? found.OrderBy(r => r.lastCooked ?? DateOnly.MinValue) : found.OrderBy(r => r.matchingIngredients.Count > 0).ThenByDescending(r => r.lastCooked)).Take(50);
     }
 
-    [McpServerTool(Name = "get_recipe"), Description("Get a saved recipe's full ingredients and steps by id. ownPhoto says whether the household gave it a photo of its own, which is shown instead of imageUrl.")]
+    [McpServerTool(Name = "get_recipe"), Description("Get a saved recipe's full ingredients and steps by id. ownPhoto says whether the household gave it a photo of its own, which is shown instead of imageUrl. toDrink is the drinks the household keeps with it: what each is, why it goes with the dish, what goes into it and how to mix it.")]
     public static async Task<object?> GetRecipe(AppDbContext db, [Description("Recipe id (GUID)")] Guid id)
     {
         var r = await db.Recipes.AsNoTracking()
@@ -64,6 +64,7 @@ public static class RecipeTools
             tags = r.Tags,
             ingredients = r.Ingredients.OrderBy(i => i.Order).Select(i => new { i.Name, i.Amount, category = i.Category.ToString(), i.Optional }),
             steps = r.Steps.OrderBy(s => s.Order).Select(s => new { s.Order, s.Text, s.TimerMinutes }),
+            toDrink = (await db.DrinksWithAsync([id]))[id].Select(d => new { kind = d.Kind.ToString(), d.Name, d.Why, ingredients = d.Ingredients, d.Method }),
         };
     }
 

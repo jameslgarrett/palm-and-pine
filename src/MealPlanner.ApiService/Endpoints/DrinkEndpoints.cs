@@ -1,7 +1,9 @@
 using MealPlanner.ApiService.Drinks;
 using MealPlanner.ApiService.Planning;
+using MealPlanner.ApiService.Shopping;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.ApiService.Endpoints;
@@ -26,6 +28,10 @@ public static class DrinkEndpoints
     /// <param name="Seen">The drinks that were suggested before, when somebody asks for others.</param>
     public sealed record TableDto(Guid? MealId, string[]? Seen = null);
     public sealed record PairingDto(string? Kind, string? Name, string? Why, string[]? Ingredients, string? Method);
+
+    /// <param name="Names">What a drink takes that the bar doesn't have.</param>
+    /// <param name="MealId">The planned meal the drink is for. Its week's grocery list gets them.</param>
+    public sealed record ToBuyDto(string[]? Names, Guid? MealId = null);
 
     public static IEndpointRouteBuilder MapDrinks(this IEndpointRouteBuilder app)
     {
@@ -72,6 +78,34 @@ public static class DrinkEndpoints
 
         bar.MapDelete("/{id:guid}", async (AppDbContext db, Guid id, CancellationToken ct) =>
             await db.BarItems.Where(b => b.Id == id).ExecuteDeleteAsync(ct) > 0 ? Results.NoContent() : Results.NotFound());
+
+        // Puts what a drink still takes on a grocery list. For a planned meal that is its week's list, as if somebody typed each
+        // one under "Add a Last-Minute Item". Without a meal, or once its week is over, they wait for the next list to be shopped,
+        // like anything else the household ran out of.
+        bar.MapPost("/shopping", async (AppDbContext db, ShoppingListUpdates updates, HttpContext ctx, ToBuyDto dto, CancellationToken ct) =>
+        {
+            var names = (dto.Names ?? []).Select(n => Pairings.Words(n, BarItem.MaxNameLength)).Where(n => n.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Take(Pairings.MostIngredients).ToList();
+            if (names.Count == 0) return Results.BadRequest("Say what to buy.");
+            var me = (await ApiEndpoints.CurrentMemberAsync(ctx, db))?.Id;
+
+            var week = dto.MealId is { } mealId
+                ? await db.MealPlanEntries.AsNoTracking().Where(e => e.Id == mealId).Select(e => new { e.MealPlanId, e.MealPlan!.WeekStart }).FirstOrDefaultAsync(ct)
+                : null;
+            // A week that is over keeps the list it was shopped with, as GetOrBuildShoppingListAsync says.
+            if (week is not null && week.WeekStart.AddDays(7) >= DateOnly.FromDateTime(DateTime.UtcNow))
+            {
+                await ApiEndpoints.SuggestAsync(db, updates, week.MealPlanId,
+                    [.. names.Select(n => new PlanSuggestion { MealPlanId = week.MealPlanId, Type = SuggestionType.AddItem, Text = n, MemberId = me })]);
+                return Results.Ok(new { added = names.Count, weekStart = (DateOnly?)week.WeekStart });
+            }
+
+            var waiting = await db.NeededItems.Where(n => n.Status == NeededItemStatus.Pending).Select(n => n.Name).ToListAsync(ct);
+            var added = names.Where(n => !waiting.Contains(n, StringComparer.OrdinalIgnoreCase)).ToList();   // asked for twice is bought once
+            db.NeededItems.AddRange(added.Select(n => new NeededItem { Name = n, Category = InStore(n), Source = NeededItemSource.Drink, CreatedByMemberId = me }));
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { added = added.Count, weekStart = (DateOnly?)null });
+        });
 
         var pairings = app.MapGroup("/api/recipes/{id:guid}/pairings").RequireHousehold();
 
@@ -147,19 +181,19 @@ public static class DrinkEndpoints
     }
 
     /// <summary>
-    /// Who the drinks are for. For a planned meal, the family members who are home that day, and the guests when it is a dinner.
-    /// For a recipe that isn't planned, the family.
+    /// Where a store has it when the grocery list doesn't know the name: a bottle is with the drinks. A name it knows, such as
+    /// limes, goes where it always goes.
+    /// </summary>
+    private static ItemCategory InStore(string name) =>
+        BarShelves.Guess(name) is BarShelf.Spirits or BarShelf.Liqueurs or BarShelf.Wine or BarShelf.Beer or BarShelf.Mixers ? ItemCategory.Beverages : ItemCategory.Other;
+
+    /// <summary>
+    /// Who the drinks are for. For a planned meal, the family members who are home that day, and the guests when it is a dinner:
+    /// they eat the dinner, and are gone before its leftovers are lunch. For a recipe that isn't planned, the family.
     /// </summary>
     private static async Task<List<Drinker>> TableAsync(AppDbContext db, Guid? mealId, CancellationToken ct)
     {
-        var members = await db.Members.AsNoTracking().Include(m => m.AwayDays).OrderBy(m => m.Name).ThenBy(m => m.Id).ToListAsync(ct);
         var meal = mealId is { } id ? await db.MealPlanEntries.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, ct) : null;
-        var home = meal is null ? members : [.. members.Where(m => m.AwayDays.All(a => a.Date != meal.Date))];
-        if (home.Count == 0) home = members;   // a meal on a day that everyone is away: they know better, as Batch says
-        var table = home.Select(m => new Drinker(m.Name, m.IsOfDrinkingAge, m.DrinkNotes)).ToList();
-        if (meal is { Slot: MealSlot.Dinner })   // guests eat the dinner, and are gone before its leftovers are lunch
-            table.AddRange((await db.DinnerGuestsAsync(meal.Date, meal.Date, ct: ct))
-                .Select(g => new Drinker(g.Name, g.Preferences.IsOfDrinkingAge, g.Preferences.DrinkNotes, IsGuest: true)));
-        return table;
+        return await db.DrinkersAsync(meal?.Date, withGuests: meal is { Slot: MealSlot.Dinner }, ct);
     }
 }

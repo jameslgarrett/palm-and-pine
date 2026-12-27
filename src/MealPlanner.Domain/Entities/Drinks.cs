@@ -8,6 +8,12 @@ public enum BarShelf { Other = 0, Spirits, Liqueurs, Wine, Beer, Mixers, Garnish
 /// <summary>What a drink is. Only <see cref="AlcoholFree"/> is offered to a table where nobody is 21.</summary>
 public enum DrinkKind { Wine = 0, Beer, Cocktail, AlcoholFree }
 
+public static class DrinkKinds
+{
+    /// <summary>Its name on paper and on the kitchen display. The web app has the same ones (drinks.ts).</summary>
+    public static string Label(this DrinkKind kind) => kind == DrinkKind.AlcoholFree ? "Alcohol-Free" : kind.ToString();
+}
+
 /// <summary>Something the household has to pour or to mix with: a bottle, a mixer, a garnish.</summary>
 public sealed class BarItem : TenantEntity
 {
@@ -56,6 +62,9 @@ public static class BarShelves
 
     private static Regex Words(params string[] terms) =>
         new($@"\b({string.Join('|', terms)})(s|es)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>Bottles first, and what nobody could name last.</summary>
+    public static int Order(BarShelf shelf) => shelf == BarShelf.Other ? int.MaxValue : (int)shelf;
 
     public static BarShelf Guess(string name)
     {

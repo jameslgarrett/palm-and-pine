@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using MealPlanner.Domain.Seeding;
 
 namespace MealPlanner.Tests;
 
@@ -47,6 +48,61 @@ public sealed class ApiTests(MealPlannerApp app)
 
         (await SendAsync(null)).EnsureSuccessStatusCode();
         Assert.Null(await KeptAsync());
+    }
+
+    /// <summary>
+    /// Your Profile has the likes, dislikes and dietary restrictions of the person's own card under Family Members. It is the
+    /// same card, so the week is planned from it, and a household where they are a dinner guest sees it too.
+    /// </summary>
+    [Fact]
+    public async Task Your_profile_says_what_you_eat_and_keeps_it_on_your_own_card()
+    {
+        var (home, elsewhere) = (await app.SeedAsync(Scenario.PlannedWeek), await app.SeedAsync(Scenario.PlannedWeek));
+        using var alex = await app.SignInAsync(home.Email, home.Password);
+        using var hosts = await app.SignInAsync(elsewhere.Email, elsewhere.Password);
+        await InvitationTests.InviteNewPersonAsync(alex, "Robin");
+        static string Said(JsonElement food) => food.ValueKind == JsonValueKind.Null ? "nothing" : string.Join(" | ",
+            new[] { "likes", "dislikes", "dietaryRestrictions" }.Select(list => string.Join(", ", food.GetProperty(list).EnumerateArray().Select(w => w.GetString()))));
+        async Task<JsonElement> OwnAsync(HttpClient me) => (await me.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("food");
+        async Task<JsonElement> CardAsync(HttpClient member, string name) =>
+            (await member.GetFromJsonAsync<JsonElement>("/api/members", Ct)).EnumerateArray().Single(m => m.GetProperty("name").GetString() == name);
+        async Task<JsonElement> SaveAsync(HttpClient me, object profile)
+        {
+            var answer = await me.PutAsJsonAsync("/api/me", profile, Ct);
+            answer.EnsureSuccessStatusCode();
+            return (await answer.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("food");
+        }
+        Assert.Equal(" |  | ", Said(await OwnAsync(alex)));   // three empty lists
+        var robins = Said(await CardAsync(alex, "Robin"));
+
+        var saved = await SaveAsync(alex, new { firstName = "Test", lastName = "Person", likes = new[] { "  Salmon ", "", "Thai food" }, dislikes = new[] { "Olives" }, dietaryRestrictions = new[] { "No peanuts" } });
+        Assert.Equal("Salmon, Thai food | Olives | No peanuts", Said(saved));
+        Assert.Equal("Salmon, Thai food | Olives | No peanuts", Said(await OwnAsync(alex)));
+        Assert.Equal("Salmon, Thai food | Olives | No peanuts", Said(await CardAsync(alex, "Alex")));   // the card says the same
+        Assert.Equal(robins, Said(await CardAsync(alex, "Robin")));   // and nobody else's changed
+
+        // The other way round: what the card says is what Your Profile shows.
+        await GuestTests.SayAtHomeAsync(hosts, likes: ["Ramen"]);
+        Assert.Equal("Ramen |  | ", Said(await OwnAsync(hosts)));
+
+        // A copy of the page from before saves a name without the lists, and changes nothing of them. One list alone changes that one.
+        Assert.Equal("Salmon, Thai food | Olives | No peanuts", Said(await SaveAsync(alex, new { firstName = "Test", lastName = "Person" })));
+        Assert.Equal("Salmon, Thai food | Olives | No peanuts", Said(await SaveAsync(alex, new { firstName = "Test", lastName = "Person", isOfDrinkingAge = true, drinkNotes = "Dry whites" })));
+        Assert.Equal("Salmon, Thai food |  | No peanuts", Said(await SaveAsync(alex, new { firstName = "Test", lastName = "Person", dislikes = Array.Empty<string>() })));
+        var card = await CardAsync(alex, "Alex");
+        Assert.Equal((true, "Dry whites"), (card.GetProperty("isOfDrinkingAge").GetBoolean(), card.GetProperty("drinkNotes").GetString()));   // the drinks stayed
+
+        // A household where Alex comes for dinner goes by what Alex keeps at home, so by this too.
+        var guest = await GuestTests.AddAsync(hosts, "Alex");
+        (await GuestTests.ConnectAsync(alex, await GuestTests.LinkAsync(hosts, guest))).EnsureSuccessStatusCode();
+        var seen = (await hosts.GetFromJsonAsync<JsonElement>("/api/guests", Ct)).EnumerateArray().Single(g => g.GetProperty("id").GetGuid() == guest).GetProperty("ownProfile");
+        Assert.Equal(["Salmon", "Thai food"], seen.GetProperty("likes").EnumerateArray().Select(w => w.GetString()));
+        Assert.Equal(["No peanuts"], seen.GetProperty("dietaryRestrictions").EnumerateArray().Select(w => w.GetString()));
+
+        // Without a household there is no card, so there is nothing to show and nowhere to keep it.
+        using var nobody = await app.SignInWithoutHouseholdAsync();
+        Assert.Equal("nothing", Said(await OwnAsync(nobody)));
+        Assert.Equal("nothing", Said(await SaveAsync(nobody, new { firstName = "Test", lastName = "Person", likes = new[] { "Gone" } })));
     }
 
     internal static string ProfilePhotoOf(byte picture) => $"data:image/jpeg;base64,{Convert.ToBase64String(PretendPhoto.Small(picture))}";

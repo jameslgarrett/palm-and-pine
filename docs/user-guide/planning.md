@@ -102,3 +102,6 @@ else in the household who turned on [notifications](household.md#notifications) 
 
 The printer button opens a clean page to print (`/print/plan`), and the button next to it downloads a PDF. From **Meals**,
 the PDF is a menu that also shows who is away.
+
+All three name the drinks you [kept with a recipe](recipes.md#pair-a-drink) under its meal, after **To drink:**. Leftovers
+have none, because they are another day's dinner. On the printed page each recipe follows with its own **To Drink**.

@@ -9,7 +9,8 @@ screen on the counter, such as Apple HomeView, and for the iPhone's Calendar and
 
 In **Household**, under **Apple HomeView**, tap **Turn On Kitchen Link**. It is off until you do.
 
-Anyone who has the link can see your recipes, meals and groceries, but can't change them. **Replace Link** makes a new
+Anyone who has the link can see your recipes with the drinks you kept with them, your meals and your groceries, but can't
+change them. **Replace Link** makes a new
 address, and **Turn Off Kitchen Link** removes it. Both stop the old address at once, including pinned pages and calendars.
 
 ## Cook from it
@@ -26,6 +27,11 @@ has them. For any other recipe, use **Cook on HomeView** at the end of the
 recipe.
 
 ![A recipe on the kitchen page](images/kitchen-recipe.jpg)
+
+Below the steps, **To Drink** lists the drinks you [kept with the recipe](recipes.md#pair-a-drink): what each one is, why it
+fits, what goes into it and how to mix it. A recipe without any has no such part. To choose a drink, open the recipe in the app.
+
+![To Drink on the kitchen page: a Negroni with why it fits, what goes into it and how to mix it](images/kitchen-to-drink.jpg)
 
 ## Calendar and Reminders
 

@@ -58,8 +58,10 @@ the [grocery list](groceries.md#how-much-is-bought) buys less.
 
 **21+** and **Drink Notes** are for [pairing a drink](recipes.md#pair-a-drink) with a recipe, not for planning meals. Wine,
 beer and cocktails are suggested only for a table where somebody has **21+** ticked, and nobody has until you tick it. **Drink
-Notes** are that person's taste, such as "Dry whites, no rum". Someone who signs in has their own two in
-[Your Profile](#your-profile) as well.
+Notes** are that person's taste, such as "Dry whites, no rum".
+
+Someone who signs in has their own likes, dislikes, dietary restrictions, **21+** and **Drink Notes** in
+[Your Profile](#your-profile) as well, so they don't need Household settings to say what they eat and drink.
 
 Each person has their own save button. Under each name you see whether that person can sign in, and with which email.
 
@@ -165,7 +167,7 @@ who can sign in sees and changes the same one. It holds up to 150 things.
 
 ## Your profile
 
-<img src="images/profile.jpg" width="260" alt="Your profile with photo, name and email, and What You Drink with 21+ ticked and drink notes"> <img src="images/change-password.jpg" width="260" alt="The Change Password form with fields for the current password and twice the new one">
+<img src="images/profile.jpg" width="260" alt="Your profile with photo, name and email, What You Eat with likes, dislikes and dietary restrictions, and What You Drink with 21+ ticked and drink notes"> <img src="images/change-password.jpg" width="260" alt="The Change Password form with fields for the current password and twice the new one">
 
 **Your Profile** (`/me`), in the account menu, has your name, photo and the email you sign in with. Of a photo, only the picture is
 kept: not where and when it was taken, or with which phone. A JPEG photo from before the app did this is cleaned when the app
@@ -173,9 +175,13 @@ starts. Another kind keeps its data until you choose a photo again.
 
 After changing the email you have to sign in again within an hour, with the new one.
 
-**What You Drink** has your own **21+** box and **Drink Notes**, and **Save Profile** saves them with the rest. They are the
-ones on your card under [Family Members](#family-members): a change in either place shows in both, and everyone in the
-household sees it. If you are in more than one household, they are for the one you have open.
+**What You Eat** has your own **Likes**, **Dislikes** and **Dietary Restrictions**, with commas between them. **What You
+Drink** has your own **21+** box and **Drink Notes**. **Save Profile** saves them with the rest.
+
+They are the ones on your card under [Family Members](#family-members): a change in either place shows in both, and everyone
+in the household sees it. The week is planned around what you eat on the days you are home, and a household where you
+[come for dinner with your own profile](#a-guest-who-has-palm--pine-too) plans that dinner around it too. If you are in more
+than one household, they are for the one you have open.
 
 If other households use your profile because you [come there for dinner](#a-guest-who-has-palm--pine-too), **Dinner Guest At** lists
 them. Tap **Stop** next to one, and it no longer sees what you like, dislike and can't eat, or what you drink.

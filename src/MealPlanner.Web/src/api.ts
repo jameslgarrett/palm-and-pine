@@ -276,7 +276,8 @@ export type ApplianceItem = { id: string; name: string }
 // Someone in the household, for the person who is signed in. `claimedBy` is getting the item, `gotBy` has it in the cart.
 export type Shopper = { name: string; you: boolean }
 export type ShoppingItem = {
-  id: string; name: string; amount?: string | null; storeBrand: boolean; alreadyHave: boolean; fromShortcut: boolean
+  id: string; name: string; amount?: string | null; storeBrand: boolean; alreadyHave: boolean
+  fromShortcut: boolean; forADrink: boolean   // sent by voice or camera, or from Pair a Drink: it stays on the lists until somebody has it
   claimedBy?: Shopper | null; gotBy?: Shopper | null; removedBy?: Shopper | null
   atHome?: string | null   // how much of it there is to use up, such as "2 lb" or "some"
   moved?: { category: string | null; store: string | null } | null   // where somebody moved it to, for every list
@@ -447,12 +448,17 @@ export const api = {
   keepPairing: (recipeId: string, d: SuggestedDrink) => http<{ id: string }>(`/recipes/${recipeId}/pairings`,
     { method: 'POST', body: JSON.stringify({ kind: d.kind, name: d.name, why: d.why, ingredients: d.ingredients.map((i) => i.name), method: d.method }) }),
   removePairing: (id: string) => http(`/pairings/${id}`, { method: 'DELETE' }),
+  // What a drink still takes, for a grocery list. `weekStart`: the week whose list has them now, which is the planned meal's.
+  // Null: they wait for the next list, because there is no such meal or its week is over.
+  shopForDrink: (names: string[], mealId: string | null) => http<{ added: number; weekStart: string | null }>('/bar/shopping',
+    { method: 'POST', body: JSON.stringify({ names, mealId }) }),
   addAway: (id: string, date: string) => http(`/members/${id}/away`, { method: 'POST', body: JSON.stringify({ date }) }),
   removeAway: (id: string, date: string) => http(`/members/${id}/away/${date}`, { method: 'DELETE' }),
-  // `drinks`: what is on their own card under Family Members. Null without a household, where nobody has a card.
-  me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null; drinks: Drinks | null }>('/me', { signal: AbortSignal.timeout(10_000) }),
-  updateMe: (firstName: string, lastName: string, email: string, drinks?: Drinks | null) =>
-    http<{ firstName: string | null; lastName: string | null; email: string | null; drinks: Drinks | null }>('/me', { method: 'PUT', body: JSON.stringify({ firstName, lastName, email, ...drinks }) }),
+  // `drinks` and `food`: what the person's own card under Family Members says. Null: no household, so no card.
+  me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null; drinks: Drinks | null; food: Preferences | null }>('/me', { signal: AbortSignal.timeout(10_000) }),
+  updateMe: (firstName: string, lastName: string, email: string, drinks?: Drinks | null, food?: Preferences | null) =>
+    http<{ firstName: string | null; lastName: string | null; email: string | null; drinks: Drinks | null; food: Preferences | null }>('/me',
+      { method: 'PUT', body: JSON.stringify({ firstName, lastName, email, ...drinks, ...food }) }),
   uploadPhoto: (dataUrl: string) => http('/me/photo', { method: 'PUT', body: JSON.stringify({ photo: dataUrl }) }),
   appliances: () => http<ApplianceItem[]>('/appliances'),
   addAppliance: (name: string) => http('/appliances', { method: 'POST', body: JSON.stringify({ name }) }),

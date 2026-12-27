@@ -74,7 +74,15 @@ public static class MealPdf
         return new Line($"{e.Slot}: {e.Recipe?.Name ?? "—"}{(e.IsLeftover ? " (leftovers)" : "")}{min}");
     }
 
-    private static List<Section> PlanSections(MealPlan plan, Func<DateOnly, IReadOnlyList<string>>? away = null)
+    /// <summary>A meal, and under it the drinks the household keeps with its recipe. Leftovers are another day's meal, so they have none.</summary>
+    private static IEnumerable<Line> EntryLines(MealPlanEntry e, ILookup<Guid, DrinkPairing>? drinks)
+    {
+        yield return EntryLine(e);
+        if (!e.IsLeftover && drinks?[e.RecipeId].Select(d => d.Name).ToList() is { Count: > 0 } names)
+            yield return new Line($"To drink: {string.Join(", ", names)}", Indent: 1, Muted: true);
+    }
+
+    private static List<Section> PlanSections(MealPlan plan, ILookup<Guid, DrinkPairing>? drinks, Func<DateOnly, IReadOnlyList<string>>? away = null)
     {
         var byDate = plan.Entries
             .GroupBy(e => e.Date)
@@ -93,7 +101,7 @@ public static class MealPdf
             if (diningOut.Contains(date))
                 lines.Add(new Line("Dining out", Muted: true));
             else if (byDate.TryGetValue(date, out var items) && items.Count > 0)
-                lines.AddRange(items.Select(EntryLine));
+                lines.AddRange(items.SelectMany(e => EntryLines(e, drinks)));
             else
                 lines.Add(new Line("No meal planned", Muted: true));
 
@@ -102,14 +110,19 @@ public static class MealPdf
         return sections;
     }
 
-    public static byte[] WeeklyPlan(MealPlan plan) =>
-        Render(new Doc("Weekly meal plan", Week(plan.WeekStart), PlanSections(plan)));
+    /// <param name="drinks">The drinks the household keeps with each recipe, by the recipe's id.</param>
+    public static byte[] WeeklyPlan(MealPlan plan, ILookup<Guid, DrinkPairing>? drinks = null) => Render(WeeklyPlanDoc(plan, drinks));
 
-    public static byte[] Menu(MealPlan plan, IReadOnlyList<HouseholdMember> members)
+    private static Doc WeeklyPlanDoc(MealPlan plan, ILookup<Guid, DrinkPairing>? drinks) =>
+        new("Weekly meal plan", Week(plan.WeekStart), PlanSections(plan, drinks));
+
+    public static byte[] Menu(MealPlan plan, IReadOnlyList<HouseholdMember> members, ILookup<Guid, DrinkPairing>? drinks = null) => Render(MenuDoc(plan, members, drinks));
+
+    private static Doc MenuDoc(MealPlan plan, IReadOnlyList<HouseholdMember> members, ILookup<Guid, DrinkPairing>? drinks)
     {
         IReadOnlyList<string> Away(DateOnly d) =>
             members.Where(m => m.AwayDays.Any(a => a.Date == d)).Select(m => m.Name).ToList();
-        return Render(new Doc("Weekly menu", Week(plan.WeekStart), PlanSections(plan, Away)));
+        return new Doc("Weekly menu", Week(plan.WeekStart), PlanSections(plan, drinks, Away));
     }
 
     public static byte[] GroceryList(DateOnly weekStart, IEnumerable<IGrouping<string, ShoppingListLine>> stores, Func<string, string?> atHome)
@@ -145,7 +158,18 @@ public static class MealPdf
         return Render(new Doc("Grocery list", Week(weekStart), sections));
     }
 
-    public static byte[] Recipe(Recipe r)
+    /// <param name="drinks">The drinks the household keeps with it.</param>
+    public static byte[] Recipe(Recipe r, IReadOnlyList<DrinkPairing>? drinks = null) => Render(RecipeDoc(r, drinks ?? []));
+
+    // What a document says, a line each. The text of a finished PDF can't be read back, so this is what the tests read.
+    public static IReadOnlyList<string> RecipeText(Recipe r, IReadOnlyList<DrinkPairing> drinks) => Text(RecipeDoc(r, drinks));
+    public static IReadOnlyList<string> WeeklyPlanText(MealPlan plan, ILookup<Guid, DrinkPairing> drinks) => Text(WeeklyPlanDoc(plan, drinks));
+    public static IReadOnlyList<string> MenuText(MealPlan plan, IReadOnlyList<HouseholdMember> members, ILookup<Guid, DrinkPairing> drinks) => Text(MenuDoc(plan, members, drinks));
+
+    private static IReadOnlyList<string> Text(Doc d) =>
+        [d.Title, .. d.Sections.SelectMany(s => (s.Heading is null ? [] : new[] { s.Heading }).Concat(s.Lines.Select(l => new string(' ', l.Indent * 2) + l.Text)))];
+
+    private static Doc RecipeDoc(Recipe r, IReadOnlyList<DrinkPairing> drinks)
     {
         var meta = new List<string>();
         if (r.PrepMinutes > 0) meta.Add($"{r.PrepMinutes} min prep");
@@ -175,10 +199,20 @@ public static class MealPdf
         ]);
         if (!string.IsNullOrWhiteSpace(r.Notes))
             sections.Add(new Section("Notes", [.. r.Notes.Split('\n').Select(l => new Line(l.TrimEnd()))]));
+        if (drinks.Count > 0) sections.Add(new Section("To Drink", [.. drinks.SelectMany(DrinkLines)]));
         if (!string.IsNullOrWhiteSpace(r.SourceUrl))
             sections.Add(new Section(null, [new Line($"Source: {r.SourceUrl}", Muted: true)]));
 
-        return Render(new Doc(r.Name, meta.Count > 0 ? string.Join(" · ", meta) : null, sections));
+        return new Doc(r.Name, meta.Count > 0 ? string.Join(" · ", meta) : null, sections);
+    }
+
+    /// <summary>A drink as the recipe's page shows it: what it is, why, what goes into it and how. A bottle is its own only ingredient.</summary>
+    private static IEnumerable<Line> DrinkLines(DrinkPairing d)
+    {
+        yield return new Line($"{d.Name} · {d.Kind.Label()}", Bold: true);
+        if (d.Why.Length > 0) yield return new Line(d.Why, Indent: 1, Muted: true);
+        if (d.Ingredients.Count > 1) yield return new Line(string.Join(", ", d.Ingredients), Indent: 1);
+        if (!string.IsNullOrWhiteSpace(d.Method)) yield return new Line(d.Method, Indent: 1);
     }
 
     public static string Slug(string s)
