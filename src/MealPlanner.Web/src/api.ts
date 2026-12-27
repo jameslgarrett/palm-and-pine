@@ -256,13 +256,16 @@ export type ShoppingItem = {
   id: string; name: string; amount?: string | null; storeBrand: boolean; alreadyHave: boolean; fromShortcut: boolean
   claimedBy?: Shopper | null; gotBy?: Shopper | null; removedBy?: Shopper | null
   atHome?: string | null   // how much of it there is to use up, such as "2 lb" or "some"
+  moved?: { category: string | null; store: string | null } | null   // where somebody moved it to, for every list
 }
 export type ShoppingCategory = { category: string; items: ShoppingItem[] }
 export type ShoppingStore = { store: string; categories: ShoppingCategory[] }
 export type ShoppingItemFull = ShoppingItem & { id: string; category: string; store: string; alreadyHave: boolean }
 // `readAt` tells which of two answers is the later one. `together`: more than one person can sign in to this household.
-// `removed`: what somebody took off the list, and can put back.
-export type ShoppingList = { listId: string; readAt: number; together: boolean; grouped: ShoppingStore[]; removed: ShoppingStore[] }
+// `removed`: what somebody took off the list, and can put back. `stores`: where an item can be moved to.
+export type ShoppingList = { listId: string; readAt: number; together: boolean; grouped: ShoppingStore[]; removed: ShoppingStore[]; stores: string[] }
+// A store the household buys from. `categories`: what it buys there, which is everything else for the first one.
+export type Store = { name: string; categories: string[]; onlyInBulk: boolean }
 export type OrderDecision = { itemName: string; store: string; choseStoreBrand: boolean; price?: number | null; reason: string }
 export type OrderRun = { runId: string; status: string; startedAt: string; finishedAt?: string | null; summary?: string | null; decisions: OrderDecision[] }
 
@@ -356,6 +359,12 @@ export const api = {
     http<ShoppingList>(`/plans/${planId}/shopping-list/claims`, { method: 'PUT', body: JSON.stringify({ lineIds, claimed, takeOver }), signal: AbortSignal.timeout(10_000) }),
   setRemoved: (planId: string, lineId: string, removed: boolean) =>
     http<ShoppingList>(`/plans/${planId}/shopping-list/removed`, { method: 'PUT', body: JSON.stringify({ lineId, removed }), signal: AbortSignal.timeout(10_000) }),
+  // From now on it is there on every list. What is null is up to the app again.
+  moveItem: (planId: string, lineId: string, category: string | null, store: string | null) =>
+    http<ShoppingList>(`/plans/${planId}/shopping-list/moved`, { method: 'PUT', body: JSON.stringify({ lineId, category, store }) }),
+  stores: () => http<Store[]>('/stores'),
+  saveStores: async (stores: (Store & { was: string | null })[]) => explained<Store[]>(await send('/api/stores', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ stores: stores.map(({ name, was, categories, onlyInBulk }) => ({ name, was, categories, onlyInBulk })) }) })),
   watchShoppingList: (planId: string, signal: AbortSignal) => events(`/plans/${planId}/shopping-list/live`, signal),
   startOrder: (planId: string) => http<{ runId: string }>(`/plans/${planId}/order`, { method: 'POST' }),
   orderRun: (planId: string) => http<OrderRun | undefined>(`/plans/${planId}/order`),

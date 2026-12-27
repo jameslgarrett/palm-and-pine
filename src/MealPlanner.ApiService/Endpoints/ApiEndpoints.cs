@@ -114,24 +114,25 @@ public static class ApiEndpoints
         var storeBrand = profile?.StoreBrandByDefault ?? true;
         IEnumerable<string> pantry = profile is { PantryStaples.Count: > 0 } ? profile.PantryStaples : ShoppingListConsolidator.DefaultPantry;
         // Only seasonings/dry-goods can be "on hand" — never produce/meat/bread (e.g. bell peppers ≠ pepper).
-        bool IsPantry(ShoppingListLine l) => l.Category is ItemCategory.SpicesSeasonings or ItemCategory.PantryDry or ItemCategory.Other
+        // By what the item is, because the household may keep it in another part of its list.
+        bool IsPantry(ShoppingListLine l) => (ItemCategories.Guess(l.Name) ?? l.Category) is ItemCategory.SpicesSeasonings or ItemCategory.PantryDry or ItemCategory.Other
             && ShoppingListConsolidator.IsPantry(l.Name, pantry);
         var raw = new List<ShoppingListConsolidator.RawItem>();
         // Only buy for days that are actually being cooked (dining-out days are already entry-free), and as much as the people who
         // are home will eat. Always in the same order, because names and amounts are put together in it.
         foreach (var batch in await db.BatchesAsync(plan))
             foreach (var ing in batch.Recipe.Ingredients.Where(i => !GroceryName.IsTapWater(i.Name)).OrderBy(i => i.Order).ThenBy(i => i.Id))
-                raw.Add(new(ing.Name, ing.Amount, ing.Category, Store.Walmart, batch.Times));
+                raw.Add(new(ing.Name, ing.Amount, ing.Category, batch.Times));
         foreach (var s in await db.Staples.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync())
-            raw.Add(new(s.Name, s.DefaultAmount, s.Category, s.PreferredStore));
+            raw.Add(new(s.Name, s.DefaultAmount, s.Category, Store: s.PreferredStore));
 
-        var lines = ShoppingListConsolidator.Consolidate(raw, storeBrand);   // merge duplicates, sum quantities
-        ShoppingListConsolidator.RouteBulkToSams(lines);                      // bulk proteins (≥3 lb) → Sam's
+        var stores = await db.StoreMapAsync();
+        var lines = ShoppingListConsolidator.Consolidate(raw, stores, storeBrand);   // merge duplicates, sum quantities
         foreach (var l in lines.Where(IsPantry)) l.AlreadyHave = true;
         foreach (var text in await db.LastMinuteItems(plan.WeekStart).ToListAsync())
-            ShoppingListConsolidator.AddRequested(lines, text, storeBrand);
+            ShoppingListConsolidator.AddRequested(lines, text, stores, storeBrand);
         var needed = (await db.NeededItemsForListAsync(plan.WeekStart))
-            .Select(n => (Item: n, Line: ShoppingListConsolidator.AddNeeded(lines, n, storeBrand))).ToList();
+            .Select(n => (Item: n, Line: ShoppingListConsolidator.AddNeeded(lines, n, stores, storeBrand))).ToList();
 
         if (existing is not null)
         {
@@ -753,7 +754,7 @@ public static class ApiEndpoints
             if (plan is null) return Results.NotFound();
             if (await GetOrBuildShoppingListAsync(db, id, rebuild: false) is not { } sl)
                 return Results.NotFound();
-            return Results.File(MealPdf.GroceryList(plan.WeekStart, sl.lines, await db.AtHomeAsync(id, KitchenClock.Today(cfg[KitchenClock.Setting]))), "application/pdf",
+            return Results.File(MealPdf.GroceryList(plan.WeekStart, (await db.StoreMapAsync()).ByStore(sl.lines), await db.AtHomeAsync(id, KitchenClock.Today(cfg[KitchenClock.Setting]))), "application/pdf",
                 $"grocery-list-{plan.WeekStart:yyyy-MM-dd}.pdf");
         });
 
@@ -792,7 +793,7 @@ public static class ApiEndpoints
                 run.Summary,
                 decisions = run.Decisions.Select(d => new
                 {
-                    d.ItemName, store = d.Store.ToString(), d.ChoseStoreBrand, d.Price, d.Reason,
+                    d.ItemName, d.Store, d.ChoseStoreBrand, d.Price, d.Reason,
                 }).ToList(),
             });
         });
@@ -821,7 +822,7 @@ public static class ApiEndpoints
                     // Straight onto the list that is there: only now is it known that somebody wants it although it may be checked off.
                     var list = await db.ShoppingLists.Include(l => l.Lines).Where(l => l.MealPlanId == id)
                         .OrderByDescending(l => l.GeneratedAt).FirstOrDefaultAsync();
-                    if (list is not null && ShoppingListConsolidator.AddRequested(list.Lines, s.Text!, storeBrand) is { } line)
+                    if (list is not null && ShoppingListConsolidator.AddRequested(list.Lines, s.Text!, await db.StoreMapAsync(), storeBrand) is { } line)
                         db.ShoppingListLines.Add(line);
                 }
                 await db.SaveChangesAsync();

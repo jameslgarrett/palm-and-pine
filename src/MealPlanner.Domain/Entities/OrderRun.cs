@@ -20,7 +20,7 @@ public sealed class OrderDecision : TenantEntity
     public Guid OrderRunId { get; set; }
     public OrderRun? OrderRun { get; set; }
     public required string ItemName { get; set; }
-    public Store Store { get; set; }
+    public required string Store { get; set; }
     public bool ChoseStoreBrand { get; set; }
     public decimal? Price { get; set; }
     public required string Reason { get; set; }   // human-readable rationale for the choice

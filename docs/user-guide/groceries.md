@@ -13,7 +13,8 @@
 - **It is sorted the way a store is laid out:** meat, produce, dairy, pantry and so on. An item's name decides, so chicken is with
   the meat and chicken broth in the pantry. When the name leaves it open, as with "basil", the recipe's own category counts.
 - **Water for cooking isn't on it.** To buy bottles, add water as a [last-minute item](#add-something-else).
-- **It is split by store.** Meat, frozen food and dry goods of 3 lb or more go to Sam's Club, everything else to Walmart.
+- **It is split by store,** as you say in [your stores](#your-stores).
+- **It learns where things go.** When something is in the wrong place, [move it](#move-an-item) once.
 - **Pantry staples are marked Have,** from the list in your [household settings](household.md).
 - **It says what you have some of,** from your list of [food to use up](planning.md#use-up-whats-left).
 
@@ -28,6 +29,32 @@ list stays as it was.
 **Refresh** starts the list over, for example after you changed your [pantry staples](household.md). What is in the cart and
 still needed stays checked off, and what you [removed](#take-something-off-the-list) stays off. What you checked off in
 [Order](#check-off-and-order) has to be checked off again.
+
+### Your stores
+
+<img src="images/stores.jpg" width="260" alt="The Stores page: Corner Shop for everything else, and Farm Stand with Produce and Refrigerated chosen">
+
+Under **Household**, open **Stores** (`/stores`) and say where you buy what:
+
+1. **The first store is for everything** that you don't buy at another one. Type its name.
+2. **Add a store** for each other place, and tap what you buy there, such as Produce at the farm stand.
+3. **Only 3 lb or More** is for a store with bulk packs. What you need less of is then bought at the next store that sells it.
+4. Tap **Save Stores**. The list of a week that isn't over follows right away.
+
+The list has the stores in the same order. When two of them sell the same, the upper one gets it; move a store up with its arrow.
+What is in the cart already keeps the store you bought it in. When you give a store another name, what you moved there goes along.
+
+A new household starts with Walmart, and with Sam's Club for meat, frozen food and dry goods in bulk.
+
+### Move an item
+
+<img src="images/move-item.jpg" width="260" alt="Move Kalamata olives: Meat &amp; Deli as the part of the store, Automatic as the store, and a button to move it">
+
+Tap **Edit**, then **Move** next to the item. Choose another **Part of the Store**, another **Store**, or both.
+
+**It goes there on every list from now on,** for everyone in your household, also when a recipe calls it something else: moving
+"Fresh tomatoes" moves "Tomatoes" too. **Store** says **Automatic** until you choose one, which means that your
+[stores](#your-stores) decide. To undo it, open **Move** again and tap **Put Back Where It Was**.
 
 ### How much is bought
 

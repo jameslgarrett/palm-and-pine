@@ -22,11 +22,11 @@ public sealed class CheckedOffItemTests
 
     /// <summary>The first recipe of the week names the item, and three pounds of something come from the other store.</summary>
     [Theory]
-    [InlineData("Tomato", "Fresh tomatoes", "2 lb", Store.Walmart, true)]
-    [InlineData("Chicken breast", "Chicken breast", "4 lb", Store.Sams, false)]
-    public void An_item_with_another_name_or_store_is_still_the_same_item(string before, string after, string amount, Store store, bool enough)
+    [InlineData("Tomato", "Fresh tomatoes", "2 lb", "Walmart", true)]
+    [InlineData("Chicken breast", "Chicken breast", "4 lb", "Sam's Club", false)]
+    public void An_item_with_another_name_or_store_is_still_the_same_item(string before, string after, string amount, string store, bool enough)
     {
-        var bought = new ShoppingListLine { Name = before, Amount = "2 lb", AlreadyHave = true, GotByMemberId = Guid.NewGuid() };
+        var bought = new ShoppingListLine { Name = before, Amount = "2 lb", Store = "Walmart", AlreadyHave = true, GotByMemberId = Guid.NewGuid() };
         var now = new ShoppingListLine { Name = after, Amount = amount, Store = store };
 
         var (onList, gone) = Follow([bought], [now], new Dictionary<ShoppingListLine, ShoppingListLine>(), new HashSet<ShoppingListLine>(), _ => false);

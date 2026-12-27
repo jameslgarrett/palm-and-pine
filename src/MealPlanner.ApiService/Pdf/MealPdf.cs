@@ -112,23 +112,12 @@ public static class MealPdf
         return Render(new Doc("Weekly menu", Week(plan.WeekStart), PlanSections(plan, Away)));
     }
 
-    // Same names as the web app (zones.ts).
-    private static string ZoneLabel(ItemCategory category) => category switch
-    {
-        ItemCategory.MeatDeli => "Meat & Deli",
-        ItemCategory.BreadBakery => "Bread & Bakery",
-        ItemCategory.PantryDry => "Pantry",
-        ItemCategory.SpicesSeasonings => "Spices & Seasonings",
-        ItemCategory.ToiletriesHousehold => "Household",
-        _ => category.ToString(),
-    };
-
-    public static byte[] GroceryList(DateOnly weekStart, IEnumerable<ShoppingListLine> lines, Func<string, string?> atHome)
+    public static byte[] GroceryList(DateOnly weekStart, IEnumerable<IGrouping<string, ShoppingListLine>> stores, Func<string, string?> atHome)
     {
         var sections = new List<Section>();
         var have = new List<string>();
 
-        foreach (var store in lines.GroupBy(l => l.Store).OrderBy(g => g.Key.ToString(), StringComparer.Ordinal))
+        foreach (var store in stores)
         {
             var secLines = new List<Line>();
             foreach (var cat in store.GroupBy(l => l.Category).OrderBy(g => g.Key.ToString(), StringComparer.Ordinal))
@@ -137,7 +126,7 @@ public static class MealPdf
                 have.AddRange(cat.Where(i => i.AlreadyHave).Select(i => i.Name));
                 if (toBuy.Count == 0) continue;
 
-                secLines.Add(new Line(ZoneLabel(cat.Key), Muted: true, Bold: true));
+                secLines.Add(new Line(ItemCategories.Label(cat.Key), Muted: true, Bold: true));
                 foreach (var it in toBuy)
                 {
                     var amount = string.IsNullOrWhiteSpace(it.Amount) ? "" : $" · {it.Amount}";
@@ -146,7 +135,7 @@ public static class MealPdf
                     secLines.Add(new Line($"{it.Name}{amount}{brand}{here}", Indent: 1));
                 }
             }
-            if (secLines.Count > 0) sections.Add(new Section(store.Key.ToString(), secLines));
+            if (secLines.Count > 0) sections.Add(new Section(store.Key, secLines));
         }
 
         if (have.Count > 0)
@@ -168,7 +157,7 @@ public static class MealPdf
         var ingredients = new List<Line>();
         foreach (var cat in r.Ingredients.GroupBy(i => i.Category))
         {
-            ingredients.Add(new Line(ZoneLabel(cat.Key), Muted: true, Bold: true));
+            ingredients.Add(new Line(ItemCategories.Label(cat.Key), Muted: true, Bold: true));
             foreach (var i in cat)
                 ingredients.Add(new Line(
                     $"{(string.IsNullOrWhiteSpace(i.Amount) ? "" : i.Amount + " ")}{i.Name}{(i.Optional ? " (optional)" : "")}",

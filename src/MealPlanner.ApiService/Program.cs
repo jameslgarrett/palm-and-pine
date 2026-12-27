@@ -129,6 +129,7 @@ app.MapMealPlannerApi();
 
 // The week's grocery list, shared by everyone who is shopping for it.
 app.MapShopping();
+app.MapStores();
 
 // Links that let a family member's account into the household.
 app.MapInvitations();

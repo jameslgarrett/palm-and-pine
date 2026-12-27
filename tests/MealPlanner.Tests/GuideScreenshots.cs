@@ -146,6 +146,10 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.EvaluateAsync("scrollTo(0, 0)");
         await page.GetByRole(AriaRole.Button, new() { Name = "Edit grocery list" }).ClickAsync();
         await SaveAsync(page, "remove-item");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Move Kalamata olives", Exact = true }).ClickAsync();
+        await page.GetByLabel("Part of the store").SelectOptionAsync("MeatDeli");
+        await SaveAsync(page, "move-item");
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Remove Cucumber" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
         await Assertions.Expect(message).ToHaveTextAsync("", new() { Timeout = 10_000 });
@@ -189,6 +193,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await CaptureInvitationAsync(browser, page, signedOut);
         await CaptureGuestsAsync(browser, page);
         await CaptureDrinksAsync(page);
+        await CaptureStoresAsync(page);
 
         await OpenAsync(page, "/me", "Your Profile");
         await SaveAsync(page, "profile");
@@ -205,6 +210,18 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByText("Planned Weeks").WaitForAsync();
         await SaveAsync(page, "restore-backup");
         await page.GetByRole(AriaRole.Button, new() { Name = "Change Nothing" }).ClickAsync();
+    }
+
+    /// <summary>Nothing is saved, so every other picture shows the stores that a new household starts with.</summary>
+    private static async Task CaptureStoresAsync(IPage page)
+    {
+        await OpenAsync(page, "/stores", "Stores");
+        await page.GetByRole(AriaRole.Region, new() { Name = "Walmart" }).GetByRole(AriaRole.Textbox).FillAsync("Corner Shop");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove Sam's Club" }).ClickAsync();
+        await page.GetByLabel("New store’s name").FillAsync("Farm Stand");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        foreach (var part in new[] { "Produce", "Refrigerated" }) await page.GetByRole(AriaRole.Button, new() { Name = part }).ClickAsync();
+        await SaveAsync(page, "stores");
     }
 
     /// <summary>Robin shops for the same list on another phone: one of them takes the meat, the other one the produce.</summary>

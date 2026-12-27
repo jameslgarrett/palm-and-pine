@@ -39,6 +39,7 @@ public sealed class OrderPlacer(
             .FirstOrDefaultAsync(ct)
             ?? throw new InvalidOperationException("No shopping list for this plan — build one first.");
 
+        var stores = await db.StoreMapAsync(ct);
         var toBuy = list.Lines.Where(l => !l.AlreadyHave && l.RemovedAt is null).ToList();
 
         var run = new OrderRun
@@ -54,7 +55,7 @@ public sealed class OrderPlacer(
                 ItemName = l.Name,
                 Store = l.Store,
                 ChoseStoreBrand = l.IsStoreBrand,
-                Reason = Explain(l),
+                Reason = Explain(l, stores),
             }).ToList(),
         };
         db.OrderRuns.Add(run);
@@ -78,11 +79,13 @@ public sealed class OrderPlacer(
     }
 
     /// <summary>The recorded rationale for where to buy and which brand — the heart of the audit trail.</summary>
-    private static string Explain(ShoppingListLine l)
+    private static string Explain(ShoppingListLine l, StoreMap stores)
     {
-        var where = l.Store == Store.Sams
-            ? $"Sam's Club — buying {l.Amount ?? "in bulk"} is cheaper per unit in a bulk pack."
-            : "Walmart — standard grocery item at the best everyday price (delivered).";
+        var where = stores.PlaceOf(l.Name)?.Store == l.Store ? "You moved it to this store."
+            : stores.Stores.Skip(1).FirstOrDefault(s => s.Name == l.Store) is not { } store ? "Your main store."
+            : !store.Categories.Contains(l.Category) ? "You always buy it here."
+            : store.OnlyInBulk ? $"You buy “{ItemCategories.Label(l.Category)}” here in bulk, and need {l.Amount}."
+            : $"You buy “{ItemCategories.Label(l.Category)}” here.";
         var brand = l.IsStoreBrand
             ? "Chose store brand (household default to save money)."
             : "Chose name brand (household preference / quality difference).";
@@ -92,7 +95,7 @@ public sealed class OrderPlacer(
     private async Task<string> PlaceAsync(OrderRun run, IReadOnlyList<ShoppingListLine> toBuy, CancellationToken ct)
     {
         var byStore = toBuy.GroupBy(l => l.Store)
-            .ToDictionary(g => g.Key.ToString(), g => g.Select(l => new { l.Name, l.Amount, storeBrand = l.IsStoreBrand }).ToList());
+            .ToDictionary(g => g.Key, g => g.Select(l => new { l.Name, l.Amount, storeBrand = l.IsStoreBrand }).ToList());
 
         var opt = options.Value;
         Directory.CreateDirectory(opt.WorkingDirectory);

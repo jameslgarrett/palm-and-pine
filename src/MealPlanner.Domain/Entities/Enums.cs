@@ -16,8 +16,6 @@ public enum ItemCategory
     ToiletriesHousehold,
 }
 
-public enum Store { Walmart = 0, Sams = 1 }
-
 /// <summary>Stored as numbers, so a new slot goes at the end. Sort by <see cref="MealSlots.DayOrder"/>, not by value.</summary>
 public enum MealSlot { Dinner = 0, Lunch = 1, Breakfast = 2 }
 

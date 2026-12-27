@@ -113,8 +113,8 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
   line with summed quantities** (unit-aware: tsp/tbsp/cup convert and add up; lb/oz too).
   Items are **re-categorized into real store zones** (Produce, Meat, Dairy, Spices, Pantry…),
   **pantry staples** you already own (salt, pepper, oils, common spices) are auto-marked "✓ have",
-  and **bulk proteins (≥3 lb) route to Sam's** while fresh items stay at Walmart. One-click
-  **copy as text** to paste into Walmart/Notes.
+  and everything is **split by your own stores**: you say what you buy where, also only in bulk (≥3 lb). An item in the
+  wrong place is **moved once**, and stays there on every list. One-click **copy as text** to paste into Notes.
 - **Ready to order** — check off what's on hand, then start the audited order run (logs store + brand + why).
 - **Apple HomeView** — an optional private kitchen link with tonight's recipe for Safari's step-by-step cooking view,
   a meal calendar feed, and a grocery list for Reminders. See `docs/homeview.md`.
@@ -127,7 +127,7 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 
 ## Ordering automation
 
-Live Walmart/Sam's checkout via Playwright is **disabled by default** (`Ordering:Enabled`). Until a
+Live checkout at your stores via Playwright is **disabled by default** (`Ordering:Enabled`). Until a
 logged-in browser session is provided it logs the full **audit trail** (which store, store-brand vs
 name-brand, and why) and writes an order manifest without touching a cart.
 
@@ -183,7 +183,6 @@ Migrations apply automatically on startup via `DbInitializer`, which also seeds 
 ## Good to know before you use it
 
 - **It is made for a home network,** not for the open internet. [SECURITY.md](SECURITY.md) says why, and how to report a problem.
-- **Groceries are split between Walmart and Sam's Club.** Other stores aren't supported yet.
 - **Claude is Anthropic's product, with [its own terms](https://code.claude.com/docs/en/legal-and-compliance).** Everyone who runs
   this app uses their own Claude account. This project isn't affiliated with Anthropic, Apple, Walmart or Sam's Club.
 
