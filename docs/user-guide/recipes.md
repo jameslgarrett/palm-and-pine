@@ -34,10 +34,10 @@ times, servings, nutrition, ingredients and steps. Check it, change what you lik
 
 **From a card or your head.** Tap **Type It In Myself** (`/recipes/new`). Only the name is required.
 
-- **Automatic** picks the protein and an ingredient's category from the names. The category is the heading the ingredient is
-  listed under in the recipe.
-- An earlier version saved some proteins wrong, such as pork for hamburgers. They are corrected once, when this version starts
-  for the first time. Where you had picked another protein yourself, yours stays.
+- **Automatic** picks the protein and an ingredient's category from the names. The recipe's own name counts first, so pork chops
+  with chicken stock are pork. The category is the heading the ingredient is listed under in the recipe.
+- Earlier versions saved some proteins wrong, such as pork for hamburgers, or chicken for planned pork chops with chicken stock.
+  They are corrected once, when this version starts for the first time. Where you had picked another protein yourself, yours stays.
 - In recipes that Claude planned, most ingredients used to be under **Other**. They are sorted when this version starts. A recipe you
   typed in or changed yourself stays as it is.
 - Enter after an ingredient's name starts the next ingredient.

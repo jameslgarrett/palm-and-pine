@@ -51,7 +51,7 @@ public static partial class RecipePage
         var steps = found.Steps.Take(RecipeInput.MaxRows).Select(t => new StepInput(Limit(t, RecipeInput.MaxTextLength), null)).ToArray();
         var (prep, cook) = Times(found);
 
-        return new RecipeInput(name, ProteinOf(name, ingredients.Select(i => i.Name!)), prep, cook, Servings(found.Yield),
+        return new RecipeInput(name, ProteinClassifier.Infer(name, ingredients.Select(i => i.Name!)), prep, cook, Servings(found.Yield),
             SaysLowCarb().IsMatch($"{name} {found.Keywords}"), ingredients, steps, null, [], address.AbsoluteUri,
             RecipeJsonLd.WebUrl(RecipeImageEnricher.ExtractImage(address, html))
                 ?? ImageOf(found, address),
@@ -72,10 +72,6 @@ public static partial class RecipePage
 
     private static string? ImageOf(Found found, Uri address) =>
         Uri.TryCreate(address, found.Image, out var image) ? RecipeJsonLd.WebUrl(image.AbsoluteUri) : null;
-
-    /// <summary>The name says it best: a beef stew with chicken broth is beef. Then the ingredients.</summary>
-    public static string ProteinOf(string name, IEnumerable<string> ingredients) =>
-        ProteinClassifier.Infer(name) is not "Vegetarian" and var protein ? protein : ProteinClassifier.Infer(name, ingredients);
 
     // ---- JSON-LD ----
 

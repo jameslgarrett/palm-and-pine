@@ -29,4 +29,16 @@ public sealed class IngredientTests
     [InlineData("Shakshuka", "eggs", "Egg")]
     public void The_protein_is_recognized_from_the_name_or_the_ingredients(string recipe, string ingredient, string protein) =>
         Assert.Equal(protein, ProteinClassifier.Infer(recipe, [ingredient]));
+
+    [Theory]
+    [InlineData("Creamy Mushroom Pork Chops", "Pork", "pork chops", "chicken stock")]
+    [InlineData("Beef Stew", "Beef", "beef chuck", "chicken broth", "bacon")]
+    [InlineData("Lamb Shanks", "Lamb", "lamb shanks", "beef broth")]
+    [InlineData("Cheeseburger Casserole", "Beef", "ground beef", "bacon", "eggs")]
+    [InlineData("Weeknight Burgers", "Turkey", "lean ground turkey", "buns")]            // beef, unless other meat is ground for them
+    [InlineData("Swedish Meatballs", "Beef", "ground beef", "ground pork", "chicken stock")]
+    [InlineData("Swedish Meatballs", "Beef", "frozen meatballs", "chicken stock")]
+    [InlineData("Beef Dumplings", "Beef", "ground pork", "wrappers")]
+    public void The_name_counts_before_the_ingredients(string recipe, string protein, params string[] ingredients) =>
+        Assert.Equal(protein, ProteinClassifier.Infer(recipe, ingredients));
 }

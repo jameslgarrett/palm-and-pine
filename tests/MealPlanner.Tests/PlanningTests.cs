@@ -90,6 +90,28 @@ public sealed class PlanningTests(MealPlannerApp app)
     }
 
     [Fact]
+    public async Task A_recipes_protein_comes_from_its_name_and_not_from_its_stock()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        await AddFoodAsync(alex, ("Pork Chops", null));
+        await using var claude = await McpTests.ConnectAsync(app, alex);
+
+        await ApiTests.PlanWithClaudeAsync(alex, seeded.WeekStart.AddDays(7));
+        await McpTests.CallAsync(claude, "upsert_recipe", new()
+        {
+            ["name"] = "Beef Stew From Claude Desktop", ["steps"] = new[] { "Simmer." },
+            ["ingredients"] = new[] { new { name = "Chicken stock", amount = "1 qt", category = "PantryDry" } },
+        });
+
+        Assert.Equal("Pork", await ProteinAsync("Stand-In Pork Chops Stew"));
+        Assert.Equal("Beef", await ProteinAsync("Beef Stew From Claude Desktop"));
+
+        async Task<string?> ProteinAsync(string name) =>
+            (await alex.GetFromJsonAsync<JsonElement>($"/api/recipes?query={Uri.EscapeDataString(name)}", Ct)).EnumerateArray().Single().GetProperty("primaryProtein").GetString();
+    }
+
+    [Fact]
     public async Task Food_to_use_up_goes_into_one_plan_and_is_free_again_without_it()
     {
         var seeded = await app.SeedAsync(Scenario.PlannedWeek);
@@ -160,7 +182,7 @@ public sealed class PlanningTests(MealPlannerApp app)
     {
         var seeded = await app.SeedAsync(Scenario.PlannedWeek);
         using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
-        var today = DateOnly.FromDateTime(DateTime.Now);   // the kitchen's clock
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);   // the clock of the kitchen in the tests
         var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
         var soup = await RecipeEditingTests.AddAsync(alex, new("Soup") { Ingredients = [new("Cabbage", "1", "Produce")], Steps = [new("Cook it.")] });
         await ApiTests.CreatePlanAsync(alex, monday.AddDays(-7), (6, soup));

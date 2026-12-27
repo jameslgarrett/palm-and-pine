@@ -6,7 +6,7 @@ namespace MealPlanner.UnitTests;
 /// <summary>Recipes saved by an earlier version get the right protein when the app is updated, unless somebody chose another.</summary>
 public sealed class SavedProteinTests(EmptyDatabase database) : IClassFixture<EmptyDatabase>
 {
-    private const int Form = 1, Planned = 2;   // RecipeOrigin.Custom and WebCaptured
+    private const int ClaudeDesktop = 0, Form = 1, Planned = 2;   // RecipeOrigin.Manual, Custom and WebCaptured
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -61,6 +61,38 @@ public sealed class SavedProteinTests(EmptyDatabase database) : IClassFixture<Em
         await db.Database.MigrateAsync(Ct);   // as at every start of the app
 
         Assert.Equal("Pork", Assert.Single(await ProteinsAsync(db)).Value);
+    }
+
+    [Fact]
+    public async Task Planned_recipes_get_the_protein_of_their_name()
+    {
+        await using var db = await database.OpenAsItWasAsync("ShopTogether");
+        await SaveAsync(db, "Creamy Mushroom Pork Chops", "Chicken", Planned, "Pork chops", "Chicken stock");
+        await SaveAsync(db, "Beef Stew", "Chicken", ClaudeDesktop, "Beef chuck", "Chicken broth");
+        await SaveAsync(db, "Lamb Burgers", "Beef", Planned, "Ground lamb", "Buns");
+
+        await db.Database.MigrateAsync(Ct);
+
+        Assert.Equal(new() { ["Creamy Mushroom Pork Chops"] = "Pork", ["Beef Stew"] = "Beef", ["Lamb Burgers"] = "Lamb" }, await ProteinsAsync(db));
+    }
+
+    [Fact]
+    public async Task Proteins_of_planned_recipes_that_were_right_or_chosen_by_somebody_stay()
+    {
+        await using var db = await database.OpenAsItWasAsync("ShopTogether");
+        await SaveAsync(db, "Weeknight Burgers", "Turkey", Planned, "Ground turkey", "Buns");
+        await SaveAsync(db, "Weeknight Stew", "Chicken", Planned, "Chicken thighs", "Bacon");
+        await SaveAsync(db, "Pork Dumplings", "Seafood", Planned, "Ground pork", "Chicken stock");    // not what the old rule picked
+        await SaveAsync(db, "Garlic Pork Chops", "Chicken", Form, "Pork chops", "Chicken stock");       // somebody saw it in the form
+        await SaveAsync(db, "Pork Fried Rice", null, Planned, "Eggs");                                 // filled in when the app starts
+
+        await db.Database.MigrateAsync(Ct);
+
+        Assert.Equal(new()
+        {
+            ["Weeknight Burgers"] = "Turkey", ["Weeknight Stew"] = "Chicken", ["Pork Dumplings"] = "Seafood",
+            ["Garlic Pork Chops"] = "Chicken", ["Pork Fried Rice"] = null,
+        }, await ProteinsAsync(db));
     }
 
     // With SQL, because the tables are those of an earlier version and our classes are not.
