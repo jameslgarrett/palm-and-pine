@@ -292,6 +292,8 @@ export type ShoppingItemFull = ShoppingItem & { id: string; category: string; st
 export type ShoppingList = { listId: string; readAt: number; together: boolean; grouped: ShoppingStore[]; removed: ShoppingStore[]; stores: string[] }
 // A store the household buys from. `categories`: what it buys there, which is everything else for the first one.
 export type Store = { name: string; categories: string[]; onlyInBulk: boolean }
+/** What the household buys again and again. `nextWeek` is the Monday of the next week whose list has it. */
+export type RegularItem = { id: string; name: string; amount: string | null; store: string | null; everyWeeks: number; nextWeek: string }
 export type OrderDecision = { itemName: string; store: string; choseStoreBrand: boolean; price?: number | null; reason: string }
 export type OrderRun = { runId: string; status: string; startedAt: string; finishedAt?: string | null; summary?: string | null; decisions: OrderDecision[] }
 
@@ -441,6 +443,12 @@ export const api = {
   disconnectGuestAccount: (token: string) => http<GuestInvitation>('/guest-link/disconnect', { method: 'POST', body: JSON.stringify({ token }) }),
   bar: () => http<BarItem[]>('/bar'),
   // One thing or a pasted list. What is there already is not added twice.
+  regularItems: () => http<RegularItem[]>('/regular-items'),
+  addRegularItems: async (text: string) => explained<{ added: number; alreadyThere: number }>(await send('/api/regular-items',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })),
+  saveRegularItem: async ({ id, ...item }: RegularItem) => explained<void>(await send(`/api/regular-items/${id}`,
+    { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) })),
+  removeRegularItem: (id: string) => http(`/regular-items/${id}`, { method: 'DELETE' }),
   addToBar: async (text: string) => explained<{ added: number; alreadyThere: number }>(await send('/api/bar',
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })),
   moveBarItem: (id: string, shelf: BarShelf) => http(`/bar/${id}`, { method: 'PUT', body: JSON.stringify({ shelf }) }),

@@ -207,6 +207,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await CaptureGuestsAsync(browser, page);
         await CaptureDrinksAsync(page);
         await CaptureStoresAsync(page);
+        await CaptureRegularItemsAsync(page);
 
         await OpenAsync(page, "/me", "Your Profile");
         await Assertions.Expect(page.GetByLabel("Likes", new() { Exact = true })).ToHaveValueAsync("Salmon, Thai food");   // what the card under Family Members says
@@ -254,6 +255,34 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
             await sheet.GetByRole(AriaRole.Button, new() { Name = "Save Aisles" }).ClickAsync();
             await sheet.WaitForAsync(new() { State = WaitForSelectorState.Detached });
             await Assertions.Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("", new() { Timeout = 10_000 });
+        }
+    }
+
+    /// <summary>They are removed at the end, so the grocery list in every other picture is only for the week's meals.</summary>
+    private static async Task CaptureRegularItemsAsync(IPage page)
+    {
+        string[] items = ["Milk", "Coffee", "Paper towels"];
+        await OpenAsync(page, "/regular-items", "Regular Items");
+        await page.GetByLabel("What you buy regularly").FillAsync(string.Join(", ", items));
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        await ChangeAsync("Milk", "1 gallon", 1);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Milk" }).Filter(new() { HasText = "1 gallon" }).WaitForAsync();
+        await ChangeAsync("Coffee", "2 bags", 2, "regular-items");
+        foreach (var item in items)
+        {
+            if (!await Form(item).IsVisibleAsync()) await page.GetByRole(AriaRole.Button, new() { Name = item }).ClickAsync();
+            await Form(item).GetByRole(AriaRole.Button, new() { Name = "Remove" }).ClickAsync();
+            await Form(item).WaitForAsync(new() { State = WaitForSelectorState.Detached });
+        }
+
+        ILocator Form(string item) => page.GetByRole(AriaRole.Form, new() { Name = item });
+        async Task ChangeAsync(string item, string amount, int weeks, string? picture = null)
+        {
+            await page.GetByRole(AriaRole.Button, new() { Name = item }).ClickAsync();
+            await Form(item).GetByLabel("Amount").FillAsync(amount);
+            await Form(item).GetByLabel("How often").SelectOptionAsync($"{weeks}");
+            if (picture is not null) await SaveAsync(page, picture);
+            else await Form(item).GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
         }
     }
 

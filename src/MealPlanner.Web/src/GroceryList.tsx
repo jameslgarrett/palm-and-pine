@@ -160,6 +160,7 @@ export function GroceryList({ plan, first, byAisle, onByAisle, onGone }: {
           <input value={item} onChange={(e) => setItem(e.target.value)} placeholder="Paper towels" aria-label="Last-minute item" className="field min-w-0 flex-1 rounded-full" />
           <button type="submit" disabled={!item.trim()} className="btn bg-tint-fill text-white">Add</button>
         </div>
+        <p className="text-footnote text-secondary">Do you buy it every week? Add it to your <Link to="/regular-items" className="text-tint">regular items</Link>.</p>
       </form>
 
       {list && !list.together && (

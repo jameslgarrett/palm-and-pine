@@ -9,7 +9,7 @@ namespace MealPlanner.ApiService.Shopping;
 internal static class WeekShoppingList
 {
     // The weekly grocery list for a plan, as the plan is now. Everything that shows the list asks here, so it follows every
-    // change of the plan, its recipes, the staples and the shortcut items, and nobody has to remember to update it.
+    // change of the plan, its recipes, the regular items and the shortcut items, and nobody has to remember to update it.
     // Rebuild starts it over: that also forgets what was checked off as being at home. The lines don't include what somebody removed.
     internal static async Task<(Guid listId, List<ShoppingListLine> lines)?> GetOrBuildAsync(
         AppDbContext db, Guid planId, bool rebuild)
@@ -59,7 +59,9 @@ internal static class WeekShoppingList
         IEnumerable<string> pantry = profile is { PantryStaples.Count: > 0 } ? profile.PantryStaples : ShoppingListConsolidator.DefaultPantry;
         // Only seasonings/dry-goods can be "on hand" — never produce/meat/bread (e.g. bell peppers ≠ pepper).
         // By what the item is, because the household may keep it in another part of its list.
-        bool IsPantry(ShoppingListLine l) => (ItemCategories.Guess(l.Name) ?? l.Category) is ItemCategory.SpicesSeasonings or ItemCategory.PantryDry or ItemCategory.Other
+        // What the household buys regularly is no pantry staple in the weeks when it is due, whatever else the settings say.
+        var regulars = (await db.Staples.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync()).FindAll(s => s.IsDue(plan.WeekStart));
+        bool IsPantry(ShoppingListLine l) => !regulars.Exists(s => GroceryName.IsSameThing(s.Name, l.Name)) && (ItemCategories.Guess(l.Name) ?? l.Category) is ItemCategory.SpicesSeasonings or ItemCategory.PantryDry or ItemCategory.Other
             && ShoppingListConsolidator.IsPantry(l.Name, pantry);
         var raw = new List<ShoppingListConsolidator.RawItem>();
         // Only buy for days that are actually being cooked (dining-out days are already entry-free), and as much as the people who
@@ -67,8 +69,7 @@ internal static class WeekShoppingList
         foreach (var batch in await db.BatchesAsync(plan))
             foreach (var ing in batch.Recipe.Ingredients.Where(i => !GroceryName.IsTapWater(i.Name)).OrderBy(i => i.Order).ThenBy(i => i.Id))
                 raw.Add(new(ing.Name, ing.Amount, ing.Category, batch.Times));
-        foreach (var s in await db.Staples.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync())
-            raw.Add(new(s.Name, s.DefaultAmount, s.Category, Store: s.PreferredStore));
+        raw.AddRange(regulars.Select(s => new ShoppingListConsolidator.RawItem(s.Name, s.DefaultAmount, s.Category, Store: s.PreferredStore, IsRegular: true)));
 
         var stores = await db.StoreMapAsync();
         var lines = ShoppingListConsolidator.Consolidate(raw, stores, storeBrand);   // merge duplicates, sum quantities

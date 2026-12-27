@@ -55,11 +55,11 @@ public sealed class StoreTests
         Assert.Equal("Farm Stand", Assert.Single(List(stores, new ShoppingListConsolidator.RawItem("Carrots", "1 lb", Other))).Store);
     }
 
-    /// <summary>A recipe and a recurring buy that need the same thing are one line, in the store of the recurring buy.</summary>
+    /// <summary>A recipe and a regular item that need the same thing are one line, in the store of the regular item.</summary>
     [Fact]
-    public void A_recurring_buy_is_bought_in_the_store_it_is_for()
+    public void A_regular_item_is_bought_in_the_store_it_is_for()
     {
-        var line = Assert.Single(List(new(Ours, []), new("Milk", "1 cup", Other), new("Milk", "1 cup", Other, Store: "Big Box")));
+        var line = Assert.Single(List(new(Ours, []), new("Milk", "1 cup", Other), new("Milk", "1 cup", Other, Store: "Big Box", IsRegular: true)));
 
         Assert.Equal(("Big Box", "2 cups"), (line.Store, line.Amount));
     }

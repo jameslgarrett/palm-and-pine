@@ -53,11 +53,14 @@ public static class PlanningTools
         }).ToList();
     }
 
-    [McpServerTool(Name = "get_staples"), Description("List active recurring staples with category, and the store if they are always bought in the same one.")]
-    public static async Task<object> GetStaples(AppDbContext db) =>
-        await db.Staples.AsNoTracking().Where(s => s.IsActive)
-            .Select(s => new { s.Name, category = s.Category.ToString(), store = s.PreferredStore, s.DefaultAmount })
-            .ToListAsync();
+    [McpServerTool(Name = "get_staples"), Description("List the household's regular items: what it buys every week, or every so many weeks, whatever is for dinner. With category, the store if they are always bought in the same one, and the next week (its Monday) whose list has them.")]
+    public static async Task<object> GetStaples(AppDbContext db, IConfiguration cfg) =>
+        (await db.Staples.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Name).ToListAsync())
+            .Select(s => new
+            {
+                s.Name, category = s.Category.ToString(), store = s.PreferredStore, s.DefaultAmount, s.EveryWeeks,
+                nextWeek = s.NextWeek(KitchenClock.Today(cfg[KitchenClock.Setting])),
+            });
 
     [McpServerTool(Name = "get_recent_meals"), Description("Recently cooked meals (to avoid repeats): recipe name, date, slot for the last N weeks.")]
     public static async Task<object> GetRecentMeals(AppDbContext db, [Description("Weeks back to include")] int weeks = 4)

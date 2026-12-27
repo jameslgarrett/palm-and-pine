@@ -177,7 +177,7 @@ public sealed class StoreListTests(MealPlannerApp app)
 
     private static async Task<IEnumerable<string>> StoresOnListAsync(ShoppingTrip trip) => (await ListAsync(trip)).Select(s => s.Split(": ")[0]);
 
-    private static Task<List<string>> ListAsync(ShoppingTrip trip) => ListAsync(trip.Demo, trip.Plan);
+    internal static Task<List<string>> ListAsync(ShoppingTrip trip) => ListAsync(trip.Demo, trip.Plan);
 
     /// <summary>Like "Walmart: Eggs, Milk", in the order of the page.</summary>
     private static async Task<List<string>> ListAsync(HttpClient person, Guid plan) =>

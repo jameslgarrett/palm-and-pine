@@ -89,10 +89,6 @@ public static class HouseholdEndpoints
             return Results.Ok(dto with { DinnerTime = p.DinnerTime });
         });
 
-        api.MapGet("/staples", async (AppDbContext db) =>
-            Results.Ok(await db.Staples.AsNoTracking().Where(s => s.IsActive)
-                .OrderBy(s => s.Category).ThenBy(s => s.Name).ToListAsync()));
-
         return app;
     }
 }

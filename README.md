@@ -107,6 +107,7 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Live streaming progress** — generation/tweak shows what Claude is doing (searching → reviewing →
   composing), survives refresh/navigation, dismissible popup; one job per household (server-enforced lock).
 - **Tweak** the plan with plain text ("replace Tuesday dinner with salmon"); only that meal changes.
+- **Regular items** — milk every week, coffee every other one: each week's grocery list has what is due.
 - **Review** meals (per-day, who's away) and the **grocery list** (store → zone) as separate screens. The list follows every
   change of the plan by itself, and keeps what was checked off. In the store it can be sorted **by aisle**: look an item up at
   Walmart, Sam's Club or Kroger once, and every later list knows its aisle.

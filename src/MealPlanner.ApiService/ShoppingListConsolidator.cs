@@ -9,7 +9,8 @@ public static partial class ShoppingListConsolidator
 {
     /// <param name="Times">How often the amount is needed, in halves: a recipe for two is cooked 1.5 times for three people.</param>
     /// <param name="Store">The store to buy it in, when somebody chose one for it.</param>
-    public sealed record RawItem(string Name, string? Amount, ItemCategory Category, double Times = 1, string? Store = null);
+    /// <param name="IsRegular">The household buys it anyway, whatever the recipes need of it.</param>
+    public sealed record RawItem(string Name, string? Amount, ItemCategory Category, double Times = 1, string? Store = null, bool IsRegular = false);
 
     /// <summary>Common items most kitchens keep on hand — auto-marked "have" unless the household overrides.</summary>
     public static readonly string[] DefaultPantry =
@@ -51,12 +52,13 @@ public static partial class ShoppingListConsolidator
             {
                 var first = g.First();
                 var display = DisplayName(first.Name);
-                var amounts = g.Where(x => !string.IsNullOrWhiteSpace(x.Amount)).Select(x => (x.Amount!.Trim(), x.Times)).ToList();
+                var meals = g.Where(x => !x.IsRegular).ToList();
+                var amounts = meals.Where(x => !string.IsNullOrWhiteSpace(x.Amount)).Select(x => (x.Amount!.Trim(), x.Times)).ToList();
                 var modelCat = g.Select(x => x.Category).FirstOrDefault(c => c != ItemCategory.Other, first.Category);
                 var line = new ShoppingListLine
                 {
                     Name = display,
-                    Amount = MergeAmounts(amounts, g.Sum(x => WholeTimes(x.Times))),
+                    Amount = WithRegular(MergeAmounts(amounts, meals.Sum(x => WholeTimes(x.Times))), g.FirstOrDefault(x => x.IsRegular)?.Amount?.Trim()),
                     Category = ItemCategories.Guess(display) ?? modelCat,
                     IsStoreBrand = storeBrand,
                 };
@@ -248,6 +250,16 @@ public static partial class ShoppingListConsolidator
         if (distinct.Count > 4) joined += " + …";
         return joined;
     }
+
+    /// <summary>
+    /// A gallon of milk every week, and a cup of it for a recipe: "1 gallon + 1 cup", because nobody buys 17 cups. What is
+    /// weighed or counted in the same way is added up.
+    /// </summary>
+    private static string? WithRegular(string? forMeals, string? regular) =>
+        string.IsNullOrEmpty(regular) ? forMeals
+        : forMeals is null ? regular
+        : Parse(regular) is { } r && Parse(forMeals) is { } m && (r.unit == m.unit || (Family(r.unit), Family(m.unit)) is ("weight", "weight")) ? MergeAmounts([(regular, 1), (forMeals, 1)], 2)
+        : $"{regular} + {forMeals}";
 
     /// <summary>One amount that several meals need, on its own: 1.5 times "2 cups" is "3 cups", and twice "2-3 sprigs" is "2 × 2-3 sprigs".</summary>
     private static string Several(string amount, double times)

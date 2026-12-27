@@ -21,6 +21,7 @@ import Guests from './pages/Guests.tsx'
 import GuestInvitation from './pages/GuestInvitation.tsx'
 import Bar from './pages/Bar.tsx'
 import Stores from './pages/Stores.tsx'
+import RegularItems from './pages/RegularItems.tsx'
 import PrintPlan from './pages/print/PrintPlan.tsx'
 import PrintGrocery from './pages/print/PrintGrocery.tsx'
 import PrintRecipe from './pages/print/PrintRecipe.tsx'
@@ -44,6 +45,7 @@ const router = createBrowserRouter([
       { path: 'guests', element: <Guests /> },
       { path: 'bar', element: <Bar /> },
       { path: 'stores', element: <Stores /> },
+      { path: 'regular-items', element: <RegularItems /> },
       { path: 'admin', element: <Admin /> },
       { path: 'me', element: <UserProfile /> },
     ],

@@ -20,7 +20,8 @@
 | **Notes for the Planner** | Anything else, such as "kid-friendly Fridays". Claude Desktop reads them again when it [builds an order](claude-desktop.md#what-you-can-ask-for) |
 
 Tap **Save Settings** when you're done. If they can't be saved, for example without a connection, the page says so under the
-button and keeps what you typed. The same goes for [family members](#family-members) and their away days. Where you buy your groceries is on its own page: see [your stores](groceries.md#your-stores).
+button and keeps what you typed. The same goes for [family members](#family-members) and their away days. Where you buy your groceries, and what you buy every week, have their own pages: see [your
+stores](groceries.md#your-stores) and [regular items](groceries.md#regular-items).
 
 ## Busy evenings
 

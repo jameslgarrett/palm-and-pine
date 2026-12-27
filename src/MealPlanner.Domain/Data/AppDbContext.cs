@@ -312,6 +312,12 @@ public sealed class AppDbContext : DbContext
             e.Property(s => s.Name).HasMaxLength(GroceryStore.MaxNameLength);
         });
 
+        modelBuilder.Entity<Staple>(e =>
+        {
+            e.Property(s => s.EveryWeeks).HasDefaultValue(1);
+            e.Property(s => s.FirstWeek).HasDefaultValue(new DateOnly(2024, 1, 1));   // a Monday, for what was there before it could be chosen
+        });
+
         modelBuilder.Entity<ItemPlace>(e =>
         {
             e.HasIndex(p => new { p.TenantId, p.Item }).IsUnique();

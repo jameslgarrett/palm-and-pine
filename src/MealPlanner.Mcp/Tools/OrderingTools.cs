@@ -40,7 +40,7 @@ public static class OrderingTools
         return new { saved = true, planId = plan.Id, status = plan.Status.ToString() };
     }
 
-    [McpServerTool(Name = "build_shopping_list"), Description("Generate a shopping list for a plan: aggregates recipe ingredients (as much as the people who are home eat, leftovers included; \"1.5 × 2 lb\" means 3 lb) + active staples + needed-items nobody has bought yet (each is on one week's list at a time) + last-minute items added for that week, puts each in the store and category/zone that the household chose, applies store-brand default, grouped by store then category/zone. \"stores\" is what the household buys where. \"removed\" is what somebody took off the list: don't order it. \"atHome\" is how much of an item is in the house already: ask whether that is enough. Includes the household's own notes, which can say something about ordering.")]
+    [McpServerTool(Name = "build_shopping_list"), Description("Generate a shopping list for a plan: aggregates recipe ingredients (as much as the people who are home eat, leftovers included; \"1.5 × 2 lb\" means 3 lb) + the regular items that are due that week + needed-items nobody has bought yet (each is on one week's list at a time) + last-minute items added for that week, puts each in the store and category/zone that the household chose, applies store-brand default, grouped by store then category/zone. \"stores\" is what the household buys where. \"removed\" is what somebody took off the list: don't order it. \"atHome\" is how much of an item is in the house already: ask whether that is enough. Includes the household's own notes, which can say something about ordering.")]
     public static async Task<object> BuildShoppingList(AppDbContext db, IConfiguration cfg, [Description("Meal plan id (GUID)")] Guid planId)
     {
         var plan = await db.MealPlans.AsNoTracking()
@@ -58,7 +58,7 @@ public static class OrderingTools
             foreach (var ing in batch.Recipe.Ingredients.Where(i => !GroceryName.IsTapWater(i.Name)))
                 lines.Add(Line(ing.Name, Times(batch.Times, ing.Amount), ing.Category));
 
-        foreach (var s in await db.Staples.AsNoTracking().Where(s => s.IsActive).ToListAsync())
+        foreach (var s in (await db.Staples.AsNoTracking().Where(s => s.IsActive).ToListAsync()).Where(s => s.IsDue(plan.WeekStart)))
             lines.Add(Line(s.Name, s.DefaultAmount, s.Category, s.PreferredStore));
 
         // What somebody removed stays off, however the recipes call it. The new list remembers it, so that it can be put back there.
