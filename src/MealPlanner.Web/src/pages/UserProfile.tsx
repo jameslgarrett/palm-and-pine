@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth'
-import { api, type Drinks } from '../api'
-import { DrinkFields } from '../preferences'
+import { api, type Drinks, type Preferences } from '../api'
+import { DrinkFields, WordsField } from '../preferences'
+import { csv, parseCsv } from '../words'
 import { Spinner } from '../Spinner'
 import { Group, Page } from '../ui'
 import NotificationSettings from '../NotificationSettings'
@@ -20,17 +21,23 @@ export default function UserProfile() {
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [drinks, setDrinks] = useState<Drinks | null>(null) // on their card under Family Members. Null: no household, so no card
+  const [food, setFood] = useState<Typed | null>(null)      // the same card's three lists, as text with commas
   const [loaded, setLoaded] = useState(false) // saving before that would erase the name
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
 
   useEffect(() => {
+    // Only the answer to the latest question counts. React asks twice while developing, and the second answer came after
+    // somebody had started typing, and put back what the first one said.
+    let latest = true
     api.me().then((m) => {
+      if (!latest) return
       setFirstName(m.firstName ?? ''); setLastName(m.lastName ?? ''); setEmail(m.email ?? '')
-      setDrinks(m.drinks)
+      setDrinks(m.drinks); setFood(typed(m.food))
       setLoaded(true)
-    }).catch(() => setErr('Could not load your profile. Reload this page to try again.'))
+    }).catch(() => { if (latest) setErr('Could not load your profile. Reload this page to try again.') })
+    return () => { latest = false }
   }, [])
 
   const initials = ((firstName[0] ?? '') + (lastName[0] ?? '') || (auth.email ?? '?').slice(0, 2)).toUpperCase()
@@ -44,7 +51,9 @@ export default function UserProfile() {
   async function save() {
     setSaving(true); setMsg(''); setErr('')
     try {
-      setDrinks((await api.updateMe(firstName.trim(), lastName.trim(), email.trim(), drinks)).drinks) // as it was saved: tidied, and no longer than fits
+      const saved = await api.updateMe(firstName.trim(), lastName.trim(), email.trim(), drinks,
+        food && { likes: parseCsv(food.likes), dislikes: parseCsv(food.dislikes), dietaryRestrictions: parseCsv(food.dietaryRestrictions) })
+      setDrinks(saved.drinks); setFood(typed(saved.food)) // as it was saved: tidied, and no longer than fits
       await auth.refresh()
       setMsg('Saved'); setTimeout(() => setMsg(''), 2500)
     } catch {
@@ -73,8 +82,16 @@ export default function UserProfile() {
         <Row label="Email"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>
       </Group>
 
+      {food && (
+        <Group title="What You Eat" footer="The week is planned around these on the days you’re home.">
+          <WordsField label="Likes" value={food.likes} onChange={(likes) => setFood({ ...food, likes })} />
+          <WordsField label="Dislikes" value={food.dislikes} onChange={(dislikes) => setFood({ ...food, dislikes })} />
+          <WordsField label="Dietary Restrictions" value={food.dietaryRestrictions} onChange={(dietaryRestrictions) => setFood({ ...food, dietaryRestrictions })} />
+        </Group>
+      )}
+
       {drinks && (
-        <Group title="What You Drink" footer="The same as on your card under Family Members, where everyone in the household sees it.">
+        <Group title="What You Drink" footer="What you eat and drink is the same as on your card under Family Members, where everyone in the household sees it.">
           <DrinkFields who="you" ofAge={drinks.isOfDrinkingAge} onOfAge={(isOfDrinkingAge) => setDrinks({ ...drinks, isOfDrinkingAge })}
             notes={drinks.drinkNotes} onNotes={(drinkNotes) => setDrinks({ ...drinks, drinkNotes })} />
         </Group>
@@ -96,6 +113,12 @@ export default function UserProfile() {
     </Page>
   )
 }
+
+type Typed = { likes: string; dislikes: string; dietaryRestrictions: string }
+
+/** Three lists as the text somebody edits. */
+const typed = (food: Preferences | null): Typed | null =>
+  food && { likes: csv(food.likes), dislikes: csv(food.dislikes), dietaryRestrictions: csv(food.dietaryRestrictions) }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return <label className="flex items-center gap-3 px-4"><span className="w-24 shrink-0">{label}</span>{children}</label>

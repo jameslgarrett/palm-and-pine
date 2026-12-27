@@ -32,7 +32,9 @@ public static class ApiEndpoints
     public sealed record ProfileDto(bool LowCarb, bool IncludeLunch, bool IncludeBreakfast,
         bool StoreBrandByDefault, string[] Dislikes, string[] Appliances, string? Notes, string? SalesAdUrl, string[] PantryStaples);
     /// <param name="IsOfDrinkingAge">21 or older, for their own card under Family Members. Left out, it stays as it is, and so do the notes.</param>
-    public sealed record MeUpdateDto(string? FirstName, string? LastName, string? Email, bool? IsOfDrinkingAge = null, string? DrinkNotes = null);
+    /// <param name="Likes">What they like to eat, for the same card. Left out, it stays as it is, and so do the other two lists.</param>
+    public sealed record MeUpdateDto(string? FirstName, string? LastName, string? Email, bool? IsOfDrinkingAge = null, string? DrinkNotes = null,
+        string[]? Likes = null, string[]? Dislikes = null, string[]? DietaryRestrictions = null);
     public sealed record DiningOutDto(string Date, bool DiningOut);
     public sealed record SwapDto(Guid RecipeId);
     public sealed record ManualPlanDto(string WeekStart, ManualEntryDto[] Entries);
@@ -59,6 +61,13 @@ public static class ApiEndpoints
     /// in this household, the one Family Members shows. Null: no household, so no card.
     /// </summary>
     private static object? OwnDrinks(HouseholdMember? card) => card is null ? null : new { card.IsOfDrinkingAge, card.DrinkNotes };
+
+    /// <summary>The same for what they eat: the three lists of that card, which the planner goes by on the days they are home.</summary>
+    private static object? OwnFood(HouseholdMember? card) => card is null ? null : new { card.Likes, card.Dislikes, card.DietaryRestrictions };
+
+    /// <summary>A list as somebody typed it, without the empty places. Left out, it stays as it is.</summary>
+    private static List<string> Typed(string[]? words, List<string> asItIs) =>
+        words is null ? asItIs : [.. words.Select(w => (w ?? "").Trim()).Where(w => w.Length > 0)];
 
     // Ordering opens ~a week before the cooking week — past/current/next week only (prevents far-ahead orders → food waste).
     private static bool IsOrderable(DateOnly weekStart) =>
@@ -219,10 +228,11 @@ public static class ApiEndpoints
                 firstName = user?.FirstName,
                 lastName = user?.LastName,
                 drinks = OwnDrinks(card),
+                food = OwnFood(card),
             });
         });
 
-        // Update the signed-in user's own profile: name + email, and what they drink.
+        // Update the signed-in user's own profile: name + email, and what they eat and drink.
         account.MapPut("/me", async (HttpContext ctx, UserManager<AppUser> users, AppDbContext db, MeUpdateDto dto) =>
         {
             var userId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -235,13 +245,16 @@ public static class ApiEndpoints
             var updateResult = await users.UpdateAsync(user);
             if (!updateResult.Succeeded) return Results.BadRequest(updateResult.Errors.Select(e => e.Description));
 
-            // Kept in one place: their own card, where the rest of the household sees it and the drinks are chosen from.
+            // Kept in one place: their own card, where the rest of the household sees it, the week is planned from and the
+            // drinks are chosen from.
             var card = await CurrentMemberAsync(ctx, db);
-            if (card is not null && (dto.IsOfDrinkingAge is not null || dto.DrinkNotes is not null))
+            if (card is not null)
             {
                 card.IsOfDrinkingAge = dto.IsOfDrinkingAge ?? card.IsOfDrinkingAge;
                 card.DrinkNotes = dto.DrinkNotes is { } notes ? GuestWords.Tidy(notes, GuestWords.MaxNotesLength) : card.DrinkNotes;
-                await db.SaveChangesAsync();
+                (card.Likes, card.Dislikes, card.DietaryRestrictions) =
+                    (Typed(dto.Likes, card.Likes), Typed(dto.Dislikes, card.Dislikes), Typed(dto.DietaryRestrictions, card.DietaryRestrictions));
+                await db.SaveChangesAsync();   // nothing, when everything was left out
             }
 
             var newEmail = dto.Email?.Trim();
@@ -252,7 +265,7 @@ public static class ApiEndpoints
                 await users.SetUserNameAsync(user, newEmail);   // username == email in this app
                 await users.UpdateAsync(user);
             }
-            return Results.Ok(new { user.FirstName, user.LastName, user.Email, drinks = OwnDrinks(card) });
+            return Results.Ok(new { user.FirstName, user.LastName, user.Email, drinks = OwnDrinks(card), food = OwnFood(card) });
         });
 
         account.MapPut("/me/photo", async (HttpContext ctx, UserManager<AppUser> users, PhotoDto dto) =>

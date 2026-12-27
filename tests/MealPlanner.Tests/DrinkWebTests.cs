@@ -257,7 +257,7 @@ public sealed class DrinkWebTests(MealPlannerApp app)
         await Assertions.Expect(heading).ToBeVisibleAsync();
         await Assertions.Expect(ofAge).Not.ToBeCheckedAsync();
         await Assertions.Expect(notes).ToHaveValueAsync("");
-        await Assertions.Expect(page.GetByText("The same as on your card under Family Members, where everyone in the household sees it.")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("What you eat and drink is the same as on your card under Family Members, where everyone in the household sees it.")).ToBeVisibleAsync();
         await ofAge.CheckAsync();
         await notes.FillAsync("  Dry whites,   no rum  ");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save Profile" }).ClickAsync();
