@@ -16,6 +16,7 @@
 - **It is split by store,** as you say in [your stores](#your-stores).
 - **It learns where things go.** When something is in the wrong place, [move it](#move-an-item) once.
 - **Pantry staples are marked Have,** from the list in your [household settings](household.md).
+- **What you buy anyway is on it by itself:** milk every week, coffee every other one. See [regular items](#regular-items).
 - **It says what you have some of,** from your list of [food to use up](planning.md#use-up-whats-left).
 
 For a trip to the store, sort it [by aisle](#sort-the-list-by-aisle) instead.
@@ -31,6 +32,23 @@ of it. Once a week is over, its list stays as it was.
 **Refresh** starts the list over, for example after you changed your [pantry staples](household.md). What is in the cart and
 still needed stays checked off, and what you [removed](#take-something-off-the-list) stays off. What you checked off in
 [Order](#check-off-and-order) has to be checked off again.
+
+### Regular items
+
+<img src="images/regular-items.jpg" width="260" alt="Regular Items: Coffee every 2 weeks, with its amount, next week and store open to change, and Milk and Paper towels every week">
+
+Under **Household**, open **Regular Items** (`/regular-items`) and list what you buy whatever is for dinner. The link under **Add a
+Last-Minute Item** on the grocery list leads there too.
+
+1. Type one item or a whole list, with commas or on lines of their own, and tap **Add**. Each one is for every week from now on.
+2. Tap an item to say how much you buy, how often, when it is due next, and at which store.
+3. Tap **Save**. The lists of this week and later ones follow right away, also on a phone that is already in the store.
+
+- **How often:** every week, or every 2 to 12 weeks. Only the calendar counts, so a list has the same items whenever you open it.
+- **When a recipe needs it too,** both are on one line: 1 gallon + 1 cup of milk. What is weighed or counted alike is added up.
+- **Not this time?** [Remove it](#take-something-off-the-list) from that week's list. It is back when it is due again.
+- **A regular item is never marked Have,** even if it is one of your [pantry staples](household.md): you said that you buy it.
+- **Usual store** means that [your stores](#your-stores) decide. An item that you [moved](#move-an-item) stays where you moved it.
 
 ### Your stores
 

@@ -125,10 +125,15 @@ export default function Settings() {
       <ClaudeDesktopSettings />
       <FamilyMembers />
 
-      <Group title="Shopping" footer="Where you buy what. Your grocery list has a part for each store.">
+      <Group title="Shopping" footer="Where you buy what, and what you buy again and again. Both go into your grocery list.">
         <Link to="/stores" className="flex min-h-13 items-center gap-3 px-4 py-2">
           <Icon name="cart" className="size-6 text-tint" />
           <span className="flex-1">Stores</span>
+          <Icon name="right" className="size-4 text-secondary" />
+        </Link>
+        <Link to="/regular-items" className="flex min-h-13 items-center gap-3 px-4 py-2">
+          <Icon name="refresh" className="size-6 text-tint" />
+          <span className="flex-1">Regular Items</span>
           <Icon name="right" className="size-4 text-secondary" />
         </Link>
       </Group>

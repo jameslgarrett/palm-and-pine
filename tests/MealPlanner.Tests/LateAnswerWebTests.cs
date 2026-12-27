@@ -18,6 +18,9 @@ public sealed class LateAnswerWebTests(MealPlannerApp app)
         "home-bar" => new("/bar", "/api/bar", page => page.GetByText("Nothing here yet."),
             async page => { await page.GetByLabel("What you have").FillAsync("Campari"); await Button(page, "Add").ClickAsync(); },
             page => Button(page, "Remove Campari")),
+        "regular-items" => new("/regular-items", "/api/regular-items", page => page.GetByText("Nothing here yet."),
+            async page => { await page.GetByLabel("What you buy regularly").FillAsync("Coffee"); await Button(page, "Add").ClickAsync(); },
+            page => page.GetByRole(AriaRole.Button, new() { Name = "Coffee" })),
         "guests" => new("/guests", "/api/guests", page => page.GetByText("No guests yet."),
             async page => { await page.GetByLabel("New guest’s name").FillAsync("Sam"); await Button(page, "Add").ClickAsync(); },
             page => page.GetByRole(AriaRole.Heading, new() { Name = "Sam", Exact = true })),
@@ -60,6 +63,7 @@ public sealed class LateAnswerWebTests(MealPlannerApp app)
 
     [Theory]
     [InlineData("home-bar")]
+    [InlineData("regular-items")]
     [InlineData("guests")]
     [InlineData("family-members")]
     [InlineData("claude-desktop-key")]
