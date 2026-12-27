@@ -317,6 +317,8 @@ export type Purchase = { id: string; date: string; store: string; total: number 
 export type PurchasedItem = { id: string; name: string; amount: string | null; price: number | null }
 /** What the household buys again and again. `nextWeek` is the Monday of the next week whose list has it. */
 export type RegularItem = { id: string; name: string; amount: string | null; store: string | null; everyWeeks: number; nextWeek: string }
+/** What they added to the grocery list by hand this many weeks in a row, so it could be a regular item. */
+export type SuggestedItem = { name: string; weeks: number }
 export type OrderDecision = { itemName: string; store: string; choseStoreBrand: boolean; price?: number | null; reason: string }
 export type OrderRun = { runId: string; status: string; startedAt: string; finishedAt?: string | null; summary?: string | null; decisions: OrderDecision[] }
 
@@ -478,6 +480,10 @@ export const api = {
   saveRegularItem: async ({ id, ...item }: RegularItem) => explained<void>(await send(`/api/regular-items/${id}`,
     { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) })),
   removeRegularItem: (id: string) => http(`/regular-items/${id}`, { method: 'DELETE' }),
+  suggestedItems: () => http<SuggestedItem[]>('/regular-items/suggested'),
+  // Yes makes it a regular item. After a no, the app doesn't offer it again.
+  answerSuggestedItem: async (name: string, add: boolean) => explained<{ nextWeek: string | null }>(await send('/api/regular-items/suggested',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, add }) })),
   spending: () => http<Spending>('/spending'),
   addPurchase: async (purchase: { store: string; total: number; date: string }) => explained<void>(await send('/api/spending',
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(purchase) })),

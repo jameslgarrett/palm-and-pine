@@ -572,6 +572,11 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "How Was It?" }));
         await SaveAsync(page, "opinions");
         await CaptureCarbsAsync(page, alex, monday.AddDays(7));
+        await RegularItemTests.AddEachWeekAsync(alex, [-3, -2, -1], "Paper towels");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Groceries", Exact = true }).ClickAsync();
+        await page.GetByText("Buy Paper towels every week?").EvaluateAsync("offer => offer.scrollIntoView({ block: 'center' })");
+        await SaveAsync(page, "regular-item-offer");
         await page.Context.CloseAsync();
     }
 

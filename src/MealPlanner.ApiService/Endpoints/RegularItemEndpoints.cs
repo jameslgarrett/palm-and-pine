@@ -22,6 +22,10 @@ public static class RegularItemEndpoints
     /// <param name="NextWeek">The next week whose list is to have it. The weeks after it are counted from there.</param>
     public sealed record ItemDto(string? Name, string? Amount, string? Store, int EveryWeeks, DateOnly NextWeek);
 
+    /// <param name="Name">What the app offered.</param>
+    /// <param name="Add">False for no, thanks: the app doesn't offer it again.</param>
+    public sealed record AnswerDto(string? Name, bool Add);
+
     public static IEndpointRouteBuilder MapRegularItems(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/regular-items").RequireHousehold();
@@ -31,6 +35,31 @@ public static class RegularItemEndpoints
                 .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(s => new { s.Id, s.Name, amount = s.DefaultAmount, store = s.PreferredStore, s.EveryWeeks, nextWeek = s.NextWeek(Today(cfg)) }));
 
+        // What they put on the list by hand week after week.
+        group.MapGet("/suggested", async (AppDbContext db, IConfiguration cfg, CancellationToken ct) =>
+            (await db.AddedAgainAsync(Today(cfg), Zone(cfg), ct)).Select(a => new { a.Name, a.Weeks }));
+
+        group.MapPost("/suggested", async (AppDbContext db, ShoppingListUpdates updates, IConfiguration cfg, AnswerDto dto, CancellationToken ct) =>
+        {
+            if (Pairings.Words(dto.Name, Staple.MaxNameLength) is not { Length: > 0 } name) return Problem("Say what you buy.");
+            var today = Today(cfg);
+            var known = await db.Staples.ToListAsync(ct);
+            var item = known.Find(s => s.IsActive && StoreMap.KeyOf(s.Name) == StoreMap.KeyOf(name));
+            if (item is null)   // or somebody else in the household answered first
+            {
+                if (dto.Add && known.Count(s => s.IsActive) >= MostItems) return Problem($"There is room for {MostItems} regular items. Remove one first.");
+                // The weeks they added it to have it already.
+                var next = (await db.AddedAgainAsync(today, Zone(cfg), ct)).FirstOrDefault(a => StoreMap.KeyOf(a.Name) == StoreMap.KeyOf(name))?.LastWeek.AddDays(7);
+                Forget(db, known, [name]);
+                item = New(name, next > KitchenClock.MondayOf(today) ? next.Value : KitchenClock.MondayOf(today));
+                item.IsActive = dto.Add;
+                db.Staples.Add(item);
+                await db.SaveChangesAsync(ct);
+                if (dto.Add) await TellAsync(db, updates, cfg, ct);
+            }
+            return Results.Ok(new { nextWeek = item.IsActive ? item.NextWeek(today) : (DateOnly?)null });
+        });
+
         // Adds what isn't there yet, for every week from this one on.
         group.MapPost("", async (AppDbContext db, ShoppingListUpdates updates, IConfiguration cfg, ListDto dto, CancellationToken ct) =>
         {
@@ -38,13 +67,12 @@ public static class RegularItemEndpoints
                 .Select(n => Pairings.Words(n.Trim().TrimStart('-', '•', '*'), Staple.MaxNameLength)).Where(n => n.Length > 0)
                 .DistinctBy(StoreMap.KeyOf).ToList();
             if (names.Count == 0) return Problem("Say what you buy.");
-            var have = (await db.Staples.Where(s => s.IsActive).Select(s => s.Name).ToListAsync(ct)).Select(StoreMap.KeyOf).ToHashSet();
+            var known = await db.Staples.ToListAsync(ct);
+            var have = known.Where(s => s.IsActive).Select(s => StoreMap.KeyOf(s.Name)).ToHashSet();
             var added = names.FindAll(n => !have.Contains(StoreMap.KeyOf(n)));
             if (have.Count + added.Count > MostItems) return Problem($"There is room for {MostItems} regular items. Remove one first.");
-            db.Staples.AddRange(added.Select(n => new Staple
-            {
-                Name = char.ToUpperInvariant(n[0]) + n[1..], Category = ItemCategories.Guess(n) ?? ItemCategory.Other, FirstWeek = KitchenClock.MondayOf(Today(cfg)),
-            }));
+            Forget(db, known, added);
+            db.Staples.AddRange(added.Select(n => New(n, KitchenClock.MondayOf(Today(cfg)))));
             await db.SaveChangesAsync(ct);
             await TellAsync(db, updates, cfg, ct);
             return Results.Ok(new { added = added.Count, alreadyThere = names.Count - added.Count });
@@ -74,7 +102,7 @@ public static class RegularItemEndpoints
 
         group.MapDelete("/{id:guid}", async (AppDbContext db, ShoppingListUpdates updates, IConfiguration cfg, Guid id, CancellationToken ct) =>
         {
-            if (await db.Staples.Where(s => s.Id == id).ExecuteDeleteAsync(ct) == 0) return Results.NotFound();
+            if (await db.Staples.Where(s => s.Id == id && s.IsActive).ExecuteUpdateAsync(set => set.SetProperty(s => s.IsActive, false), ct) == 0) return Results.NotFound();
             await TellAsync(db, updates, cfg, ct);
             return Results.NoContent();
         });
@@ -83,6 +111,19 @@ public static class RegularItemEndpoints
     }
 
     private static DateOnly Today(IConfiguration cfg) => KitchenClock.Today(cfg[KitchenClock.Setting]);
+    private static TimeZoneInfo Zone(IConfiguration cfg) => KitchenClock.Zone(cfg[KitchenClock.Setting]);
+
+    private static Staple New(string name, DateOnly firstWeek) => new()
+    {
+        Name = char.ToUpperInvariant(name[0]) + name[1..], Category = ItemCategories.Guess(name) ?? ItemCategory.Other, FirstWeek = firstWeek,
+    };
+
+    /// <summary>What was removed or not wanted before is only remembered until they do want it.</summary>
+    private static void Forget(AppDbContext db, List<Staple> known, IEnumerable<string> names)
+    {
+        var keys = names.Select(StoreMap.KeyOf).ToHashSet();
+        db.Staples.RemoveRange(known.Where(s => !s.IsActive && keys.Contains(StoreMap.KeyOf(s.Name))));
+    }
 
     /// <summary>Whoever has a list open sees the change at once. The lists of weeks that are over stay as they are.</summary>
     private static async Task TellAsync(AppDbContext db, ShoppingListUpdates updates, IConfiguration cfg, CancellationToken ct)

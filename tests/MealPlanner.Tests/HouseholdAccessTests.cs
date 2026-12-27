@@ -245,7 +245,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         {
             "recipes", $"recipes/{data.Recipe}", $"plans/{data.Plan}", $"plans/week/{HouseholdData.Week}", $"plans/{data.Plan}/shopping-list",
             $"plans/{data.Plan}/revisions", $"plans/{data.Plan}/order", "plans/generation-status", "history", "members", "profile",
-            "needed-items", "regular-items", "spending", "inbox", "kitchen-link", "guests", $"guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", $"food-warnings?from={HouseholdData.Week}&to={HouseholdData.Week}", $"how-was-it?from={HouseholdData.Week}&to={HouseholdData.Week}", "use-up",
+            "needed-items", "regular-items", "regular-items/suggested", "spending", "inbox", "kitchen-link", "guests", $"guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", $"food-warnings?from={HouseholdData.Week}&to={HouseholdData.Week}", $"how-was-it?from={HouseholdData.Week}&to={HouseholdData.Week}", "use-up",
             "bar", $"recipes/{data.Recipe}/pairings", $"recipes/{data.Recipe}/opinions", "stores",
         })
         {
@@ -283,6 +283,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("GET", $"/api/food-warnings?from={HouseholdData.Week}&to={HouseholdData.Week}", null),
         ("GET", "/api/bar", null),
         ("GET", "/api/regular-items", null),
+        ("GET", "/api/regular-items/suggested", null),
+        ("POST", "/api/regular-items/suggested", new { name = "Coffee", add = true }),
         ("GET", "/api/spending", null),
         ("GET", "/api/stores", null),
         ("GET", $"/api/recipes/{d.Recipe}/pairings", null),
