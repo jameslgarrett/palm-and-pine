@@ -10,8 +10,10 @@
   that can't be added up are listed as written, with how often you need them: 2 × 2-3 sprigs.
 - **It buys what you will eat:** for the people who are home each day, and enough for leftovers. See
   [how much is bought](#how-much-is-bought).
-- **It is sorted the way a store is laid out:** meat, produce, dairy, pantry and so on. An item's name decides, so chicken is with
-  the meat and chicken broth in the pantry. When the name leaves it open, as with "basil", the recipe's own category counts.
+- **It is in the order you walk through a store:** produce first, then bread, meat and the shelves, and what has to stay cold
+  last. If your store is laid out differently, [change the order](#the-order-of-the-departments).
+- **An item's name decides where it is,** so chicken is with the meat and chicken broth in the pantry. When the name leaves it open,
+  as with "basil", the recipe's own category counts.
 - **Water for cooking isn't on it.** To buy bottles, add water as a [last-minute item](#add-something-else).
 - **It is split by store,** as you say in [your stores](#your-stores).
 - **It learns where things go.** When something is in the wrong place, [move it](#move-an-item) once.
@@ -66,6 +68,22 @@ What is in the cart already keeps the store you bought it in. When you give a st
 and so do its [aisles](#sort-the-list-by-aisle).
 
 A new household starts with Walmart, and with Sam's Club for meat, frozen food and dry goods in bulk.
+
+### The order of the departments
+
+<img src="images/department-order.jpg" width="260" alt="Order of Departments at Farm Stand: a numbered list from Produce to Frozen, with Refrigerated picked up and the question where it should be">
+
+The list starts with the produce and ends with the frozen food, as you walk through most supermarkets. When a store is laid out
+differently:
+
+1. Under **Household**, open **Stores** and tap **Order of Departments** at that store.
+2. Tap a department, then tap the place where it should be. The others make room.
+3. Tap **Save Stores**.
+
+Each store has its own order. The grocery list, the page to [order](#check-off-and-order) from, the printed list, the PDF, **Copy**, Claude Desktop
+and the list for [Apple Reminders](kitchen-display.md) all follow it. **Use the Usual Order** goes back to where you started.
+
+For the exact way from shelf to shelf, there is the list [by aisle](#sort-the-list-by-aisle).
 
 ### Move an item
 

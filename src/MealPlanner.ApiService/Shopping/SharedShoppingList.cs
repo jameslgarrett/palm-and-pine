@@ -61,7 +61,7 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
         [
             .. stores.ByStore(lines).Select(store => new ShoppingStoreView(store.Key,
             [
-                .. store.GroupBy(l => l.Category).OrderBy(category => category.Key.ToString()).Select(category => new ShoppingCategoryView(category.Key.ToString(),
+                .. stores.ByDepartment(store).Select(category => new ShoppingCategoryView(category.Key.ToString(),
                 [
                     // Always in the same order: the database returns a line that changed in another place, and an item must not
                     // move away under somebody's finger.

@@ -97,8 +97,7 @@ public static class OrderingTools
             .Select(sg => new
             {
                 store = sg.Key,
-                categories = sg.GroupBy(l => l.Category)
-                    .OrderBy(cg => cg.Key.ToString())
+                categories = stores.ByDepartment(sg)
                     .Select(cg => new
                     {
                         category = cg.Key.ToString(),

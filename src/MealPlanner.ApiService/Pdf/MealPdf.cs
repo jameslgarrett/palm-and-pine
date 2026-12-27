@@ -125,22 +125,23 @@ public static class MealPdf
         return new Doc("Weekly menu", Week(plan.WeekStart), PlanSections(plan, drinks, Away));
     }
 
-    /// <param name="aisleOf">Sorts it by aisle. What has none comes last, by department.</param>
-    public static byte[] GroceryList(DateOnly weekStart, IEnumerable<IGrouping<string, ShoppingListLine>> stores, Func<string, string?> atHome, Func<ShoppingListLine, Aisle?>? aisleOf = null) =>
-        Render(GroceryListDoc(weekStart, stores, atHome, aisleOf));
+    /// <param name="byAisle">What has no aisle comes last, by department.</param>
+    public static byte[] GroceryList(DateOnly weekStart, StoreMap stores, IEnumerable<ShoppingListLine> lines, Func<string, string?> atHome, bool byAisle = false) =>
+        Render(GroceryListDoc(weekStart, stores, lines, atHome, byAisle));
 
-    private static Doc GroceryListDoc(DateOnly weekStart, IEnumerable<IGrouping<string, ShoppingListLine>> stores, Func<string, string?> atHome, Func<ShoppingListLine, Aisle?>? aisleOf)
+    private static Doc GroceryListDoc(DateOnly weekStart, StoreMap stores, IEnumerable<ShoppingListLine> lines, Func<string, string?> atHome, bool byAisle)
     {
         var sections = new List<Section>();
         var have = new List<string>();
 
-        foreach (var store in stores)
+        foreach (var store in stores.ByStore(lines))
         {
             var secLines = new List<Line>();
-            foreach (var cat in store.GroupBy(l => aisleOf?.Invoke(l) is { } aisle ? (aisle.Order, Name: "", aisle.Label) : (Order: int.MaxValue, Name: l.Category.ToString(), Label: ItemCategories.Label(l.Category)))
-                .OrderBy(g => g.Key.Order).ThenBy(g => g.Key.Name, StringComparer.Ordinal))
+            foreach (var cat in stores.ByDepartment(store).SelectMany(d => d)   // sorting keeps the order of what is equal, so the departments stay in theirs
+                .GroupBy(l => byAisle && stores.AisleOf(l) is { } aisle ? (aisle.Order, aisle.Label) : (Order: int.MaxValue, Label: ItemCategories.Label(l.Category)))
+                .OrderBy(g => g.Key.Order))
             {
-                var toBuy = cat.Where(i => !i.AlreadyHave).OrderBy(i => aisleOf is null ? "" : i.Name, StringComparer.OrdinalIgnoreCase).ToList();
+                var toBuy = cat.Where(i => !i.AlreadyHave).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
                 have.AddRange(cat.Where(i => i.AlreadyHave).Select(i => i.Name));
                 if (toBuy.Count == 0) continue;
 
@@ -168,7 +169,7 @@ public static class MealPdf
 
     // What a document says, a line each. The text of a finished PDF can't be read back, so this is what the tests read.
     public static IReadOnlyList<string> RecipeText(Recipe r, IReadOnlyList<DrinkPairing> drinks) => Text(RecipeDoc(r, drinks));
-    public static IReadOnlyList<string> GroceryListText(IEnumerable<IGrouping<string, ShoppingListLine>> stores, Func<ShoppingListLine, Aisle?>? aisleOf) => Text(GroceryListDoc(default, stores, _ => null, aisleOf));
+    public static IReadOnlyList<string> GroceryListText(StoreMap stores, IEnumerable<ShoppingListLine> lines, bool byAisle) => Text(GroceryListDoc(default, stores, lines, _ => null, byAisle));
     public static IReadOnlyList<string> WeeklyPlanText(MealPlan plan, ILookup<Guid, DrinkPairing> drinks) => Text(WeeklyPlanDoc(plan, drinks));
     public static IReadOnlyList<string> MenuText(MealPlan plan, IReadOnlyList<HouseholdMember> members, ILookup<Guid, DrinkPairing> drinks) => Text(MenuDoc(plan, members, drinks));
 

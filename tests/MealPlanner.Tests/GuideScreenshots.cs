@@ -296,6 +296,10 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
         foreach (var part in new[] { "Produce", "Refrigerated" }) await page.GetByRole(AriaRole.Button, new() { Name = part }).ClickAsync();
         await SaveAsync(page, "stores");
+        await page.GetByText("Order of Departments").Last.ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Move Refrigerated", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.List, new() { Name = "Departments at Farm Stand" }).EvaluateAsync("list => list.scrollIntoView({ block: 'center' })");
+        await SaveAsync(page, "department-order");
     }
 
     /// <summary>Robin shops for the same list on another phone: one of them takes the meat, the other one the produce.</summary>

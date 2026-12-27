@@ -157,8 +157,8 @@ public sealed class ShoppingTests(MealPlannerApp app)
         await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 5, 29));
         await trip.EditDishAsync(RealWeek);
 
-        Assert.Equal(["MeatDeli: Boneless, skinless chicken thighs", "PantryDry: Avocado oil, Chicken broth", "Produce: Avocado",
-            "Refrigerated: Unsalted butter", "SpicesSeasonings: Garam masala"], await PartsAsync());
+        Assert.Equal(["Produce: Avocado", "MeatDeli: Boneless, skinless chicken thighs", "PantryDry: Avocado oil, Chicken broth",
+            "SpicesSeasonings: Garam masala", "Refrigerated: Unsalted butter"], await PartsAsync());
 
         await ApiTests.AddLastMinuteItemAsync(trip.Demo, trip.Plan, "Water");   // somebody wants bottles
         Assert.Contains("Beverages: Water", await PartsAsync());

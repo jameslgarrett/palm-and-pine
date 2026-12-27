@@ -9,6 +9,10 @@ public sealed class GroceryStore : TenantEntity
     public int SortOrder { get; set; }
     public List<ItemCategory> Categories { get; set; } = [];   // what the household buys here
     public bool OnlyInBulk { get; set; }                       // and only from three pounds on (see StoreMap.BulkPounds)
+    public List<ItemCategory> Departments { get; set; } = [];  // in the order the household walks past them. None: as in most stores
+
+    /// <summary>Every department there is, in the order for this store.</summary>
+    public IEnumerable<ItemCategory> Walk() => Departments.Concat(ItemCategories.WalkingOrder.Except(Departments));
 }
 
 /// <summary>Where somebody moved an item to on a grocery list. It counts for every list from then on.</summary>

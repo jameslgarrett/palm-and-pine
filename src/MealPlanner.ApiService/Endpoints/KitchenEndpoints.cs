@@ -105,7 +105,9 @@ public static partial class KitchenEndpoints
                 .OrderByDescending(p => p.WeekStart).ThenByDescending(p => p.CreatedAt).Select(p => (Guid?)p.Id).FirstOrDefaultAsync(ct);
             var list = planId is { } pid ? await WeekShoppingList.GetOrBuildAsync(db, pid, rebuild: false) : null;
             var atHome = await db.AtHomeAsync(planId ?? Guid.Empty, KitchenClock.Today(cfg[KitchenClock.Setting]), ct);
-            var lines = (list?.lines ?? []).Where(l => !l.AlreadyHave).OrderBy(l => l.Category).ThenBy(l => l.Name).Select(l =>
+            var stores = await db.StoreMapAsync(ct);
+            var toBuy = stores.ByStore((list?.lines ?? []).Where(l => !l.AlreadyHave)).SelectMany(stores.ByDepartment).SelectMany(d => d.OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase));
+            var lines = toBuy.Select(l =>
                 string.Join(", ", new[] { l.Amount, atHome(l.Name) is { } some ? $"{some} at home" : null }.Where(about => !string.IsNullOrWhiteSpace(about))) is { Length: > 0 } about
                     ? $"{l.Name} ({about})" : l.Name);
             return Results.Text(string.Join("\n", lines), "text/plain; charset=utf-8");

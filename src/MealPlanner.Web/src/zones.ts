@@ -6,6 +6,6 @@ const LABELS: Record<string, string> = {
   SpicesSeasonings: 'Spices & Seasonings',
   ToiletriesHousehold: 'Household',
 }
-/** Every category there is, in the order they are offered. */
-export const ZONES = ['Produce', 'MeatDeli', 'Refrigerated', 'Frozen', 'BreadBakery', 'PantryDry', 'SpicesSeasonings', 'Snacks', 'Beverages', 'ToiletriesHousehold', 'Other']
+/** Every category there is, in the order most people walk past them (ItemCategories.WalkingOrder on the server). */
+export const ZONES = ['Produce', 'BreadBakery', 'MeatDeli', 'PantryDry', 'SpicesSeasonings', 'Snacks', 'Beverages', 'ToiletriesHousehold', 'Other', 'Refrigerated', 'Frozen']
 export const zoneLabel = (category: string) => LABELS[category] ?? category

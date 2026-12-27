@@ -128,7 +128,7 @@ public static class PlanningTools
         };
     }
 
-    [McpServerTool(Name = "review_grocery_list"), Description("Review the weekly GROCERY LIST for a plan: the built shopping list grouped by store then zone/category. \"removed\" is what somebody took off the list. Use this for the 'review the list' step — separate from the meal plan. It is as it was when somebody last opened it in the app, so call build_shopping_list first if none exists or if the plan has changed since.")]
+    [McpServerTool(Name = "review_grocery_list"), Description("Review the weekly GROCERY LIST for a plan: the built shopping list grouped by store, then by department in the order the household walks through that store. \"removed\" is what somebody took off the list. Use this for the 'review the list' step — separate from the meal plan. It is as it was when somebody last opened it in the app, so call build_shopping_list first if none exists or if the plan has changed since.")]
     public static async Task<object> ReviewGroceryList(AppDbContext db, [Description("Meal plan id (GUID)")] Guid planId)
     {
         var list = await db.ShoppingLists.AsNoTracking()
@@ -138,12 +138,12 @@ public static class PlanningTools
             .FirstOrDefaultAsync();
         if (list is null) return new { exists = false, note = "No shopping list yet — call build_shopping_list for this planId first." };
 
-        var grouped = (await db.StoreMapAsync()).ByStore(list.Lines.Where(l => l.RemovedAt is null))
+        var stores = await db.StoreMapAsync();
+        var grouped = stores.ByStore(list.Lines.Where(l => l.RemovedAt is null))
             .Select(sg => new
             {
                 store = sg.Key,
-                categories = sg.GroupBy(l => l.Category)
-                    .OrderBy(cg => cg.Key.ToString())
+                categories = stores.ByDepartment(sg)
                     .Select(cg => new
                     {
                         category = cg.Key.ToString(),

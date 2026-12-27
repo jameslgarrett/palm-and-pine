@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, HttpError, type Store } from '../api'
+import { DepartmentOrder } from '../DepartmentOrder'
 import { Icon } from '../Icon'
 import { Chip, Page } from '../ui'
 import { ZONES, zoneLabel } from '../zones'
@@ -34,7 +35,7 @@ export default function Stores() {
 
   function add() {
     if (!newName.trim()) return
-    edit((all) => [...all, draft({ name: newName.trim(), categories: [], onlyInBulk: false }, null)])
+    edit((all) => [...all, draft({ name: newName.trim(), categories: [], onlyInBulk: false, departments: ZONES }, null)])
     setNewName('')
   }
 
@@ -51,7 +52,7 @@ export default function Stores() {
       <Link to="/settings" className="tap inline-flex items-center gap-1 text-tint"><Icon name="left" className="size-4" />Household</Link>
       <p className="px-1 text-subhead text-secondary">
         Your grocery list has a part for each of these stores. Say what you buy in each one. Whatever you don’t choose a store
-        for is at the first one.
+        for is at the first one. Each store’s departments are in the order you walk past them.
       </p>
       {stores?.map((s, i) => (
         <section key={s.key} aria-label={s.name || 'New store'} className="card divide-y divide-line">
@@ -85,6 +86,7 @@ export default function Stores() {
               </label>
             </>
           )}
+          <DepartmentOrder store={s.name} departments={s.departments} onChange={(departments) => editOne(s.key, { departments })} />
         </section>
       ))}
       <form onSubmit={(e) => { e.preventDefault(); add() }} className="card flex gap-2 p-4">

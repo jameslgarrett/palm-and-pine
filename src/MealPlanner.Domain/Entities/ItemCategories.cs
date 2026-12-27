@@ -5,6 +5,16 @@ namespace MealPlanner.Domain.Entities;
 /// <summary>Finds the part of the store an item is in by its name.</summary>
 public static partial class ItemCategories
 {
+    /// <summary>
+    /// How most people walk through a supermarket: the fresh things along the wall first, then the aisles, and what melts last.
+    /// A household can change it for each store (see <see cref="GroceryStore.Departments"/>). The web has the same order in zones.ts.
+    /// </summary>
+    public static readonly IReadOnlyList<ItemCategory> WalkingOrder =
+    [
+        ItemCategory.Produce, ItemCategory.BreadBakery, ItemCategory.MeatDeli, ItemCategory.PantryDry, ItemCategory.SpicesSeasonings, ItemCategory.Snacks,
+        ItemCategory.Beverages, ItemCategory.ToiletriesHousehold, ItemCategory.Other, ItemCategory.Refrigerated, ItemCategory.Frozen,
+    ];
+
     private const string Herb = "(?:basil|thyme|oregano|rosemary|sage|tarragon|marjoram|dill|mint|parsley|cilantro|chives)";
 
     // Whole words, also as a plural. The match that ends last in the name wins, because what comes last is what the item is:

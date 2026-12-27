@@ -110,7 +110,8 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Not for Sam: shrimp** — every recipe you can choose, and every planned meal, says who at that table can't eat it: family
   who are home that day and that evening's guests. "Vegetarian" finds chicken broth, "shellfish" finds prawns.
 - **Regular items** — milk every week, coffee every other one: each week's grocery list has what is due.
-- **Review** meals (per-day, who's away) and the **grocery list** (store → zone) as separate screens. The list follows every
+- **Review** meals (per-day, who's away) and the **grocery list** as separate screens. The list is split by store, with the
+  departments in the order you walk past them, and you can change that order for each store. The list follows every
   change of the plan by itself, and keeps what was checked off. In the store it can be sorted **by aisle**: look an item up at
   Walmart, Sam's Club or Kroger once, and every later list knows its aisle.
 - **Shop together** — tag what you'll get, tick off what you got, and see on every phone at once what the others do
