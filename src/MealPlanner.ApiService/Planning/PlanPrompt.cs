@@ -38,6 +38,9 @@ public static class PlanPrompt
         if (!includeBreakfast) sb.AppendLine("Do NOT plan breakfast.");
 
         if (p?.LowCarb == true) sb.AppendLine("Diet preference: low-carb.");
+        if (p?.CarbGoal is { } goal)
+            sb.AppendLine($"Carb goal: all meals of one day together have at most {goal} g of carbs per person, counting one serving of each. Look for recipes whose page says how many carbs a serving has, and add them up. What people can't eat comes first.");
+        DescribeCarbs(sb, week);
         if (p is not null)
         {
             var size = week.Members.Count > 0 ? week.Members.Count : 2;
@@ -74,6 +77,8 @@ public static class PlanPrompt
         sb.AppendLine($"USER FEEDBACK: {change.Feedback}");
         sb.AppendLine("Keep the meals the user did not ask to change; apply their requested changes.");
         if (p?.LowCarb == true) sb.AppendLine("Keep it low-carb unless the feedback says otherwise.");
+        if (p?.CarbGoal is { } goal) sb.AppendLine($"The household's goal is at most {goal} g of carbs per person a day, counting one serving of each meal. Keep to it with what you change, unless the feedback says otherwise.");
+        DescribeCarbs(sb, change);
         if (p is not null && p.Dislikes.Count > 0) sb.AppendLine($"Still avoid: {string.Join(", ", p.Dislikes)}.");
         DescribeEvenings(sb, change);
         DescribeFood(sb, change);
@@ -82,6 +87,12 @@ public static class PlanPrompt
         var mc = MemberContext(change.Members, change.WeekStart);
         if (mc.Length > 0) sb.AppendLine(mc);
         DescribeGuests(sb, change);
+    }
+
+    private static void DescribeCarbs(StringBuilder sb, PlanRequest request)
+    {
+        if (request.Carbs.Count > 0)
+            sb.AppendLine($"Carbs in one serving of their saved recipes, where it is known: {string.Join("; ", request.Carbs.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"{r.Key} {r.Value} g"))}.");
     }
 
     private static void DescribeEvenings(StringBuilder sb, PlanRequest request)

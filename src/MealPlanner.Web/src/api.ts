@@ -188,6 +188,12 @@ export type Verdict = 'Again' | 'Fine' | 'NotAgain'
 /** A dinner that is over and that whoever is signed in was home for. `said` is null until they say something. */
 export type DinnerToRate = { mealId: string; recipeId: string; date: string; said: Verdict | null }
 export type Opinion = { memberId: string; name: string; isYou: boolean; verdict: Verdict | null }
+/** One serving of each meal of a day. `total` is null when no recipe says it, and at least that much when some don't. */
+export type DaySum = { total: number | null; missing: string[] }
+export type WeekNutrition = {
+  carbGoal: number | null; averageCalories: number | null; averageCarbs: number | null
+  days: { date: string; calories: DaySum; carbs: DaySum }[]
+}
 export type RecipeFilters = { query?: string; tag?: string; protein?: string; maxMinutes?: number; cookedFrom?: string; cookedTo?: string; favoritedBy?: string; useUp?: boolean }
 export type KitchenLink = { token: string | null; lanHost: string | null }
 // `key` is only there in the answer that made it.
@@ -237,6 +243,7 @@ export type Profile = {
   storeBrandByDefault: boolean; dislikes: string[]; appliances: string[]; notes?: string | null
   salesAdUrl?: string | null; pantryStaples: string[]
   dinnerTime: string // "18:00:00", which reminders count back from
+  carbGoal: number | null   // the most grams a day per person. 0 takes it away
 }
 export type Reminders = { start: 'Off' | 'SlowDinners' | 'EveryDinner'; minutesEarly: number; takeOut: boolean; takeOutTime: string }
 // `isOfDrinkingAge`: 21 or older, so wine, beer and cocktails can be suggested for a table they sit at.
@@ -360,6 +367,7 @@ export const api = {
   cookedDays: (id: string) => http<string[]>(`/recipes/${id}/cooked`),
   sayCooked: (id: string, date: string, cooked: boolean) =>
     http<string[]>(`/recipes/${id}/cooked/${date}`, { method: 'PUT', body: JSON.stringify({ cooked }) }),
+  planNutrition: (planId: string) => http<WeekNutrition>(`/plans/${planId}/nutrition`),
   howWasIt: (from: string, to: string) => http<DinnerToRate[]>(`/how-was-it?from=${from}&to=${to}`),
   opinions: (recipeId: string) => http<Opinion[]>(`/recipes/${recipeId}/opinions`),
   sayHowItWas: (recipeId: string, whose: string, verdict: Verdict | null) =>   // 'mine' or a member's id

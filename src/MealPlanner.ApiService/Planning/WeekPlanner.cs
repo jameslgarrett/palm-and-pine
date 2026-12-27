@@ -40,8 +40,10 @@ public sealed class WeekPlanner(
         var useUp = await UseUpAsync(tenantId, weekStart, report, ct);
         var (favorites, notAgain) = await OpinionsAsync(tenantId, except: recent, report, ct);
 
+        var carbs = await CarbsAsync(tenantId, profile, [.. existingNames, .. favorites.Select(f => f.Recipe)], ct);
+
         await Report(report, $"Asking {writer.Name} to compose the week…");
-        var written = await WriteAsync(new NewWeek(weekStart, profile, members, recent, existingNames, instructions) { BusyEvenings = busy, Guests = guests, UseUp = useUp, Favorites = favorites, NotAgain = notAgain }, report, ct);
+        var written = await WriteAsync(new NewWeek(weekStart, profile, members, recent, existingNames, instructions) { BusyEvenings = busy, Guests = guests, UseUp = useUp, Favorites = favorites, NotAgain = notAgain, Carbs = carbs }, report, ct);
         await Report(report, "Saving meals & recipes…");
 
         var plan = new MealPlan { TenantId = tenantId, WeekStart = weekStart, Status = PlanStatus.Draft };
@@ -100,6 +102,12 @@ public sealed class WeekPlanner(
             [.. liked.OrderBy(r => last.GetValueOrDefault(r.Key.RecipeId)).ThenBy(r => r.Key.Recipe).Take(30).Select(r => new Favorite(r.Key.Recipe, [.. r.Order()]))],
             [.. notAgain.OrderBy(r => r.Key.Recipe).Take(50).Select(r => new Favorite(r.Key.Recipe, [.. r.Order()]))]);
     }
+
+    /// <summary>So that the AI can add up a day with these recipes in it.</summary>
+    private async Task<IReadOnlyDictionary<string, int>> CarbsAsync(Guid tenantId, HouseholdProfile? profile, IReadOnlyCollection<string> names, CancellationToken ct) =>
+        profile?.CarbGoal is null ? new Dictionary<string, int>()
+            : (await db.Recipes.IgnoreQueryFilters().AsNoTracking().Where(r => r.TenantId == tenantId && r.Nutrition != null && names.Contains(r.Name)).Select(r => new { r.Name, r.Nutrition }).ToListAsync(ct))
+                .Where(r => r.Nutrition!.Carbs is not null).GroupBy(r => r.Name).ToDictionary(r => r.Key, r => r.Max(same => same.Nutrition!.Carbs!.Value));
 
     /// <summary>Saves recipes that were found but didn't get a place this week (so the search isn't wasted).</summary>
     private async Task PersistExtrasAsync(Guid tenantId, WrittenRecipe[]? extras, bool lowCarb, CancellationToken ct)
@@ -161,8 +169,10 @@ public sealed class WeekPlanner(
         var useUp = await UseUpAsync(tenantId, plan.WeekStart, report, ct);
         var (favorites, notAgain) = await OpinionsAsync(tenantId, except: [], report, ct);
 
+        var carbs = await CarbsAsync(tenantId, profile, [.. current.Select(e => e.Recipe!.Name), .. favorites.Select(f => f.Recipe)], ct);
+
         await Report(report, $"Applying your changes with {writer.Name}…");
-        var written = await WriteAsync(new WeekChange(plan.WeekStart, profile, members, current, feedback) { BusyEvenings = busy, Guests = guests, UseUp = useUp, Favorites = favorites, NotAgain = notAgain }, report, ct);
+        var written = await WriteAsync(new WeekChange(plan.WeekStart, profile, members, current, feedback) { BusyEvenings = busy, Guests = guests, UseUp = useUp, Favorites = favorites, NotAgain = notAgain, Carbs = carbs }, report, ct);
         await Report(report, "Saving the updated week…");
 
         var existingEntries = await db.MealPlanEntries.IgnoreQueryFilters()

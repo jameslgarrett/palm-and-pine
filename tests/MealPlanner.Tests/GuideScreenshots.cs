@@ -570,7 +570,24 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await robin.GetByRole(AriaRole.Button, new() { Name = "Fine", Pressed = true }).WaitForAsync();
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "How Was It?" }));
         await SaveAsync(page, "opinions");
+        await CaptureCarbsAsync(page, alex, monday.AddDays(7));
         await page.Context.CloseAsync();
+    }
+
+    /// <summary>A day within the goal, and one that is over it.</summary>
+    private static async Task CaptureCarbsAsync(IPage page, HttpClient alex, DateOnly monday)
+    {
+        var bowls = await RecipeEditingTests.AddAsync(alex, new("Chicken Burrito Bowls") { PrepMinutes = 20, CookMinutes = 15, Steps = [new("Fill the bowls.")], Nutrition = new { calories = 540, carbs = 24, protein = 41 } });
+        var pizza = await RecipeEditingTests.AddAsync(alex, new("Veggie Pizza") { PrepMinutes = 25, CookMinutes = 12, Steps = [new("Bake it.")], Nutrition = new { calories = 720, carbs = 78, protein = 26 } });
+        await ApiTests.CreatePlanAsync(alex, monday, (0, "Dinner", bowls), (1, "Lunch", bowls), (1, "Dinner", pizza));
+        await page.GotoAsync("/settings");
+        await page.GetByLabel("Carb Goal").FillAsync("60");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save Settings" }).ClickAsync();
+        await page.GetByText("Saved", new() { Exact = true }).WaitForAsync();
+        await page.GotoAsync($"/?week={monday:yyyy-MM-dd}");
+        await page.GetByText("Average day per person").WaitForAsync();
+        await page.GetByText("over your goal").EvaluateAsync("over => over.scrollIntoView({ block: 'center' })");
+        await SaveAsync(page, "carbs-per-day");
     }
 
     private async Task CaptureBusyEveningsAsync(IPage page)

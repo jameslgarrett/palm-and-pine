@@ -16,6 +16,7 @@ export default function Settings() {
   const [memberCount, setMemberCount] = useState<number | null>(null)
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
+  const [carbs, setCarbs] = useState('')
   const [busy, setBusy] = useState(false)
   const [unreachable, setUnreachable] = useState(false)
   const [tries, setTries] = useState(0)
@@ -26,6 +27,7 @@ export default function Settings() {
       if (left) return
       setP(prof)
       setDislikes(prof.dislikes.join(', '))
+      setCarbs(prof.carbGoal ? `${prof.carbGoal}` : '')
       setPantry((prof.pantryStaples ?? []).join(', '))
     }).catch(() => { if (!left) setUnreachable(true) })
     api.members().then((m) => setMemberCount(m.length)).catch(() => {})
@@ -56,7 +58,7 @@ export default function Settings() {
     setBusy(true); setMsg(''); setError('')
     try {
       await api.saveProfile({
-        ...p,
+        ...p, carbGoal: Number(carbs) || 0,
         dislikes: dislikes.split(',').map((s) => s.trim()).filter(Boolean),
         pantryStaples: pantry.split(',').map((s) => s.trim()).filter(Boolean),
       })
@@ -80,6 +82,16 @@ export default function Settings() {
             <input type="checkbox" role="switch" checked={p[k]} onChange={(e) => set(k, e.target.checked)} className="switch" />
           </label>
         ))}
+      </Group>
+
+      <Group footer="The most carbs that a day’s planned meals should come to, for one person. Leave it empty for no goal.">
+        <label className="flex min-h-13 items-center justify-between gap-3 px-4">
+          Carb Goal
+          <span className="flex items-center gap-1.5 text-tint">
+            <input inputMode="numeric" value={carbs} maxLength={3} placeholder="None" onChange={(e) => setCarbs(e.target.value.replace(/\D/g, ''))} className="min-h-11 w-16 bg-transparent text-right" />
+            {carbs && 'g a day'}
+          </span>
+        </label>
       </Group>
 
       <Group footer={<>Dinner reminders count back from this time. Each person turns them on under <Link to="/me" className="text-tint">Your Profile</Link>.</>}>

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { FoodImage } from './foodImage'
 import { fmtMins, TIME_OPTIONS, totalMins } from './time'
 import { WhatTheySaid } from './HowWasIt'
+import { carbsToo } from './nutrition'
 import { Icon } from './Icon'
 import { NotChecked, NotFor } from './NotFor'
 import { useFoodWarnings } from './foodWarnings'
@@ -54,7 +55,7 @@ export function RecipePickerModal({ title, meal, first, onPick, onClose }: {
             <FoodImage recipe={r} className="h-24" emojiClass="text-4xl" />
             <div className="p-3">
               <div className="text-subhead font-semibold">{r.name}</div>
-              <div className="text-footnote text-secondary">{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}<WhyFound recipe={r} /></div>
+              <div className="text-footnote text-secondary">{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}{carbsToo(r)}<WhyFound recipe={r} /></div>
               <WhatTheySaid recipe={r} />
               <NotFor warnings={notFor(r.id, meal.date, meal.slot)} dislikesToo />
             </div>

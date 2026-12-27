@@ -5,6 +5,7 @@ import { FoodImage } from '../foodImage'
 import { fmtMins, TIME_OPTIONS, totalMins } from '../time'
 import { addDays, iso, parseIso, thisWeek, weekRange } from '../dates'
 import { WhatTheySaid } from '../HowWasIt'
+import { carbsToo } from '../nutrition'
 import { Icon } from '../Icon'
 import { bySlot, SLOTS, type Slot } from '../slots'
 import { NoConnection, Note, Page, PopUp, Problem, SearchField, Segmented } from '../ui'
@@ -116,7 +117,7 @@ export default function PlanPicker() {
             <span className="icon-btn glass absolute top-2 right-2 size-9 text-tint"><Icon name="plus" /></span>
             <div className="p-3">
               <div className="text-subhead font-semibold">{r.name}</div>
-              <div className="text-footnote text-secondary">{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}<WhyFound recipe={r} /></div>
+              <div className="text-footnote text-secondary">{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}{carbsToo(r)}<WhyFound recipe={r} /></div>
               <WhatTheySaid recipe={r} />
               <NotFor warnings={notFor(r.id, activeDay, slot)} dislikesToo />
               <span className="sr-only">Add to {activeName} {slot}</span>

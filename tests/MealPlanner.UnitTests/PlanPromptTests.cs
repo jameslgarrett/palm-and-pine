@@ -114,6 +114,18 @@ public sealed class PlanPromptTests
     }
 
     [Fact]
+    public void A_carb_goal_comes_with_what_their_recipes_have()
+    {
+        var week = Week() with { Profile = new() { CarbGoal = 60 }, Carbs = new Dictionary<string, int> { ["Taco Soup"] = 12, ["Chili"] = 30 } };
+        var lines = PlanPrompt.For(week, "Answer briefly.", canOpenLinks: true).Split('\n');
+
+        Assert.Contains(lines, line => line.StartsWith("Carb goal: all meals of one day together have at most 60 g of carbs per person"));
+        Assert.Contains("Carbs in one serving of their saved recipes, where it is known: Chili 30 g; Taco Soup 12 g.", lines);
+        Assert.Contains("at most 60 g of carbs per person a day", PlanPrompt.For(new WeekChange(Monday, week.Profile, [], [], "Something else"), "Answer briefly.", canOpenLinks: true));
+        Assert.DoesNotContain("carbs", PlanPrompt.For(Week(), "Answer briefly.", canOpenLinks: true));
+    }
+
+    [Fact]
     public void What_somebody_doesnt_want_again_is_named_with_who_that_is()
     {
         Favorite[] misses = [new("Liver and Onions", ["Alex", "Robin"])];

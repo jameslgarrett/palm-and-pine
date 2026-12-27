@@ -20,6 +20,42 @@ public sealed class NutritionTests(MealPlannerApp app)
     }
 
     [Fact]
+    public async Task A_planned_week_adds_it_up_and_keeps_the_households_goal()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var stew = await RecipeEditingTests.AddAsync(alex, RecipeEditingTests.Recipe("Counted Stew") with { Nutrition = new { calories = 450, carbs = 70 } });
+        var salad = await RecipeEditingTests.AddAsync(alex, RecipeEditingTests.Recipe("Uncounted Salad"));
+        var monday = seeded.WeekStart.AddDays(7);
+        var plan = await ApiTests.CreatePlanAsync(alex, monday, (0, "Dinner", stew), (1, "Lunch", stew), (1, "Dinner", salad));
+
+        var week = await alex.GetFromJsonAsync<JsonElement>($"/api/plans/{plan}/nutrition", Ct);
+        Assert.Equal([(70, 0), (70, 1)], week.GetProperty("days").EnumerateArray().Select(d => d.GetProperty("carbs")).Select(c => (c.GetProperty("total").GetInt32(), c.GetProperty("missing").GetArrayLength())));
+        Assert.Equal((JsonValueKind.Null, 70, 450), (week.GetProperty("carbGoal").ValueKind, week.GetProperty("averageCarbs").GetInt32(), week.GetProperty("averageCalories").GetInt32()));
+
+        await GoalAsync(60);
+        Assert.Equal(60, (await alex.GetFromJsonAsync<JsonElement>($"/api/plans/{plan}/nutrition", Ct)).GetProperty("carbGoal").GetInt32());
+        await GoalAsync(null);   // from a page that was open since before there was a goal
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await SaveGoalAsync(-5)).StatusCode);
+        await using (var claude = await McpTests.ConnectAsync(app, alex))
+        {
+            Assert.Equal(60, (await McpTests.CallAsync(claude, "get_profile", [])).GetProperty("carbGoal").GetInt32());
+            var saved = await McpTests.CallAsync(claude, "save_plan", new() { ["weekStart"] = $"{monday.AddDays(7):yyyy-MM-dd}", ["entries"] = new[] { new { date = $"{monday.AddDays(7):yyyy-MM-dd}", slot = "Dinner", recipeId = stew, isEasyNight = false } } });
+            Assert.Equal((60, 70), (saved.GetProperty("carbGoal").GetInt32(), Assert.Single(saved.GetProperty("perPersonADay").EnumerateArray()).GetProperty("carbs").GetInt32()));
+        }
+        await GoalAsync(0);
+        Assert.Equal(JsonValueKind.Null, (await alex.GetFromJsonAsync<JsonElement>("/api/profile", Ct)).GetProperty("carbGoal").ValueKind);
+
+        async Task GoalAsync(int? goal) => (await SaveGoalAsync(goal)).EnsureSuccessStatusCode();
+        async Task<HttpResponseMessage> SaveGoalAsync(int? goal)
+        {
+            var profile = (await alex.GetFromJsonAsync<System.Text.Json.Nodes.JsonObject>("/api/profile", Ct))!;
+            if (goal is null) profile.Remove("carbGoal"); else profile["carbGoal"] = goal;
+            return await alex.PutAsJsonAsync("/api/profile", profile, Ct);
+        }
+    }
+
+    [Fact]
     public async Task A_person_types_it_in_changes_it_and_clears_it()
     {
         using var client = await app.SignInAsync();

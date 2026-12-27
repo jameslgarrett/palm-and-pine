@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, HttpError, type DinnerToRate, type EarlierWeek, type FoodWarnings, type GuestsAtDinner, type Plan, type PlanEntry, type PlanRevision, type Verdict } from '../api'
+import { api, HttpError, type DinnerToRate, type EarlierWeek, type FoodWarnings, type GuestsAtDinner, type Plan, type PlanEntry, type PlanRevision, type Verdict, type WeekNutrition } from '../api'
 import { addDays, dayLabel, iso, nextWeek, parseIso, thisWeek, today, weekRange } from '../dates'
+import { AverageDay, DayNutrition } from '../DayNutrition'
 import { FoodImage } from '../foodImage'
 import { HowWasIt } from '../HowWasIt'
 import { ChangeDay } from '../ChangeDay'
@@ -28,6 +29,7 @@ export default function Home() {
   const [company, setCompany] = useState<GuestsAtDinner[]>([])   // who comes for dinner this week
   const [warnings, setWarnings] = useState<FoodWarnings>()   // and who at the table can't eat a meal
   const [eaten, setEaten] = useState<DinnerToRate[]>([])   // the dinners to ask "How was it?" about
+  const [nutrition, setNutrition] = useState<WeekNutrition>()   // what the meals of each day come to
   const [earlier, setEarlier] = useState<EarlierWeek[]>([])   // weeks to repeat, only while this one has no plan
   const [repeating, setRepeating] = useState(false)
   const [changing, setChanging] = useState('')   // the day whose meals are being changed
@@ -55,10 +57,10 @@ export default function Home() {
       const r = p ? await api.planRevisions(p.id).catch(() => []) : []
       const e = p ? [] : await api.earlierWeeks(week).catch(() => [])
       const sunday = iso(addDays(parseIso(week), 6))
-      const [g, w, h] = await Promise.all([api.guestsAtDinner(week, sunday).catch(() => []), p ? api.foodWarnings(week, sunday).catch(() => undefined) : undefined,
-        p ? api.howWasIt(week, sunday).catch(() => []) : []])
+      const [g, w, h, n] = await Promise.all([api.guestsAtDinner(week, sunday).catch(() => []), p ? api.foodWarnings(week, sunday).catch(() => undefined) : undefined,
+        p ? api.howWasIt(week, sunday).catch(() => []) : [], p ? api.planNutrition(p.id).catch(() => undefined) : undefined])
       if (ignore) return
-      setPlan(p); setRevisions(r); setEarlier(e); setCompany(g); setWarnings(w); setEaten(h); setUnreachable(noAnswer); setLoaded(wanted)   // together, so the page never mixes two weeks
+      setPlan(p); setRevisions(r); setEarlier(e); setCompany(g); setWarnings(w); setEaten(h); setNutrition(n); setUnreachable(noAnswer); setLoaded(wanted)   // together, so the page never mixes two weeks
     }
     load()
     return () => { ignore = true }
@@ -153,13 +155,16 @@ export default function Home() {
         </div>
       ) : (
         <>
-          <PlanSummary plan={plan} />
+          <div>
+            <PlanSummary plan={plan} />
+            <AverageDay week={nutrition} />
+          </div>
           {!warnings && <NotChecked />}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {Array.from({ length: 7 }, (_, i) => iso(addDays(parseIso(week), i))).map((date) => (
               <DayCard key={date} date={date} entries={plan.entries.filter((e) => e.date === date)} busy={busy || reloading} working={gen.active}
                 guests={company.find((c) => c.date === date)?.names ?? []}
-                warnings={warnings} problem={problemAt(date)} eaten={eaten} onSaid={(recipeId, said) => setEaten((all) => all.map((d) => d.recipeId === recipeId ? { ...d, said } : d))}
+                warnings={warnings} problem={problemAt(date)} nutrition={nutrition} eaten={eaten} onSaid={(recipeId, said) => setEaten((all) => all.map((d) => d.recipeId === recipeId ? { ...d, said } : d))}
                 diningOut={(plan.diningOutDates ?? []).includes(date)} onDiningOut={(on) => toggleDiningOut(date, on)} onChange={() => setChanging(date)} />
             ))}
           </div>
@@ -259,8 +264,8 @@ function entryMeta(e: PlanEntry) {
   return [e.slot === 'Dinner' && e.isEasyNight && 'Easy night', e.isLeftover ? 'Leftovers' : e.recipe && totalMins(e.recipe) > 0 && fmtMins(totalMins(e.recipe))].filter(Boolean).join(' · ')
 }
 
-function DayCard({ date, entries, guests, warnings, eaten, problem, diningOut, busy, working, onSaid, onDiningOut, onChange }: {
-  date: string; entries: PlanEntry[]; guests: string[]; warnings?: FoodWarnings; eaten: DinnerToRate[]; problem: string; diningOut: boolean; busy: boolean; working: boolean
+function DayCard({ date, entries, guests, warnings, nutrition, eaten, problem, diningOut, busy, working, onSaid, onDiningOut, onChange }: {
+  date: string; entries: PlanEntry[]; guests: string[]; warnings?: FoodWarnings; nutrition?: WeekNutrition; eaten: DinnerToRate[]; problem: string; diningOut: boolean; busy: boolean; working: boolean
   onSaid: (recipeId: string, said: Verdict | null) => void; onDiningOut: (on: boolean) => void; onChange: () => void
 }) {
   const label = dayLabel(date)
@@ -315,6 +320,7 @@ function DayCard({ date, entries, guests, warnings, eaten, problem, diningOut, b
           {ask(e)}
         </Fragment>
       ))}
+      {!diningOut && <DayNutrition week={nutrition} date={date} />}
       <div className="flex divide-x divide-line text-subhead print:hidden">
         {!diningOut && (
           <button type="button" onClick={onChange} disabled={busy || working /* a tweak replaces all meals when it is done */} aria-label={`${meals.length > 0 ? 'Change Meals' : 'Add a Meal'}, ${label}`}

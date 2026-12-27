@@ -14,7 +14,7 @@ public static class OrderingTools
     public sealed record PlanEntryInput(string Date, string Slot, Guid RecipeId, bool IsEasyNight, bool IsLeftover = false);
     public sealed record PurchasedItemInput(string Name, string Category, decimal? Price, string? Amount = null);
 
-    [McpServerTool(Name = "save_plan"), Description("Save a weekly meal plan as a Draft. Entries reference existing recipe ids (call upsert_recipe first for new recipes). The answer has \"warnings\": meals with something in them that a person or guest at that table can't eat or doesn't like, going by the names of the ingredients. Tell the user about them, and offer another meal.")]
+    [McpServerTool(Name = "save_plan"), Description("Save a weekly meal plan as a Draft. Entries reference existing recipe ids (call upsert_recipe first for new recipes). The answer has \"perPersonADay\", what one serving of each of a day's meals adds up to, to compare with the carbGoal if there is one, and \"warnings\": meals with something in them that a person or guest at that table can't eat or doesn't like, going by the names of the ingredients. Tell the user about them, and offer another meal.")]
     public static async Task<object> SavePlan(AppDbContext db,
         [Description("ISO date (yyyy-MM-dd) of the week start")] string weekStart,
         [Description("Planned meals: date, slot (Breakfast/Lunch/Dinner), recipeId, isEasyNight, isLeftover (true when it is eaten from an earlier dinner this week, with that dinner's recipeId)")] PlanEntryInput[] entries,
@@ -46,7 +46,9 @@ public static class OrderingTools
             {
                 e.Date, slot = e.Slot.ToString(), recipe = recipes[e.RecipeId].Name, who = w.Who ?? "the whole household", cantEat = w.CantEat, has = w.Foods, theySay = w.Because,
             })).ToList();
-        return new { saved = true, planId = plan.Id, status = plan.Status.ToString(), warnings };
+        foreach (var meal in plan.Entries) meal.Recipe = recipes[meal.RecipeId];
+        var goal = await db.Profiles.Select(p => p.CarbGoal).FirstOrDefaultAsync();
+        return new { saved = true, planId = plan.Id, status = plan.Status.ToString(), warnings, carbGoal = goal, perPersonADay = PlanningTools.PerPersonADay(plan.Entries) };
     }
 
     [McpServerTool(Name = "build_shopping_list"), Description("Generate a shopping list for a plan: aggregates recipe ingredients (as much as the people who are home eat, leftovers included; \"1.5 × 2 lb\" means 3 lb) + the regular items that are due that week + needed-items nobody has bought yet (each is on one week's list at a time) + last-minute items added for that week, puts each in the store and category/zone that the household chose, applies store-brand default, grouped by store, then by category/zone in the order the household walks through that store. \"stores\" is what the household buys where. \"removed\" is what somebody took off the list: don't order it. \"atHome\" is how much of an item is in the house already: ask whether that is enough. \"aisle\" is where the household found it in that store. Includes the household's own notes, which can say something about ordering.")]
