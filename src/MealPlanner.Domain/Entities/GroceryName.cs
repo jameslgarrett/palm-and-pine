@@ -45,6 +45,11 @@ public static partial class GroceryName
         return name.Trim();
     }
 
+    /// <summary>What people call it: "Boneless, skinless chicken thighs" are "chicken thighs". But ground beef stays ground beef.</summary>
+    public static string InShort(string name) =>
+        string.Join(' ', Regex.Replace(WithoutDetails(name).ToLowerInvariant(), @"\(.*?\)|,", " ").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => w is "ground" || !Modifiers.Contains(w)));
+
     private static string Words(string text)
     {
         var n = Regex.Replace(text.ToLowerInvariant(), @"\(.*?\)", " ");   // drop parentheticals

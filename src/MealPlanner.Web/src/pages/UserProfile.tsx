@@ -5,6 +5,7 @@ import { DrinkFields } from '../preferences'
 import { Spinner } from '../Spinner'
 import { Group, Page } from '../ui'
 import NotificationSettings from '../NotificationSettings'
+import ReminderSettings from '../ReminderSettings'
 import GuestOf from '../GuestOf'
 import ChangePassword from './ChangePassword'
 import { Avatar } from './ProfileMenu'
@@ -89,6 +90,7 @@ export default function UserProfile() {
       <GuestOf />
 
       <NotificationSettings />
+      {drinks && <ReminderSettings />}
 
       <ChangePassword />
 

@@ -317,7 +317,7 @@ public sealed class PlanningTests(MealPlannerApp app)
     private static async Task RepeatAsync(HttpClient client, Guid plan, DateOnly monday) =>
         (await client.PostAsJsonAsync($"/api/plans/{plan}/repeat", new { weekStart = $"{monday:yyyy-MM-dd}" }, Ct)).EnsureSuccessStatusCode();
 
-    private static async Task DineOutAsync(HttpClient client, Guid plan, DateOnly day) =>
+    internal static async Task DineOutAsync(HttpClient client, Guid plan, DateOnly day) =>
         (await client.PostAsJsonAsync($"/api/plans/{plan}/dining-out", new { date = $"{day:yyyy-MM-dd}", diningOut = true }, Ct)).EnsureSuccessStatusCode();
 
     /// <summary>What is on which day of the week, counted from Monday.</summary>

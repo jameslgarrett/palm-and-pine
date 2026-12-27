@@ -226,7 +226,9 @@ export type Profile = {
   lowCarb: boolean; includeLunch: boolean; includeBreakfast: boolean
   storeBrandByDefault: boolean; dislikes: string[]; appliances: string[]; notes?: string | null
   salesAdUrl?: string | null; pantryStaples: string[]
+  dinnerTime: string // "18:00:00", which reminders count back from
 }
+export type Reminders = { start: 'Off' | 'SlowDinners' | 'EveryDinner'; minutesEarly: number; takeOut: boolean; takeOutTime: string }
 // `isOfDrinkingAge`: 21 or older, so wine, beer and cocktails can be suggested for a table they sit at.
 export type Drinks = { isOfDrinkingAge: boolean; drinkNotes: string }
 export type Member = Drinks & {
@@ -347,6 +349,8 @@ export const api = {
   claudeKey: () => http<ClaudeKey>('/claude-key'),
   createClaudeKey: () => http<ClaudeKey>('/claude-key', { method: 'POST' }),   // also replaces an existing key
   deleteClaudeKey: () => http('/claude-key', { method: 'DELETE' }),
+  reminders: () => http<Reminders & { dinnerTime: string }>('/reminders'),
+  saveReminders: (r: Reminders) => http<void>('/reminders', { method: 'PUT', body: JSON.stringify(r) }),
   notificationKey: () => http<{ publicKey: string }>('/notifications/key'),
   addNotificationDevice: (device: { address: string; publicKey: string; secret: string; site: string }) =>
     http<{ id: string }>('/notifications/devices', { method: 'POST', body: JSON.stringify(device) }),
