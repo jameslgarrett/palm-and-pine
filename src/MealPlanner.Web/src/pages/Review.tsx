@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, type Member, type Plan, type PlanEntry } from '../api'
 import { Spinner } from '../Spinner'
@@ -10,28 +10,24 @@ import { bySlot } from '../slots'
 import { dayLabel, weekRange } from '../dates'
 import { Icon } from '../Icon'
 import { Page, Placeholder } from '../ui'
+import { useAnswer } from '../useAnswer'
 
 // Review the weekly MEAL PLAN — per-day cards, who's away that day, propose swaps, send for review.
 export default function Review() {
-  const [plan, setPlan] = useState<Plan | undefined>()
-  const [members, setMembers] = useState<Member[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loaded, show] = useAnswer<{ plan?: Plan; members: Member[] } | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [swapEntry, setSwapEntry] = useState<PlanEntry | null>(null)
 
-  function reload() {
-    setLoading(true)
-    Promise.all([
-      api.currentPlan().then(setPlan).catch(() => setPlan(undefined)),
-      api.members().then(setMembers).catch(() => setMembers([])),
-    ]).finally(() => setLoading(false))
-  }
-  useEffect(reload, [])
+  const reload = useCallback(() => show(
+    Promise.all([api.currentPlan().catch(() => undefined), api.members().catch(() => [])]).then(([plan, members]) => ({ plan, members })),
+  ), [show])
+  useEffect(() => { reload() }, [reload])
 
   function flash(m: string) { setMsg(m); setTimeout(() => setMsg(''), 2500) }
 
-  if (loading) return <Placeholder title="Meals">Loading…</Placeholder>
+  if (!loaded) return <Placeholder title="Meals">Loading…</Placeholder>
+  const { plan, members } = loaded
   if (!plan) return <Placeholder title="Meals">No plan to review.</Placeholder>
 
   async function doSwap(recipeId: string, name: string) {
@@ -43,7 +39,7 @@ export default function Review() {
   async function sendToHousehold() {
     if (!plan) return
     setBusy(true)
-    try { await api.submitReview(plan.id); flash('Sent to household for review'); reload() }
+    try { await api.submitReview(plan.id); flash('Sent to household for review'); await reload() }
     finally { setBusy(false) }
   }
 

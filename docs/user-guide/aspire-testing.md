@@ -149,6 +149,7 @@ These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations
 | `ShoppingWebTests` | In two Chrome windows, two people split the store and see each other's progress. What one of them checks off without reception is sent later, and never as somebody else. The app opens without a connection and with one so weak that nothing arrives, also after it was closed, and never shows an old version while the server can be reached |
 | `NutritionWebTests` | In Chrome, a person saves a recipe from its link with its nutrition, corrects it, sees it on the recipe and sorts by carbs. One tap fills it in for a recipe that was saved before |
 | `StoreWebTests` | In Chrome, a person chooses two stores and sees the list split by them, then moves an item, which the other phone shows at once |
+| `LateAnswerWebTests` | In Chrome, an answer that the server gave before a change, and that arrives after it, doesn't undo the change on screen. Nine pages are checked, among them the one that shows a Claude Desktop key only once |
 
 ## The guide is a test too
 

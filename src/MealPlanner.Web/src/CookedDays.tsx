@@ -3,22 +3,23 @@ import { api } from './api'
 import { dayLabel, iso } from './dates'
 import { Icon } from './Icon'
 import { Group } from './ui'
+import { useAnswer } from './useAnswer'
 
 const FEW = 3
 
 /** The days a recipe was cooked. Planned meals count by themselves; this is for what went differently. */
 export function CookedDays({ recipeId }: { recipeId: string }) {
   const today = iso(new Date())
-  const [days, setDays] = useState<string[] | null>(null)   // the latest first
+  const [days, show] = useAnswer<string[] | null>(null)   // the latest first
   const [day, setDay] = useState(today)
   const [showAll, setShowAll] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => { api.cookedDays(recipeId).then(setDays).catch(() => setDays(null)) }, [recipeId])
+  useEffect(() => { show(api.cookedDays(recipeId).catch(() => null)) }, [recipeId, show])
 
   async function say(date: string, cooked: boolean) {
     setError('')
-    try { setDays(await api.sayCooked(recipeId, date, cooked)) }
+    try { await show(api.sayCooked(recipeId, date, cooked)) }
     catch { setError('That was not saved. Please try again.') }
   }
 

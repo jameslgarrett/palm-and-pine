@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, type EnrichResult, type RecipeSummary } from '../api'
 import { FoodImage } from '../foodImage'
 import { fmtMins, TIME_OPTIONS, totalMins } from '../time'
 import { Icon } from '../Icon'
 import { Chip, Note, Page, PopUp, SearchField } from '../ui'
+import { useAnswer } from '../useAnswer'
 import { hostOf } from '../hostOf'
 import { parseIso } from '../dates'
 import { AddRecipeSheet } from '../AddRecipeSheet'
 import { SEARCH_RECIPES, UseUpChip, WhyFound } from '../recipeSearch'
+
+const NO_FAVORITES: ReadonlySet<string> = new Set()
 
 export default function Recipes() {
   const [q, setQ] = useState('')
@@ -22,17 +25,18 @@ export default function Recipes() {
   const [useUp, setUseUp] = useState(sp.has('useUp'))   // from Use Up First on This Week
   const [sort, setSort] = useState<'name' | 'quick' | 'carbs' | 'recent' | 'most'>('name')
   const [proteins, setProteins] = useState<string[]>([])
-  const [myFavs, setMyFavs] = useState<Set<string>>(new Set())
+  const [myFavs, showFavs] = useAnswer(NO_FAVORITES)
   const [all, setAll] = useState<RecipeSummary[] | null>(null)   // null while loading
   const [reload, setReload] = useState(0)
   const [adding, setAdding] = useState(false)
   const [filling, setFilling] = useState(false)
   const [fillMsg, setFillMsg] = useState('')
 
+  const loadFavs = useCallback(() => showFavs(api.myFavorites().then((ids) => new Set(ids))), [showFavs])
   useEffect(() => {
     api.recipeProteins().then(setProteins).catch(() => setProteins([]))
-    api.myFavorites().then((ids) => setMyFavs(new Set(ids))).catch(() => {})
-  }, [])
+    loadFavs().catch(() => {})
+  }, [loadFavs])
 
   useEffect(() => {
     let ignore = false   // set when the search changes, so that a late answer doesn't replace the new one's
@@ -58,9 +62,7 @@ export default function Recipes() {
   })
 
   async function toggleFav(id: string) {
-    const res = await api.toggleFavorite(id).catch(() => null)
-    if (!res) return
-    setMyFavs((prev) => { const n = new Set(prev); res.favorited ? n.add(id) : n.delete(id); return n })
+    try { await api.toggleFavorite(id); await loadFavs() } catch { /* the heart stays as it was */ }
   }
 
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
