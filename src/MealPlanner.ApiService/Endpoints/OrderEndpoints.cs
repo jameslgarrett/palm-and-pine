@@ -20,14 +20,16 @@ public static class OrderEndpoints
     {
         var api = app.MapGroup("/api").RequireHousehold();
 
-        // Printable grocery list (PDF) — same consolidated lines as the on-screen list.
-        api.MapGet("/plans/{id:guid}/shopping-list/pdf", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, IConfiguration cfg, Guid id) =>
+        // Printable grocery list (PDF) — same consolidated lines as the on-screen list, and with ?by=aisle in the order of the aisles.
+        api.MapGet("/plans/{id:guid}/shopping-list/pdf", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, IConfiguration cfg, Guid id, string? by) =>
         {
             var plan = await db.MealPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
             if (plan is null) return Results.NotFound();
             if (await WeekShoppingList.GetOrBuildAsync(db, id, rebuild: false) is not { } sl)
                 return Results.NotFound();
-            return Results.File(MealPdf.GroceryList(plan.WeekStart, (await db.StoreMapAsync()).ByStore(sl.lines), await db.AtHomeAsync(id, KitchenClock.Today(cfg[KitchenClock.Setting]))), "application/pdf",
+            var stores = await db.StoreMapAsync();
+            return Results.File(MealPdf.GroceryList(plan.WeekStart, stores.ByStore(sl.lines), await db.AtHomeAsync(id, KitchenClock.Today(cfg[KitchenClock.Setting])),
+                    by == "aisle" ? stores.AisleOf : null), "application/pdf",
                 $"grocery-list-{plan.WeekStart:yyyy-MM-dd}.pdf");
         });
 

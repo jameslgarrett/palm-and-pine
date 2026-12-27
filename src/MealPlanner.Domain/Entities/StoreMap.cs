@@ -1,19 +1,28 @@
 namespace MealPlanner.Domain.Entities;
 
-/// <summary>Where a household buys what: the stores it chose, and the items that somebody moved to another place.</summary>
+/// <summary>Where a household buys what: the stores it chose, the items that somebody moved to another place, and the aisles they are in.</summary>
 public sealed class StoreMap
 {
     /// <summary>A store that is only for bulk packs gets an item from this weight on.</summary>
     public const double BulkPounds = 3;
 
     private readonly Dictionary<string, ItemPlace> _places;
+    private readonly Dictionary<(string Item, string Store), Aisle> _aisles;
+    private readonly Dictionary<(string Label, string Store), Aisle> _aislesByLabel;
 
     /// <param name="stores">In the household's order. Without any, it has the ones that every new household starts with.</param>
-    public StoreMap(IEnumerable<GroceryStore> stores, IEnumerable<ItemPlace> places)
+    public StoreMap(IEnumerable<GroceryStore> stores, IEnumerable<ItemPlace> places, IEnumerable<ItemAisle>? aisles = null)
     {
         Stores = [.. stores];
         if (Stores.Count == 0) Stores = ToStartWith();
         _places = places.ToDictionary(p => p.Item);
+        _aisles = (from store in (aisles ?? []).GroupBy(a => a.Store)
+                   let inOrder = Aisles.InOrder(store.Select(a => a.Aisle))
+                   from a in store
+                   let order = inOrder.FindIndex(other => string.Equals(other, a.Aisle, StringComparison.OrdinalIgnoreCase))
+                   select (Key: (a.Item, a.Store), Aisle: new Aisle(a.Aisle, Aisles.Label(inOrder[order]), order)))
+            .ToDictionary(a => a.Key, a => a.Aisle);
+        _aislesByLabel = _aisles.DistinctBy(a => (a.Value.Order, a.Key.Store)).ToDictionary(a => (a.Value.Label.ToLowerInvariant(), a.Key.Store), a => a.Value);
     }
 
     /// <summary>Never empty.</summary>
@@ -35,6 +44,13 @@ public sealed class StoreMap
             ? key[..ItemPlace.MaxItemLength] : key;
 
     public ItemPlace? PlaceOf(string item) => _places.GetValueOrDefault(KeyOf(item));
+
+    /// <summary>
+    /// The aisle of the store it is bought in. Whoever says that the asparagus is in "Produce" means the department, so the rest
+    /// of it is there too. Null when nobody said.
+    /// </summary>
+    public Aisle? AisleOf(ShoppingListLine line) => _aisles.GetValueOrDefault((KeyOf(line.Name), line.Store))
+        ?? _aislesByLabel.GetValueOrDefault((ItemCategories.Label(line.Category).ToLowerInvariant(), line.Store));
 
     /// <summary>
     /// Puts a line where it belongs. Its category has to be the one that the app would give it. What somebody moved is where they

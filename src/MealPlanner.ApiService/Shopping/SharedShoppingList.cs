@@ -22,8 +22,9 @@ public sealed record ShoppingCategoryView(string Category, List<ShoppingItemView
 /// <param name="AtHome">How much of it the household has to use up. Only a person can tell whether that is enough.</param>
 /// <param name="FromShortcut">Somebody sent it by voice or camera. It stays on the household's lists until somebody has it.</param>
 /// <param name="ForADrink">The same, sent from Pair a Drink: what a drink still takes.</param>
+/// <param name="Aisle">Where somebody found it in this store.</param>
 public sealed record ShoppingItemView(Guid Id, string Name, string? Amount, bool StoreBrand, bool AlreadyHave, bool FromShortcut,
-    ShopperView? ClaimedBy, ShopperView? GotBy, ShopperView? RemovedBy, string? AtHome, MovedView? Moved, bool ForADrink = false);
+    ShopperView? ClaimedBy, ShopperView? GotBy, ShopperView? RemovedBy, string? AtHome, MovedView? Moved, bool ForADrink = false, Aisle? Aisle = null);
 /// <summary>Somebody moved the item, so the app no longer decides about what is in here.</summary>
 public sealed record MovedView(string? Category, string? Store);
 public sealed record ShopperView(string Name, bool You);
@@ -67,7 +68,8 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
                     .. category.OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ThenBy(l => l.Id).Select(l => new ShoppingItemView(
                         l.Id, l.Name, l.Amount, l.IsStoreBrand, l.AlreadyHave, fromShortcut.Contains(l.Id),
                         Shopper(l.ClaimedByMemberId), Shopper(l.GotByMemberId), Shopper(l.RemovedByMemberId), atHome(l.Name),
-                        stores.PlaceOf(l.Name) is { } place ? new(place.Category?.ToString(), place.Store) : null, forADrink.Contains(l.Id))),
+                        stores.PlaceOf(l.Name) is { } place ? new(place.Category?.ToString(), place.Store) : null, forADrink.Contains(l.Id),
+                        stores.AisleOf(l))),
                 ])),
             ])),
         ];
@@ -178,6 +180,28 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
         if (found) await WeekShoppingList.GetOrBuildAsync(db, planId, rebuild: false);
         return found;
     }
+
+    /// <summary>
+    /// Remembers the aisle each of these items is in, in the store it is bought in, for this list and every later one. Null
+    /// forgets it. Answers no when none of them is on this list.
+    /// </summary>
+    public Task<bool> SetAislesAsync(Guid planId, IReadOnlyDictionary<Guid, string?> aisles) => ChangeAsync(planId, [.. aisles.Keys], async (ids, _) =>
+    {
+        var lines = await db.ShoppingListLines.AsNoTracking().Where(l => ids.Contains(l.Id)).ToListAsync();
+        var stores = lines.Select(l => l.Store).Distinct().ToList();
+        var known = await db.ItemAisles.Where(a => stores.Contains(a.Store)).ToDictionaryAsync(a => (a.Store, a.Item));
+        foreach (var line in lines)
+        {
+            var (store, item) = (line.Store, StoreMap.KeyOf(line.Name));
+            if (aisles[line.Id] is not { } aisle)
+            {
+                if (known.Remove((store, item), out var forgotten)) db.ItemAisles.Remove(forgotten);
+            }
+            else if (known.TryGetValue((store, item), out var before)) before.Aisle = aisle;
+            else db.ItemAisles.Add(known[(store, item)] = new() { Store = store, Item = item, Aisle = aisle });
+        }
+        await db.SaveChangesAsync();
+    });
 
     /// <summary>Changes those of the lines that are on this plan's list, and tells everyone. Answers no when none of them is.</summary>
     private async Task<bool> ChangeAsync(Guid planId, Guid[] lineIds, Func<List<Guid>, DateTimeOffset, Task> change, bool removedToo = false)

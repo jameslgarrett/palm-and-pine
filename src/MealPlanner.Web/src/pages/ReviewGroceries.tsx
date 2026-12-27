@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useByAisle } from '../aisles'
 import { api, type ShoppingList } from '../api'
 import { PrintActions } from '../PrintActions'
 import { thisWeek, weekRange } from '../dates'
@@ -14,6 +15,7 @@ export default function ReviewGroceries() {
   const [week, setWeek] = useState('')
   const [loaded, setLoaded] = useState<{ week: string; plan?: ListPlan; list?: ShoppingList; unreachable?: boolean }>()   // together, so the page never mixes two weeks
   const [loads, setLoads] = useState(1)
+  const [byAisle, setByAisle] = useByAisle()
   const plan = loaded && loaded.week === week ? loaded.plan : undefined   // gone as soon as the week changes
   const loading = !week || loaded?.week !== week
 
@@ -42,14 +44,14 @@ export default function ReviewGroceries() {
 
   return (
     <Page title="Groceries" subtitle={week && weekRange(week)}
-      actions={plan && <PrintActions printPath={`/print/grocery/${plan.id}`} onPdf={() => api.groceryPdf(plan.id)} label="grocery list" />}>
+      actions={plan && <PrintActions printPath={`/print/grocery/${plan.id}${byAisle ? '?by=aisle' : ''}`} onPdf={() => api.groceryPdf(plan.id, byAisle)} label="grocery list" />}>
       {week && <WeekBar week={week} onChange={setWeek} />}
 
       {loading ? <Note>Loading…</Note> : loaded?.unreachable ? (
         <NoConnection onTryAgain={loadAgain}>The list of this week isn’t on this device.</NoConnection>
       ) : !plan ? (
         <Note>No plan for this week. Choose another week, or plan one in This Week.</Note>
-      ) : <GroceryList key={plan.id} plan={plan} first={loaded?.list} onGone={loadAgain} />}
+      ) : <GroceryList key={plan.id} plan={plan} first={loaded?.list} byAisle={byAisle} onByAisle={setByAisle} onGone={loadAgain} />}
     </Page>
   )
 }

@@ -20,3 +20,11 @@ public sealed class ItemPlace : TenantEntity
     public ItemCategory? Category { get; set; }                // null: the app decides
     public string? Store { get; set; }                         // null: the household's stores decide
 }
+
+/// <summary>The aisle somebody found an item in. Every later list for that store has it there.</summary>
+public sealed class ItemAisle : TenantEntity
+{
+    public required string Item { get; set; }                  // see StoreMap.KeyOf
+    public required string Store { get; set; }
+    public required string Aisle { get; set; }                 // see Aisles.Read
+}

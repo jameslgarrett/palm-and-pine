@@ -45,6 +45,10 @@ public static class StoreEndpoints
             foreach (var place in await db.ItemPlaces.Where(p => p.Store != null && renamed.Keys.Contains(p.Store)).ToListAsync(ct)) place.Store = renamed[place.Store!];
             foreach (var staple in await db.Staples.Where(s => s.PreferredStore != null && renamed.Keys.Contains(s.PreferredStore)).ToListAsync(ct))
                 staple.PreferredStore = renamed[staple.PreferredStore!];
+            // Its aisles too. The new name can have some already, from a store the household had before: this one has other aisles.
+            var aisles = await db.ItemAisles.Where(a => renamed.Keys.Contains(a.Store) || renamed.Values.Contains(a.Store)).ToListAsync(ct);
+            db.ItemAisles.RemoveRange(aisles);
+            db.ItemAisles.AddRange(aisles.Where(a => renamed.ContainsKey(a.Store)).Select(a => new ItemAisle { Store = renamed[a.Store], Item = a.Item, Aisle = a.Aisle }));
 
             try
             {

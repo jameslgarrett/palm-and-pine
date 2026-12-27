@@ -282,6 +282,7 @@ export type ShoppingItem = {
   claimedBy?: Shopper | null; gotBy?: Shopper | null; removedBy?: Shopper | null
   atHome?: string | null   // how much of it there is to use up, such as "2 lb" or "some"
   moved?: { category: string | null; store: string | null } | null   // where somebody moved it to, for every list
+  aisle?: { name: string; label: string; order: number } | null      // where somebody found it in this store. `order` is among the store's aisles
 }
 export type ShoppingCategory = { category: string; items: ShoppingItem[] }
 export type ShoppingStore = { store: string; categories: ShoppingCategory[] }
@@ -382,7 +383,7 @@ export const api = {
   // Server-rendered PDFs (QuestPDF). Each sets its own download filename via Content-Disposition.
   planPdf: (planId: string) => download(`/plans/${planId}/pdf`, 'meal-plan.pdf'),
   menuPdf: (planId: string) => download(`/plans/${planId}/menu-pdf`, 'menu.pdf'),
-  groceryPdf: (planId: string) => download(`/plans/${planId}/shopping-list/pdf`, 'grocery-list.pdf'),
+  groceryPdf: (planId: string, byAisle: boolean) => download(`/plans/${planId}/shopping-list/pdf${byAisle ? '?by=aisle' : ''}`, 'grocery-list.pdf'),
   recipePdf: (recipeId: string) => download(`/recipes/${recipeId}/pdf`, 'recipe.pdf'),
   setHave: (planId: string, lineId: string, alreadyHave: boolean) =>
     http(`/plans/${planId}/shopping-list/have`, { method: 'PUT', body: JSON.stringify({ lineId, alreadyHave }), signal: AbortSignal.timeout(10_000) }),
@@ -396,6 +397,9 @@ export const api = {
   // From now on it is there on every list. What is null is up to the app again.
   moveItem: (planId: string, lineId: string, category: string | null, store: string | null) =>
     http<ShoppingList>(`/plans/${planId}/shopping-list/moved`, { method: 'PUT', body: JSON.stringify({ lineId, category, store }) }),
+  // The same goes for its aisle in the store that it is bought in. An empty one is forgotten.
+  setAisles: (planId: string, items: { lineId: string; aisle: string }[]) =>
+    http<ShoppingList>(`/plans/${planId}/shopping-list/aisles`, { method: 'PUT', body: JSON.stringify({ items }), signal: AbortSignal.timeout(10_000) }),
   stores: () => http<Store[]>('/stores'),
   saveStores: async (stores: (Store & { was: string | null })[]) => explained<Store[]>(await send('/api/stores', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ stores: stores.map(({ name, was, categories, onlyInBulk }) => ({ name, was, categories, onlyInBulk })) }) })),

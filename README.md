@@ -108,7 +108,8 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
   composing), survives refresh/navigation, dismissible popup; one job per household (server-enforced lock).
 - **Tweak** the plan with plain text ("replace Tuesday dinner with salmon"); only that meal changes.
 - **Review** meals (per-day, who's away) and the **grocery list** (store → zone) as separate screens. The list follows every
-  change of the plan by itself, and keeps what was checked off.
+  change of the plan by itself, and keeps what was checked off. In the store it can be sorted **by aisle**: look an item up at
+  Walmart, Sam's Club or Kroger once, and every later list knows its aisle.
 - **Shop together** — tag what you'll get, tick off what you got, and see on every phone at once what the others do
   (server-sent events, passed on by Redis). What nobody wants this week can be **removed**, and put back. The app and the list
   also open **without reception**, and ticks are sent later.
