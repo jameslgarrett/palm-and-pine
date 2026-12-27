@@ -15,13 +15,15 @@ public static class KitchenPage
     public sealed record Day(DateOnly Date, IReadOnlyList<MealPlanEntry> Entries, bool DiningOut);
 
     /// <param name="batch">How much of a recipe to cook for the meal somebody opened, and for which meals that is.</param>
-    public static string Tonight(string token, DateOnly today, IReadOnlyList<Day> days, Recipe? tonight, (Batch Batch, MealPlanEntry Meal)? batch)
+    /// <param name="drinks">The drinks the household keeps with tonight's recipe.</param>
+    public static string Tonight(string token, DateOnly today, IReadOnlyList<Day> days, Recipe? tonight, (Batch Batch, MealPlanEntry Meal)? batch,
+        IReadOnlyList<DrinkPairing>? drinks = null)
     {
         var body = new StringBuilder();
         var label = $"Tonight · {today.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)}";
         if (tonight is not null)
         {
-            Article(body, tonight, batch?.Meal.IsLeftover == true ? $"{label} · leftovers" : label, batch);
+            Article(body, tonight, batch?.Meal.IsLeftover == true ? $"{label} · leftovers" : label, batch, drinks ?? []);
         }
         else
         {
@@ -32,10 +34,10 @@ public static class KitchenPage
         return Document(tonight is null ? "Tonight" : $"Tonight: {tonight.Name}", body, tonight);
     }
 
-    public static string ForRecipe(string token, Recipe r, (Batch Batch, MealPlanEntry Meal)? batch)
+    public static string ForRecipe(string token, Recipe r, (Batch Batch, MealPlanEntry Meal)? batch, IReadOnlyList<DrinkPairing>? drinks = null)
     {
         var body = new StringBuilder();
-        Article(body, r, null, batch, backHref: $"/kitchen/{token}");
+        Article(body, r, null, batch, drinks ?? [], backHref: $"/kitchen/{token}");
         return Document(r.Name, body, r);
     }
 
@@ -44,7 +46,8 @@ public static class KitchenPage
         "Open Household settings in Palm &amp; Pine to get the current link.</p></main>"), null);
 
     // Laid out like HomeView's own recipe screen: a full photo with the title and two large buttons at the bottom.
-    private static void Article(StringBuilder sb, Recipe r, string? eyebrow, (Batch Batch, MealPlanEntry Meal)? batch, string? backHref = null)
+    private static void Article(StringBuilder sb, Recipe r, string? eyebrow, (Batch Batch, MealPlanEntry Meal)? batch, IReadOnlyList<DrinkPairing> drinks,
+        string? backHref = null)
     {
         var minutes = r.PrepMinutes + r.CookMinutes;
         var source = RecipeJsonLd.WebUrl(r.SourceUrl);
@@ -77,6 +80,20 @@ public static class KitchenPage
             sb.Append("<section id=\"steps\"><h2>Steps</h2><ol class=\"card\">");
             foreach (var s in r.Steps.OrderBy(s => s.Order)) sb.Append($"<li>{E(RecipeJsonLd.StepText(s))}</li>");
             sb.Append("</ol></section>");
+        }
+        if (drinks.Count > 0)
+        {
+            // What the household chose in the app. A bottle is its own only ingredient, so that isn't said twice.
+            sb.Append("<section id=\"drinks\"><h2>To Drink</h2><ul class=\"card\">");
+            foreach (var d in drinks)
+            {
+                sb.Append($"<li><strong>{E(d.Name)}</strong> <span class=\"kind\">{E(d.Kind.Label())}</span>");
+                if (d.Why.Length > 0) sb.Append($"<p class=\"soft\">{E(d.Why)}</p>");
+                if (d.Ingredients.Count > 1) sb.Append($"<p>{E(string.Join(", ", d.Ingredients))}</p>");
+                if (!string.IsNullOrWhiteSpace(d.Method)) sb.Append($"<p>{E(d.Method)}</p>");
+                sb.Append("</li>");
+            }
+            sb.Append("</ul></section>");
         }
         if (source is not null)
             sb.Append($"<section><a class=\"card row\" href=\"{E(source)}\" rel=\"noreferrer\">Original recipe at {E(host!)}</a></section>");
@@ -139,6 +156,8 @@ public static class KitchenPage
         ol.card { counter-reset: step; list-style: none; }
         ol li { counter-increment: step; display: grid; grid-template-columns: 1.75rem 1fr; }
         ol li::before { content: counter(step); color: var(--soft); font-weight: 600; }
+        li p { margin: .25rem 0 0; font-size: 1.0625rem; }
+        .kind { color: var(--soft); font-size: .9375rem; }
         a { color: var(--tint); }
         .row { display: block; text-decoration: none; }
         .row b { display: block; color: var(--soft); font-size: .9375rem; font-weight: 500; }

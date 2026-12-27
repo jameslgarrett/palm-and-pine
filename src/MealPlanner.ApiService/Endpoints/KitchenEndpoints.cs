@@ -74,7 +74,8 @@ public static partial class KitchenEndpoints
 
             var dinner = days[0].DiningOut ? null : days[0].Entries.FirstOrDefault(e => e.Slot == MealSlot.Dinner);
             var recipe = dinner is null ? null : await RecipeAsync(db, dinner.RecipeId, ct);
-            return Page(KitchenPage.Tonight(token, today, days, recipe?.WithOwnPhoto(request), dinner is null ? null : await db.BatchOfAsync(dinner.Id, ct)));
+            return Page(KitchenPage.Tonight(token, today, days, recipe?.WithOwnPhoto(request), dinner is null ? null : await db.BatchOfAsync(dinner.Id, ct),
+                recipe is null ? null : await DrinksAsync(db, recipe.Id, ct)));
         });
 
         // With ?meal= it also says how much to cook for that meal. A link to a meal that was swapped since still shows its recipe.
@@ -82,7 +83,7 @@ public static partial class KitchenEndpoints
         {
             if (await ResolveAsync(token, db, tenant, ct) is null || await RecipeAsync(db, id, ct) is not { } r) return Page(KitchenPage.NotFound(), 404);
             var batch = meal is { } m ? await db.BatchOfAsync(m, ct) : null;
-            return Page(KitchenPage.ForRecipe(token, r.WithOwnPhoto(request), batch?.Batch.Recipe.Id == id ? batch : null));
+            return Page(KitchenPage.ForRecipe(token, r.WithOwnPhoto(request), batch?.Batch.Recipe.Id == id ? batch : null, await DrinksAsync(db, id, ct)));
         });
 
         kitchen.MapGet("/meals.ics", async (string token, AppDbContext db, TenantContext tenant, HttpRequest request, IConfiguration cfg, CancellationToken ct) =>
@@ -128,6 +129,10 @@ public static partial class KitchenEndpoints
             .Where(p => p.Status != PlanStatus.Archived && p.WeekStart > from.AddDays(-7) && p.WeekStart <= to).ToListAsync(ct);
         return [.. plans.GroupBy(p => p.WeekStart).Select(g => g.OrderByDescending(p => p.CreatedAt).First())];
     }
+
+    /// <summary>The drinks the household keeps with a recipe.</summary>
+    private static async Task<IReadOnlyList<DrinkPairing>> DrinksAsync(AppDbContext db, Guid recipeId, CancellationToken ct) =>
+        [.. (await db.DrinksWithAsync([recipeId], ct))[recipeId]];
 
     private static Task<Recipe?> RecipeAsync(AppDbContext db, Guid id, CancellationToken ct) =>
         db.Recipes.AsNoTracking().Include(r => r.Ingredients).Include(r => r.Steps).FirstOrDefaultAsync(r => r.Id == id, ct);

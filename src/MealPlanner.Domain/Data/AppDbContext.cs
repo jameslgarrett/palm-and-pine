@@ -131,6 +131,14 @@ public sealed class AppDbContext : DbContext
             ? own : GuestPreferences.TypedIn(g));
     }
 
+    /// <summary>The drinks the household keeps with each of these recipes, in the order it chose them.</summary>
+    public async Task<ILookup<Guid, DrinkPairing>> DrinksWithAsync(IEnumerable<Guid> recipeIds, CancellationToken ct = default)
+    {
+        var ids = recipeIds.Distinct().ToList();
+        return (await DrinkPairings.AsNoTracking().Where(p => ids.Contains(p.RecipeId)).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id).ToListAsync(ct))
+            .ToLookup(p => p.RecipeId);
+    }
+
     /// <summary>What is cooked for one meal, which can be an earlier meal that it is the leftovers of.</summary>
     public async Task<(Batch Batch, MealPlanEntry Meal)?> BatchOfAsync(Guid mealId, CancellationToken ct = default)
     {

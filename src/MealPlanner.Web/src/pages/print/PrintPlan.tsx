@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
-import { api, type Member, type Plan, type PlanEntry, type Recipe } from '../../api'
+import { api, type DrinkPairing, type Member, type Plan, type PlanEntry, type Recipe } from '../../api'
 import { bySlot } from '../../slots'
 import { totalMins, fmtMins } from '../../time'
 import { DOW, weekDates, useAutoPrint } from './printUtils'
@@ -13,6 +13,7 @@ export default function PrintPlan() {
   const [plan, setPlan] = useState<Plan | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [recipes, setRecipes] = useState<Recipe[]>([])
+  const [drinks, setDrinks] = useState<Record<string, DrinkPairing[]>>({})   // by recipe: the drinks the household keeps with it
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -26,8 +27,13 @@ export default function PrintPlan() {
         api.members().then((m) => !cancelled && setMembers(m)).catch(() => {})
         // Each distinct recipe used this week, fetched in full (ingredients + steps).
         const ids = [...new Set(p.entries.map((e) => e.recipeId))]
-        const full = await Promise.all(ids.map((rid) => api.recipe(rid).catch(() => null)))
-        if (!cancelled) setRecipes(full.filter((r): r is Recipe => r !== null))
+        const [full, kept] = await Promise.all([
+          Promise.all(ids.map((rid) => api.recipe(rid).catch(() => null))),
+          Promise.all(ids.map((rid) => api.pairings(rid).catch(() => []))),   // the week prints without them too
+        ])
+        if (cancelled) return
+        setDrinks(Object.fromEntries(ids.map((rid, n) => [rid, kept[n]])))
+        setRecipes(full.filter((r): r is Recipe => r !== null))
       } catch {
         if (!cancelled) setError('Could not load this plan. Make sure you are signed in.')
       }
@@ -80,6 +86,10 @@ export default function PrintPlan() {
                       {!e.isLeftover && e.recipe && totalMins(e.recipe) > 0 && (
                         <span className="text-xs text-stone-400"> · {fmtMins(totalMins(e.recipe))}</span>
                       )}
+                      {/* Leftovers are another day's meal, so the drinks are with that one. */}
+                      {!e.isLeftover && (drinks[e.recipeId]?.length ?? 0) > 0 && (
+                        <div className="text-xs text-stone-500">To drink: {drinks[e.recipeId].map((d) => d.name).join(', ')}</div>
+                      )}
                     </div>
                   ))
                 )}
@@ -96,7 +106,7 @@ export default function PrintPlan() {
       {/* ---- Recipes, each starting on a new page ---- */}
       {recipes.map((r) => (
         <div key={r.id} className="break-before-page pt-2">
-          <RecipeBody r={r} />
+          <RecipeBody r={r} drinks={drinks[r.id]} />
         </div>
       ))}
     </div>

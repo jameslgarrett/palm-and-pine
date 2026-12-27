@@ -192,6 +192,52 @@ public sealed class DrinkWebTests(MealPlannerApp app)
         Assert.Empty(errors);
     }
 
+    /// <summary>The drinks that are kept with a recipe are where the recipe is read: on paper and on the kitchen display.</summary>
+    [Fact]
+    public async Task Kept_drinks_are_on_the_printed_pages_and_on_the_kitchen_display()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var (chicken, _) = await DrinkTests.DinnerAsync(alex, seeded.PlanId, 0);
+        await DrinkTests.KeepThreeAsync(alex, chicken);
+        var token = await KitchenLinkTests.TurnOnAsync(alex);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var errors = new List<string>();
+        page.PageError += (_, error) => errors.Add(error);
+        await page.AddInitScriptAsync("window.print = () => {}");   // or its dialog stays open
+
+        // The recipe on paper.
+        await page.GotoAsync($"/print/recipe/{chicken}");
+        var toDrink = page.GetByRole(AriaRole.Heading, new() { Name = "To Drink" });
+        await Assertions.Expect(toDrink).ToBeVisibleAsync();
+        var drinks = page.GetByRole(AriaRole.Listitem).Filter(new() { HasTextRegex = new System.Text.RegularExpressions.Regex("Cocktail|Wine|Alcohol-Free") });
+        await Assertions.Expect(drinks).ToHaveTextAsync(["Negroni CocktailBitter & bright.Gin, Campari, Sweet vermouthStir over ice.", "Dry Riesling Wine", "Ginger <Lime> Fizz Alcohol-FreeGinger beer, Lime"]);
+        await toDrink.ScrollIntoViewIfNeededAsync();
+        await Browser.SaveWholePageAsync(page, "drinks-22-printed-recipe");
+
+        // The week on paper: the cover names them under their dinner, and the chili has none.
+        await page.GotoAsync($"/print/plan/{seeded.PlanId}");
+        await Assertions.Expect(page.GetByText("To drink: Negroni, Dry Riesling, Ginger <Lime> Fizz")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("To drink:")).ToHaveCountAsync(1);
+        await Assertions.Expect(toDrink).ToHaveCountAsync(1);
+        await Browser.SaveStepAsync(page, "drinks-23-printed-week");
+
+        // The kitchen display, which nobody signs in to.
+        var display = await Browser.NewPageAsync(browser, app.WebUrl);
+        await display.GotoAsync($"/kitchen/{token}/recipe/{chicken}");
+        var section = display.Locator("#drinks");
+        await Assertions.Expect(section.GetByRole(AriaRole.Heading, new() { Name = "To Drink" })).ToBeVisibleAsync();
+        await Assertions.Expect(section.GetByRole(AriaRole.Listitem)).ToHaveCountAsync(3);
+        await Assertions.Expect(section.GetByRole(AriaRole.Listitem).First).ToContainTextAsync("Negroni Cocktail");
+        await section.ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(display, "drinks-24-kitchen-display");
+        await display.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await Browser.SaveStepAsync(display, "drinks-25-kitchen-display-dark");
+        Assert.Empty(errors);
+    }
+
     /// <summary>Your Profile has the 21+ box and the drink notes of the person's own card, so either page can change them.</summary>
     [Fact]
     public async Task Your_profile_and_your_card_say_the_same_about_what_you_drink()

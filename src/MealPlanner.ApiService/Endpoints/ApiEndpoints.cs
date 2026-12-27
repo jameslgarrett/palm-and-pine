@@ -502,7 +502,7 @@ public static class ApiEndpoints
         api.MapGet("/recipes/{id:guid}/pdf", async (AppDbContext db, Guid id) =>
             await db.Recipes.AsNoTracking().Include(r => r.Ingredients.OrderBy(i => i.Order)).Include(r => r.Steps)
                 .FirstOrDefaultAsync(r => r.Id == id) is { } r
-                ? Results.File(MealPdf.Recipe(r), "application/pdf", $"{MealPdf.Slug(r.Name)}.pdf")
+                ? Results.File(MealPdf.Recipe(r, [.. (await db.DrinksWithAsync([id]))[id]]), "application/pdf", $"{MealPdf.Slug(r.Name)}.pdf")
                 : Results.NotFound());
 
         // schema.org Recipe data, which cook mode adds to its page so Safari can recognize the recipe.
@@ -551,7 +551,7 @@ public static class ApiEndpoints
         api.MapGet("/plans/{id:guid}/pdf", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, Guid id) =>
             await db.MealPlans.AsNoTracking().Include(p => p.Entries).ThenInclude(e => e.Recipe)
                 .FirstOrDefaultAsync(p => p.Id == id) is { } plan
-                ? Results.File(MealPdf.WeeklyPlan(plan), "application/pdf", $"meal-plan-{plan.WeekStart:yyyy-MM-dd}.pdf")
+                ? Results.File(MealPdf.WeeklyPlan(plan, await db.DrinksWithAsync(plan.Entries.Select(e => e.RecipeId))), "application/pdf", $"meal-plan-{plan.WeekStart:yyyy-MM-dd}.pdf")
                 : Results.NotFound());
 
         // Printable weekly menu (PDF) — same days but annotated with who's away.
@@ -561,7 +561,7 @@ public static class ApiEndpoints
                 .FirstOrDefaultAsync(p => p.Id == id);
             if (plan is null) return Results.NotFound();
             var members = await db.Members.AsNoTracking().Include(m => m.AwayDays).OrderBy(m => m.Name).ToListAsync();
-            return Results.File(MealPdf.Menu(plan, members), "application/pdf", $"menu-{plan.WeekStart:yyyy-MM-dd}.pdf");
+            return Results.File(MealPdf.Menu(plan, members, await db.DrinksWithAsync(plan.Entries.Select(e => e.RecipeId))), "application/pdf", $"menu-{plan.WeekStart:yyyy-MM-dd}.pdf");
         });
 
         // Autonomously generate a Draft plan via the headless claude CLI (subscription).

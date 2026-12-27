@@ -315,6 +315,69 @@ public sealed class DrinkTests(MealPlannerApp app)
         Assert.Equal(HttpStatusCode.BadRequest, (await alex.PostAsJsonAsync("/api/bar/shopping", new { mealId = meal }, Ct)).StatusCode);
     }
 
+    /// <summary>The three drinks the other pages of a recipe are tested with: a cocktail, a bottle and one without alcohol.</summary>
+    internal static async Task KeepThreeAsync(HttpClient member, Guid recipe)
+    {
+        foreach (var drink in new object[]
+                 {
+                     new { kind = "Cocktail", name = "Negroni", why = "Bitter & bright.", ingredients = new[] { "Gin", "Campari", "Sweet vermouth" }, method = "Stir over ice." },
+                     new { kind = "Wine", name = "Dry Riesling", why = "", ingredients = new[] { "Dry Riesling" } },
+                     new { kind = "AlcoholFree", name = "Ginger <Lime> Fizz", why = "", ingredients = new[] { "Ginger beer", "Lime" } },
+                 })
+            (await KeepAsync(member, recipe, drink)).EnsureSuccessStatusCode();
+    }
+
+    /// <summary>
+    /// A drink that is kept with a recipe was only on the recipe's own page. The kitchen display shows it under the steps, and
+    /// the PDFs of the recipe, the week and the menu have it too.
+    /// </summary>
+    [Fact]
+    public async Task Kept_drinks_are_on_the_kitchen_display_and_in_the_pdfs()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        using var visitor = app.CreateApiClient();
+        var (chicken, _) = await DinnerAsync(alex, seeded.PlanId, 0);
+        var (chili, _) = await DinnerAsync(alex, seeded.PlanId, 1);
+        var token = await KitchenLinkTests.TurnOnAsync(alex);
+        Assert.DoesNotContain("To Drink", await visitor.GetStringAsync($"/kitchen/{token}/recipe/{chicken}", Ct));
+
+        await KeepThreeAsync(alex, chicken);
+
+        // A bottle is what it takes, so it has one line. Whatever a name has in it, the page shows it as text.
+        var page = await visitor.GetStringAsync($"/kitchen/{token}/recipe/{chicken}", Ct);
+        Assert.Contains("<section id=\"drinks\"><h2>To Drink</h2><ul class=\"card\">"
+            + "<li><strong>Negroni</strong> <span class=\"kind\">Cocktail</span><p class=\"soft\">Bitter &amp; bright.</p><p>Gin, Campari, Sweet vermouth</p><p>Stir over ice.</p></li>"
+            + "<li><strong>Dry Riesling</strong> <span class=\"kind\">Wine</span></li>"
+            + "<li><strong>Ginger &lt;Lime&gt; Fizz</strong> <span class=\"kind\">Alcohol-Free</span><p>Ginger beer, Lime</p></li></ul></section>", page);
+        Assert.InRange(page.IndexOf("id=\"steps\"", StringComparison.Ordinal), 0, page.IndexOf("id=\"drinks\"", StringComparison.Ordinal));
+        Assert.DoesNotContain("To Drink", await visitor.GetStringAsync($"/kitchen/{token}/recipe/{chili}", Ct));
+
+        // Tonight's dinner is the page a kitchen display stays on.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);   // the clock of the kitchen in the tests
+        var plan = await ApiTests.CreatePlanAsync(alex, seeded.WeekStart, (today.DayNumber - seeded.WeekStart.DayNumber, chicken));
+        var tonight = await visitor.GetStringAsync($"/kitchen/{token}", Ct);
+        Assert.Contains("<title>Tonight: Seeded Lemon Chicken", tonight);
+        Assert.Contains("<h2>To Drink</h2>", tonight);
+        Assert.Contains("<strong>Dry Riesling</strong>", tonight);
+
+        var folder = Directory.CreateDirectory(Path.Combine(Browser.RepositoryRoot, "tmp", "screenshots", "tests"));
+        foreach (var (path, file) in new[] { ($"recipes/{chicken}/pdf", "recipe"), ($"plans/{plan}/pdf", "week"), ($"plans/{plan}/menu-pdf", "menu"), ($"recipes/{chili}/pdf", "recipe-without") })
+        {
+            var answer = await alex.GetAsync($"/api/{path}", Ct);
+            Assert.Equal("application/pdf", answer.Content.Headers.ContentType?.MediaType);
+            var pdf = await answer.Content.ReadAsByteArrayAsync(Ct);
+            Assert.Equal("%PDF"u8.ToArray(), pdf[..4]);
+            await File.WriteAllBytesAsync(Path.Combine(folder.FullName, $"pdf-{file}-drinks.pdf"), pdf, Ct);   // to look at
+        }
+
+        // Somebody else's kitchen link shows nothing of it.
+        var theirs = await app.SeedAsync(Scenario.PlannedWeek);
+        using var them = await app.SignInAsync(theirs.Email, theirs.Password);
+        var theirToken = await KitchenLinkTests.TurnOnAsync(them);
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync($"/kitchen/{theirToken}/recipe/{chicken}", Ct)).StatusCode);
+    }
+
     [Fact]
     public async Task When_Claude_fails_the_app_says_so_and_the_trace_says_why()
     {
@@ -389,7 +452,7 @@ public sealed class DrinkTests(MealPlannerApp app)
     internal static async Task<JsonElement> SuggestAsync(HttpClient member, Guid recipe, Guid? meal = null, string[]? seen = null) =>
         await ReadAsync(await member.PostAsJsonAsync($"/api/recipes/{recipe}/pairings/suggest", new { mealId = meal, seen }, Ct));
 
-    private static Task<HttpResponseMessage> KeepAsync(HttpClient member, Guid recipe, object drink) =>
+    internal static Task<HttpResponseMessage> KeepAsync(HttpClient member, Guid recipe, object drink) =>
         member.PostAsJsonAsync($"/api/recipes/{recipe}/pairings", drink, Ct);
 
     /// <summary>One of the two dinners of a seeded week: its recipe and the meal itself.</summary>
