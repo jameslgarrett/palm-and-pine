@@ -7,7 +7,8 @@ namespace MealPlanner.Tests;
 public sealed class RegularItemTests(MealPlannerApp app)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    internal static DateOnly ThisWeek => KitchenClock.MondayOf(KitchenClock.Today(null));
+    /// <summary>On the clock of the app under test, not of this computer: on a Sunday evening in America that is next week already.</summary>
+    internal static DateOnly ThisWeek => KitchenClock.MondayOf(KitchenClock.Today("UTC"));
 
     [Fact]
     public async Task Each_weeks_list_has_what_is_due()

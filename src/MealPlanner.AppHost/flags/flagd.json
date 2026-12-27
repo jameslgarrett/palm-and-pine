@@ -1,0 +1,11 @@
+{
+  "$schema": "https://flagd.dev/schema/v0/flags.json",
+  "flags": {
+    "empty-week": {
+      "state": "ENABLED",
+      "variants": { "A": "A", "B": "B" },
+      "defaultVariant": "A",
+      "targeting": { "fractional": [["A", 50], ["B", 50]] }
+    }
+  }
+}

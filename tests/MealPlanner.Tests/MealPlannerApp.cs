@@ -69,8 +69,8 @@ public class MealPlannerApp : IAsyncLifetime
             ],
             (options, _) => options.DisableDashboard = false);   // it collects the traces that TraceAsync reads
 
-        // Without its volume, Postgres starts empty and everything is gone when the tests end.
-        foreach (var resource in builder.Resources)
+        // Without its volume, Postgres starts empty and everything is gone when the tests end. Only flagd keeps its file, which is code.
+        foreach (var resource in builder.Resources.Where(r => r is not FlagdResource))
             foreach (var mount in resource.Annotations.OfType<ContainerMountAnnotation>().ToList())
                 resource.Annotations.Remove(mount);
 

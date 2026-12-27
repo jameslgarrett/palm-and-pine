@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 
-/// <summary>What this app adds to Umami: it is ready to use as soon as it runs, and has two commands of its own.</summary>
+/// <summary>What this app adds to Umami: it is ready to use as soon as it runs, and has a few commands of its own.</summary>
 internal static class UmamiExtensions
 {
     private const int MostVisitors = 1_000;
@@ -82,6 +82,45 @@ internal static class UmamiExtensions
                 new InteractionInput { Name = "medium", Label = "Medium", InputType = InputType.Text, Required = true, Placeholder = "email", Description = "What kind of link it is: email, social, print." },
                 new InteractionInput { Name = "campaign", Label = "Campaign", InputType = InputType.Text, Required = true, Placeholder = "fall-dinners", Description = "What it is for. The same in every place you share it." },
             ],
+        });
+
+    /// <summary>
+    /// Says which version works better, or that nobody can say yet. Umami's two funnels only show the numbers, and it takes a
+    /// calculation to know whether the difference is more than luck.
+    /// </summary>
+    public static IResourceBuilder<UmamiResource> WithCompareVersionsCommand(this IResourceBuilder<UmamiResource> umami, IResourceBuilder<ParameterResource> password) =>
+        umami.WithCommand("compare-versions", "Compare the Versions", async context =>
+        {
+            var site = context.Arguments.GetString("visitors") == "pretend" ? Umami.Pretend : Umami.App;
+            using var api = await UmamiApi.SignInAsync(umami.Resource, password.Resource, context.CancellationToken);
+            if (api is null) return CommandResults.Failure($"Umami has another password than the {password.Resource.Name} parameter.");
+
+            async Task<Shown> ShownAsync(Experiment experiment, string version) =>
+                await api.FunnelAsync(site, experiment.FunnelName(version), context.CancellationToken) is [var seen, var reached] ? new(seen, reached) : default;
+            List<string> lines = [];
+            foreach (var experiment in Tracked.Experiments)
+            {
+                var both = new Comparison(await ShownAsync(experiment, "A"), await ShownAsync(experiment, "B"));
+                lines.AddRange([$"{experiment.Name}: {experiment.Asks}", Line("A", both.A), Line("B", both.B), both.Verdict]);
+                string Line(string version, Shown shown) => $"Version {version}: " + (shown.Visitors == 0 ? "nobody has seen it yet."
+                    : string.Create(CultureInfo.InvariantCulture, $"{shown.Reached} of {shown.Visitors} visitors got to \"{experiment.Goal}\". That is {shown.Share * 100:0}%."));
+            }
+            return CommandResults.Success("Here is how the versions did in the last 30 days.", string.Join('\n', lines), CommandResultFormat.Text, displayImmediately: true);
+        },
+        new CommandOptions
+        {
+            Description = "Shows which of two versions brings more people to the goal, and whether the difference could be luck.",
+            IconName = "Scales",
+            Arguments =
+            [
+                new InteractionInput
+                {
+                    Name = "visitors", Label = "Visitors", InputType = InputType.Choice, Required = true, Value = "real",
+                    Options = [KeyValuePair.Create("real", "Real ones"), KeyValuePair.Create("pretend", "Pretend ones")],
+                    Description = "Whose visits to compare: real or pretend.",
+                },
+            ],
+            UpdateState = OnceHealthy,
         });
 
     private static ResourceCommandState OnceHealthy(UpdateCommandStateContext context) =>

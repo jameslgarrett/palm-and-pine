@@ -96,19 +96,22 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByLabel("Search by name or ingredient").FillAsync("chicken onion");
         await page.GetByText("With onion").WaitForAsync();
         await SaveAsync(page, "recipes-by-ingredient");
+
+        // Groceries shows the latest week, and the cucumber is for the first Greek Salad to come: until Wednesday that is this week's.
+        var forThisWeek = DateTime.UtcNow.DayOfWeek is >= DayOfWeek.Monday and <= DayOfWeek.Wednesday;
+        if (forThisWeek) await DeleteWeekAsync(page, nextWeek);
         await OpenGroceriesAsync(page);
         await page.GetByText("You have half at home").EvaluateAsync("note => note.scrollIntoView({ block: 'center' })");
         await SaveAsync(page, "groceries-at-home");
 
         // Gone again, so the pictures after this show the sample plan only.
-        await page.GotoAsync($"/?week={nextWeek:yyyy-MM-dd}");
+        if (forThisWeek) await page.GotoAsync($"/?week={nextWeek:yyyy-MM-dd}");
+        else await DeleteWeekAsync(page, nextWeek);
         foreach (var food in new[] { "Cucumber", "Spinach" })
         {
             await page.GetByRole(AriaRole.Button, new() { Name = $"Remove {food}" }).ClickAsync();
             await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = $"Remove {food}" })).ToHaveCountAsync(0);
         }
-        await page.GetByRole(AriaRole.Button, new() { Name = "Delete Week & Start Over" }).ClickAsync();
-        await page.GetByRole(AriaRole.Heading, new() { Name = "No Plan Yet" }).WaitForAsync();
 
         await OpenAsync(page, "/recipes", "Recipes");
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Favorite Sheet-Pan Salmon") }).ClickAsync();
@@ -932,6 +935,13 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
                 .map(i => i.decode().catch(() => {})))
             """);
         await page.ScreenshotAsync(new() { Path = Path.Combine(Images, $"{name}.jpg"), Type = ScreenshotType.Jpeg, Quality = 75, Animations = animations });
+    }
+
+    private static async Task DeleteWeekAsync(IPage page, DateOnly week)
+    {
+        await page.GotoAsync($"/?week={week:yyyy-MM-dd}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete Week & Start Over" }).ClickAsync();
+        await page.GetByRole(AriaRole.Heading, new() { Name = "No Plan Yet" }).WaitForAsync();
     }
 
     private static DateOnly NextMonday()

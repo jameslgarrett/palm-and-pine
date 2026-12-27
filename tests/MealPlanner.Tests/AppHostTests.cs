@@ -65,6 +65,7 @@ public sealed class AppHostTests(MealPlannerApp app)
 
         Assert.Equal(on, resources.OfType<UmamiResource>().Any());
         Assert.Equal(on, resources.Any(r => r.Name == "umamidb"));
+        Assert.Equal(on, resources.OfType<FlagdResource>().Any());
     }
 
     [Fact]
@@ -75,7 +76,7 @@ public sealed class AppHostTests(MealPlannerApp app)
         var password = Assert.Single(resources.OfType<ParameterResource>(), p => p.Name == "umami-password");
         Assert.True(password.Secret);
         Assert.NotNull(password.Default);
-        Assert.DoesNotContain(resources.SelectMany(r => r.Annotations.OfType<WaitAnnotation>()), w => w.Resource is UmamiResource);
+        Assert.DoesNotContain(resources.SelectMany(r => r.Annotations.OfType<WaitAnnotation>()), w => w.Resource is UmamiResource or FlagdResource);
     }
 
     /// <summary>Whoever can't sign in as master admin needs it, so it is there without asking for it.</summary>

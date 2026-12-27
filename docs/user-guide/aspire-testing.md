@@ -27,7 +27,7 @@ There is no second description of the app to maintain for tests. What changes is
 
 | Change | Why |
 | --- | --- |
-| Removes every container volume | The tests get an empty database that disappears afterwards. Your plans are never touched |
+| Removes every container volume | The tests get an empty database that disappears afterwards. Your plans are never touched. Only `flagd` keeps [its file](analytics.md#who-sees-which), which is part of the code |
 | Uses a free web port | Your own copy keeps running on 18115 |
 | Gives the web app [a cache of its own](../../src/MealPlanner.Web/vite.config.ts) | Vite refuses to start twice with the same one, and your own copy has the usual one |
 | Turns off ordering, and gives planning a stand-in for `claude` | A test can't buy groceries or use up a subscription |
@@ -53,7 +53,7 @@ builder.CreateResourceBuilder<IResourceWithWaitSupport>("apiservice").WaitFor(ba
 Resources are data, so the first change is only a loop:
 
 ```csharp
-foreach (var resource in builder.Resources)
+foreach (var resource in builder.Resources.Where(r => r is not FlagdResource))
     foreach (var mount in resource.Annotations.OfType<ContainerMountAnnotation>().ToList())
         resource.Annotations.Remove(mount);
 ```
@@ -146,7 +146,7 @@ These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations
 | `OpinionTests` | Everybody can say how a dinner was, for themselves and for a child, change it and take it back. Dinners that are still to come aren't asked about. A new plan gets a dinner that somebody would have again, and none that somebody wouldn't, not even a favorite. Claude Desktop is told the same |
 | `SpendingTests` | What Claude Desktop ordered and what somebody paid in a store are added up by month and store, for their own household only. A receipt counts on its own day, and only once. A purchase can be removed, and an amount or a day that makes no sense is refused. With a budget, the app and Claude Desktop say what is left of this month's |
 | `AisleTests` | An aisle is there on every later list, under whatever name, until somebody clears it. Each store has its own aisles and takes them along when it is renamed, also when two stores swap their names. Claude Desktop saves many at once, and is told what is wrong when it can't. Another household changes nothing, and the PDF can be asked for by aisle |
-| `AnalyticsTests` | With the real [Umami](analytics.md), on a copy of the app that has it: it has our funnels and goals after every start, once, and no longer the password everybody knows. In Chrome, somebody comes with a campaign link and gets through both funnels, without a name, an email or a recipe in what is sent. Whoever gives up is missing from the next step, and nobody turns into somebody new when a month begins. The API takes only what is on the list. People and browsers can ask not to be counted. Pretend visitors never mix with real ones, and while Umami is off the app works as always |
+| `AnalyticsTests` | With the real [Umami](analytics.md), on a copy of the app that has it: it has our funnels and goals after every start, once, and no longer the password everybody knows. In Chrome, somebody comes with a campaign link and gets through both funnels, without a name, an email or a recipe in what is sent. Whoever gives up is missing from the next step, and nobody turns into somebody new when a month begins. The API takes only what is on the list. People and browsers can ask not to be counted. Pretend visitors never mix with real ones, and while Umami is off the app works as always. Of two versions of a page, a visitor always sees the same one, each has a funnel, and without `flagd` everybody sees the page as it was |
 | `NoAnalyticsTests` | Without Umami, nothing is sent and nobody is asked |
 | `WebTests` | In Chrome, a person can save, type in, change, delete and cook a recipe, pick a breakfast, see the cooking times of a meal that Claude planned, hear that planning failed and try again, add to the grocery list, check off what they bought, and connect Claude Desktop with what Household settings shows. Late answers never put another week's plan, list or order on screen, so a change only ever reaches the week you are looking at, and they never replace the results of the recipe search you typed last. A check mark in Order that could not be saved goes back and says so. An expired sign-in is renewed once, also with two tabs open, or leads to the sign-in page, and a slow or failing server signs nobody out |
 | `AccountWebTests` | In Chrome, a person can choose a profile photo, say what they eat in Your Profile and see the same on their own card, change their password, choose a new one after forgetting it, invite a family member, join from the link with a new account, turn notifications on and off, and choose their dinner reminders. Chrome shows a notification and opens its page. The app shows the same name everywhere, and its icon has the size and corners that a Home Screen and a browser tab need. An invitation and a link for a forgotten password start with the app's address away from home. Settings, family members and away days that could not be saved say so and stay in their boxes |

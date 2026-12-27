@@ -26,6 +26,8 @@ public static class AnalyticsEndpoints
     /// <param name="Event">Nothing for a page that was opened.</param>
     public sealed record VisitDto(string? Visitor, string? Page, string? Event, string? Detail, Campaign? Campaign);
 
+    public sealed record VisitorDto(string? Visitor);
+
     /// <summary>
     /// For people without a sign-in too, because a funnel starts before they have one. It never looks at who is signed in, and leaves
     /// their address out.
@@ -39,6 +41,11 @@ public static class AnalyticsEndpoints
             queue.Add(visit);
             return Results.Accepted();
         }).AllowAnonymous().RequireRateLimiting(Limit).WithMetadata(new RequestSizeLimitAttribute(MostBytes));
+
+        // A POST although it changes nothing, so the visitor's number is in no address, and not in the logs and traces either.
+        app.MapPost("/api/versions", async (VisitorDto dto, Versions versions, CancellationToken ct) =>
+            Visit.IsVisitor(dto.Visitor) ? Results.Ok(await versions.ForAsync(dto.Visitor!, ct)) : Results.Problem(Visit.VisitorRule, statusCode: StatusCodes.Status400BadRequest)
+        ).AllowAnonymous().RequireRateLimiting(Limit).WithMetadata(new RequestSizeLimitAttribute(MostBytes));
         return app;
     }
 }

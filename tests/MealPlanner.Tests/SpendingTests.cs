@@ -130,7 +130,7 @@ public sealed class SpendingTests(MealPlannerApp app)
     internal static async Task<DateOnly> TodayAsync(HttpClient person)
     {
         var month = (await person.GetFromJsonAsync<JsonElement>("/api/spending", Ct)).GetProperty("months").EnumerateArray().Last().GetProperty("month").Deserialize<DateOnly>();
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         return today.Month == month.Month ? today : month;
     }
 

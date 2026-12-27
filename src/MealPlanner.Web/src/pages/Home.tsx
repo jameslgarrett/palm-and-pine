@@ -6,6 +6,7 @@ import { AverageDay, DayNutrition } from '../DayNutrition'
 import { FoodImage } from '../foodImage'
 import { HowWasIt } from '../HowWasIt'
 import { ChangeDay } from '../ChangeDay'
+import { EmptyWeek } from '../EmptyWeek'
 import { fmtMins, totalMins } from '../time'
 import { Icon } from '../Icon'
 import { Spinner } from '../Spinner'
@@ -130,10 +131,7 @@ export default function Home() {
         <NoConnection onTryAgain={() => setChanges((n) => n + 1)}>Without one, only your grocery list works.</NoConnection>
       ) : !plan ? (
         <div className="card space-y-4 p-6 text-center">
-          <div>
-            <h2 className="text-title font-bold">No Plan Yet</h2>
-            <p className="text-subhead text-secondary">Let Claude plan the week, or choose the meals yourself.</p>
-          </div>
+          <EmptyWeek />
           {company.length > 0 && (
             <Link to="/guests" className="flex items-center justify-center gap-2 text-subhead text-tint">
               <Icon name="people" />

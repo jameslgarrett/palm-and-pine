@@ -19,6 +19,7 @@ aspire run --apphost src/MealPlanner.AppHost
 | `mcp` | The MCP server [Claude Desktop](claude-desktop.md) talks to |
 | `web` | The React app, served by Vite |
 | `umami`, `umamidb`, `umami-password` | Optional: [how people use the app](analytics.md), as funnels. Umami in a container, its own database on the same server, and its password |
+| `flagd` | Optional, together with Umami: which visitors see [which of two versions](analytics.md#two-versions) |
 | `tunnel` | Optional: [a way in from outside](#a-way-in-from-outside), for a phone in the store |
 
 ## The AppHost, line by line
@@ -240,7 +241,7 @@ if (builder.Configuration["ANALYTICS"] == "true")
 
 Behind this line is a whole second product: [Umami](https://umami.is), which shows how people use the app. Aspire has no integration for
 it, but the [Community Toolkit](https://github.com/CommunityToolkit/Aspire) has one, so it takes a NuGet package and `AddUmami`. It shares the
-PostgreSQL server, sets itself up when it is healthy, and has two commands of its own. [Counting how people use the app](analytics.md)
+PostgreSQL server, sets itself up when it is healthy, and has three commands of its own. [Counting how people use the app](analytics.md)
 explains it from the beginning, for people who have never drawn a funnel.
 
 ### Shared defaults

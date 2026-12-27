@@ -95,8 +95,8 @@ builder.Services.AddSingleton<BackupService>();
 builder.Services.AddHostedService<DailyBackup>();
 
 // How people use the app, for funnels and campaigns, when the AppHost was started with ANALYTICS=true. Umami keeps the numbers.
-// Another program is another IAnalytics, chosen here and nowhere else.
-if (builder.Configuration.CountsVisits()) builder.Services.AddVisits().AddUmami();
+// Another program is another IAnalytics, chosen here and nowhere else. flagd decides who sees which version of something.
+if (builder.Configuration.CountsVisits()) builder.Services.AddVisits().AddUmami().AddFlagd(builder.Configuration);
 
 var app = builder.Build();
 
