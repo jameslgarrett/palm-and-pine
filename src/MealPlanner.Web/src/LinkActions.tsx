@@ -1,5 +1,20 @@
 import { useState } from 'react'
+import type { InvitationLink } from './api'
 import { copyText } from './clipboard'
+import { linkToSend } from './kitchen'
+
+/** A link for someone else, who may not be at home. `path` is what follows the app's address, with the secret. */
+export function LinkToSend({ link, path, title }: { link: InvitationLink; path: string; title: string }) {
+  const { url, opensOnlyAtHome } = linkToSend(link, path)
+  return (
+    <>
+      {opensOnlyAtHome && ( // before the link, so it is read before the link is sent
+        <p className="text-subhead text-secondary">It opens only on your home network. The app doesn’t know an address that works away from home.</p>
+      )}
+      <LinkActions url={url} title={title} openLabel={null} />
+    </>
+  )
+}
 
 /** `openLabel` is null for a link that is only meant for someone else. */
 export function LinkActions({ url, title, openLabel = 'Open Page' }: { url: string; title: string; openLabel?: string | null }) {

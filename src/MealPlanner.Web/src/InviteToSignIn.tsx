@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { api, type InvitationLink, type Member } from './api'
-import { shareableOrigin } from './kitchen'
-import { LinkActions } from './LinkActions'
+import { LinkToSend } from './LinkActions'
 
 /** "Tue, Jan 5", on this device's clock. */
 const day = (time: string) => new Date(time).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
@@ -35,7 +34,7 @@ export default function InviteToSignIn({ member, onChange }: { member: Member; o
           <p className="text-subhead text-secondary">
             Send this link to {member.name} only. Whoever opens it first can join this household. It works once, and is shown only now.
           </p>
-          <LinkActions url={`${shareableOrigin(link.lanHost)}/join#${link.token}`} title="Join us in Palm & Pine" openLabel={null} />
+          <LinkToSend link={link} path={`/join#${link.token}`} title="Join us in Palm & Pine" />
         </div>
       )}
       {member.invitedUntil && !link && <button type="button" onClick={replace} disabled={busy} className={`${row} text-tint`}>Make a New Link</button>}

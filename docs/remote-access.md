@@ -40,6 +40,32 @@ Good to know:
 - **Never allow anonymous access.** The app runs in development mode here, which isn't made for the open internet.
 - **To turn it off,** run `aspire secret delete DEV_TUNNEL --apphost src/MealPlanner.AppHost` and restart the app.
 
+## Tell the app its address
+While you have the app open at home, it can't tell what its address away from home is. A link you make there for a
+[guest](user-guide/household.md#let-a-guest-say-what-they-eat) would start with `http://<computer-name>.local:18115`, which
+only opens on your home network. So tell Aspire once, with the address from Option A or B:
+
+```bash
+aspire secret set Parameters:remote-address https://dinner.example.com --apphost src/MealPlanner.AppHost
+```
+
+Then restart the app. You can also enter it in the dashboard: under **Parameters**, open `remote-address`, tick **Save to user
+secrets** and select **Set parameter**, then restart `apiservice`.
+
+From then on these links start with that address, wherever you make them: a guest's link, an
+[invitation to sign in](user-guide/household.md#let-someone-sign-in) and a link for a
+[forgotten password](user-guide/household.md#if-you-forgot-your-password).
+
+Good to know:
+
+- **It has to be `https`.** `dinner.example.com` is read as `https://dinner.example.com`. An address that starts with `http://`,
+  or has a name or password in it, is ignored, and links start as they did before.
+- **A dev tunnel's address is no use for guests.** Only the tunnel's owner can open it.
+- **The [kitchen link](homeview.md#the-kitchen-link) doesn't use it,** and neither does the calendar of meals under it. They keep
+  the address you had open, because the devices that use them are at home.
+- **Only the copy on the usual port uses it.** A second copy started with `WEB_PORT` isn't behind that address.
+- **To take it back,** run `aspire secret delete Parameters:remote-address --apphost src/MealPlanner.AppHost` and restart the app.
+
 ## Which household a request is about
 Never the one in the address. The subdomain is only there to be easy to remember.
 

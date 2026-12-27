@@ -21,13 +21,13 @@ public static class PasswordLinkEndpoints
     {
         var log = app.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(PasswordLinkEndpoints));
 
-        app.MapPost("/api/password-links", async (AppIdentityDbContext db, UserManager<AppUser> users, HttpContext ctx, IHostEnvironment env, MakeDto dto, CancellationToken ct) =>
+        app.MapPost("/api/password-links", async (AppIdentityDbContext db, UserManager<AppUser> users, HttpContext ctx, IHostEnvironment env, IConfiguration config, MakeDto dto, CancellationToken ct) =>
         {
             if (await users.GetUserAsync(ctx.User) is not { IsAdmin: true } admin) return Results.Forbid();
             if (await PasswordLink.MakeAsync(db, dto.Email, ct) is not { } made)
                 return Results.Problem("Nobody signs in with this email address.", statusCode: StatusCodes.Status404NotFound);
             log.LogInformation("Master admin {AdminId} made a link to choose a new password for account {UserId}", admin.Id, made.UserId);
-            return Results.Ok(new { token = made.Token, expiresAt = made.ExpiresAt, lanHost = SecretLinks.LanHost(env) });
+            return Results.Ok(new { token = made.Token, expiresAt = made.ExpiresAt, lanHost = SecretLinks.LanHost(env), remoteAddress = SecretLinks.RemoteAddress(config) });
         }).RequireAuthorization();
 
         // For the person who has the link. They can't sign in, so the link is all they need.

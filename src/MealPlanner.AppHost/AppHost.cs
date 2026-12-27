@@ -59,6 +59,14 @@ if (webPort == usualWebPort || builder.Configuration["BACKBLAZE"] == "true")
         .WithEnvironment("Backblaze__ApplicationKey", applicationKey);
 }
 
+// Away from home: the address the app has there, once you gave it one (docs/remote-access.md). The app can't tell what it is
+// while somebody has it open at home, so a link for a guest would only open on the home network. Optional, like Backblaze.
+// Only the copy on the usual port is behind that address: a second copy would send people to the family's app with a link
+// that only its own database knows.
+if (webPort == usualWebPort || builder.Configuration["REMOTE_ADDRESS"] == "true")
+    apiService.WithEnvironment("RemoteAccess__Address", builder.AddParameter("remote-address").AsOptional()
+        .WithDescription("The app's address away from home, such as https://dinner.example.com. Links for a guest, for someone you invite to sign in and for a forgotten password start with it. It has to be https."));
+
 // For a master admin who can't sign in any more. Anyone else gets their link from the master admin, in the app.
 apiService.WithPasswordLinkCommand(mealPlannerDb, webPort);
 

@@ -22,7 +22,7 @@ public static class InvitationEndpoints
         var manage = app.MapGroup("/api/members/{id:guid}/invitation").RequireHousehold();
 
         // Invite a family member. If there was a link for this person already, it stops working.
-        manage.MapPost("", async (AppDbContext db, HttpContext ctx, IHostEnvironment env, Guid id, CancellationToken ct) =>
+        manage.MapPost("", async (AppDbContext db, HttpContext ctx, IHostEnvironment env, IConfiguration config, Guid id, CancellationToken ct) =>
         {
             if (await db.Members.FirstOrDefaultAsync(m => m.Id == id, ct) is not { } member) return Results.NotFound();
             if (member.IdentityUserId is not null)
@@ -38,7 +38,7 @@ public static class InvitationEndpoints
                     TenantId = member.TenantId, MemberId = id, TokenHash = SecretToken.Hash(token), ExpiresAt = expiresAt, CreatedByUserId = UserId(ctx),
                 });
             await db.SaveChangesAsync(ct);
-            return Results.Ok(new { token, expiresAt, lanHost = SecretLinks.LanHost(env) });
+            return Results.Ok(new { token, expiresAt, lanHost = SecretLinks.LanHost(env), remoteAddress = SecretLinks.RemoteAddress(config) });
         });
 
         manage.MapDelete("", async (AppDbContext db, Guid id, CancellationToken ct) =>

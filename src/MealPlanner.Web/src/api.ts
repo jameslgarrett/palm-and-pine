@@ -228,7 +228,8 @@ export type Member = Drinks & {
   likes: string[]; dislikes: string[]; dietaryRestrictions: string[]; awayDays: string[]
   signInEmail: string | null; invitedUntil: string | null // neither: can't sign in, and no open invitation
 }
-export type InvitationLink = { token: string; expiresAt: string; lanHost: string | null }
+/** The secret of a link that is sent to a person. `linkToSend` says where the link starts. */
+export type InvitationLink = { token: string; expiresAt: string; lanHost: string | null; remoteAddress: string | null }
 export type Invitation = { household: string; member: string; alreadyMember: boolean }
 // Left out, the 21+ box and the drink notes stay as they are.
 export type MemberInput = Partial<Drinks> & { name: string; email?: string | null; likes: string[]; dislikes: string[]; dietaryRestrictions: string[] }
@@ -394,7 +395,7 @@ export const api = {
   invite: (id: string) => http<InvitationLink>(`/members/${id}/invitation`, { method: 'POST' }), // also replaces an earlier link
   cancelInvitation: (id: string) => http(`/members/${id}/invitation`, { method: 'DELETE' }),
   // For somebody who forgot their password. Only a master admin can make one.
-  makePasswordLink: async (email: string) => explained<{ token: string; expiresAt: string; lanHost: string | null }>(await send('/api/password-links',
+  makePasswordLink: async (email: string) => explained<InvitationLink>(await send('/api/password-links',
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),
   openPasswordLink: (token: string) => forAnyone<{ email: string }>('/password-links/open', 'POST', { token }),
   openInvitation: (token: string) => http<Invitation>('/invitations/open', { method: 'POST', body: JSON.stringify({ token }) }),

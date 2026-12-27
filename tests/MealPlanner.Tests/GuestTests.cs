@@ -248,6 +248,23 @@ public sealed class GuestTests(MealPlannerApp app)
         Assert.Equal("Theirs", (await GuestAsync(them, guest)).GetProperty("name").GetString());
     }
 
+    /// <summary>
+    /// A guest is rarely at the hosts' home when they open their link, and the app can't tell its address away from home while
+    /// somebody has it open there. So the AppHost is told, and every link that is sent to a person gets it from here.
+    /// </summary>
+    [Fact]
+    public async Task A_link_that_is_sent_to_a_person_comes_with_the_address_away_from_home()
+    {
+        var hosts = await app.SeedAsync(Scenario.PlannedWeek);
+        using var host = await app.SignInAsync(hosts.Email, hosts.Password);
+        using var masterAdmin = await app.SignInAsync();
+        var (guest, person) = (await AddAsync(host, "Sam"), await InvitationTests.AddPersonAsync(host, "Robin"));
+
+        Assert.Equal(MealPlannerApp.RemoteAddress, await RemoteAddressAsync(await host.PostAsync($"/api/guests/{guest}/link", null, Ct)));
+        Assert.Equal(MealPlannerApp.RemoteAddress, await RemoteAddressAsync(await host.PostAsync($"/api/members/{person}/invitation", null, Ct)));
+        Assert.Equal(MealPlannerApp.RemoteAddress, await RemoteAddressAsync(await masterAdmin.PostAsJsonAsync("/api/password-links", new { email = hosts.Email }, Ct)));
+    }
+
     // ---- Helpers ----
 
     /// <summary>What "Add" on the Guests page sends, with what the hosts may type in afterwards.</summary>
@@ -260,6 +277,13 @@ public sealed class GuestTests(MealPlannerApp app)
 
     internal static async Task ComeAsync(HttpClient host, Guid guest, DateOnly evening) =>
         (await host.PostAsJsonAsync($"/api/guests/{guest}/dinners", new { date = $"{evening:yyyy-MM-dd}" }, Ct)).EnsureSuccessStatusCode();
+
+    /// <summary>What the page needs to know to write a link that somebody sends: where the app is away from home.</summary>
+    internal static async Task<string?> RemoteAddressAsync(HttpResponseMessage made)
+    {
+        made.EnsureSuccessStatusCode();
+        return (await made.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("remoteAddress").GetString();
+    }
 
     /// <summary>Makes the guest's link, and answers the secret that is in it.</summary>
     internal static async Task<string> LinkAsync(HttpClient host, Guid guest)

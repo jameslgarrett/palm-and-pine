@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using MealPlanner.Domain.Seeding;
 using Microsoft.Playwright;
 using static MealPlanner.Tests.WebTests;
@@ -38,11 +39,12 @@ public sealed class GuestWebTests(MealPlannerApp app)
         await card.GetByRole(AriaRole.Button, new() { Name = "Invite with a Link" }).ClickAsync();
         await Assertions.Expect(card.GetByText("Their link works until")).ToBeVisibleAsync();
         var link = new Uri(await card.GetByText("/guest#").InnerTextAsync());
-        await HideThisComputerAsync(host);
+        Assert.Equal(MealPlannerApp.RemoteAddress, link.GetLeftPart(UriPartial.Authority));   // Sam is not at this home yet
+        await Assertions.Expect(card.GetByText("home network")).ToHaveCountAsync(0);
         await CenterAsync(card);
         await Browser.SaveStepAsync(host, "guests-2-evening-and-link");
 
-        // Sam's phone, where nobody ever signed in. The link names this computer, which a test can't count on finding.
+        // Sam's phone, where nobody ever signed in. Nothing is at the example address, so the page is opened in this app.
         var phone = await Browser.NewPageAsync(browser, app.WebUrl);
         phone.PageError += (_, error) => errors.Add(error);
         await phone.GotoAsync(link.PathAndQuery + link.Fragment);
@@ -155,13 +157,53 @@ public sealed class GuestWebTests(MealPlannerApp app)
     private static ILocator Card(IPage page, string guest) =>
         page.Locator(".card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = guest, Exact = true }) });
 
+    /// <summary>
+    /// Most copies have no address away from home. Then the link starts with this computer's name, as before, and only the home
+    /// network knows that name. A guest who opens it at their own home sees nothing, so the hosts are told before they send it.
+    /// </summary>
+    [Fact]
+    public async Task Without_an_address_away_from_home_the_link_says_that_it_only_opens_at_home()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var client = await app.SignInAsync(seeded.Email, seeded.Password);
+        await GuestTests.AddAsync(client, "Sam");
+        var host = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await WithoutAnAddressAwayFromHomeAsync(host);
+
+        await host.GotoAsync("/guests");
+        var card = Card(host, "Sam");
+        await card.GetByRole(AriaRole.Button, new() { Name = "Invite with a Link" }).ClickAsync();
+        var link = new Uri(await card.GetByText("/guest#").InnerTextAsync());
+
+        Assert.Equal(("http", new Uri(app.WebUrl).Port), (link.Scheme, link.Port));   // the address that is open,
+        Assert.EndsWith(".local", link.Host);                                         // with this computer's name for "localhost"
+        var whereItOpens = card.GetByText("It opens only on your home network. The app doesn’t know an address that works away from home.");
+        await Assertions.Expect(whereItOpens).ToBeVisibleAsync();
+        await HideThisComputerAsync(host);
+        await CenterAsync(whereItOpens);
+        await Browser.SaveStepAsync(host, "guests-15-link-only-at-home");
+        await host.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await Browser.SaveStepAsync(host, "guests-16-link-only-at-home-dark");
+    }
+
     /// <summary>"Monday, Dec 28", as the pages write a day.</summary>
     private static string Label(DateOnly day) => day.ToString("dddd, MMM d", CultureInfo.InvariantCulture);
 
     private static Task CenterAsync(ILocator part) => part.EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
 
+    /// <summary>What the API answers on a copy whose AppHost was given no <c>remote-address</c>. The tests' own has one.</summary>
+    private static Task WithoutAnAddressAwayFromHomeAsync(IPage page) => page.RouteAsync("**/api/guests/*/link", async route =>
+    {
+        var answer = await route.FetchAsync();
+        var link = JsonNode.Parse(await answer.TextAsync())!;
+        link["remoteAddress"] = null;
+        await route.FulfillAsync(new() { Response = answer, Body = link.ToJsonString() });
+    });
+
     /// <summary>Leaves this computer's name out of the pictures of a guest's link.</summary>
-    internal static Task HideThisComputerAsync(IPage page) => page.EvaluateAsync("""
+    private static Task HideThisComputerAsync(IPage page) => page.EvaluateAsync("""
         for (const p of document.querySelectorAll('p')) if (p.textContent.includes('/guest#'))
             p.textContent = p.textContent.replace(/^https?:\/\/[^/]+/, 'http://my-mac.local:18115')
         """);
