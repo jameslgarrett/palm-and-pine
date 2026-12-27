@@ -6,7 +6,7 @@ import { fmtMins, TIME_OPTIONS, totalMins } from '../time'
 import { addDays, iso, parseIso, thisWeek, weekRange } from '../dates'
 import { Icon } from '../Icon'
 import { bySlot, SLOTS, type Slot } from '../slots'
-import { Note, Page, PopUp, SearchField, Segmented } from '../ui'
+import { Note, Page, PopUp, Problem, SearchField, Segmented } from '../ui'
 import { SEARCH_RECIPES, UseUpChip, WhyFound } from '../recipeSearch'
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -31,6 +31,7 @@ export default function PlanPicker() {
   // chosen meals keyed by `${date}|${slot}` -> recipe
   const [chosen, setChosen] = useState<Record<string, RecipeSummary>>({})
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     api.recipeProteins().then(setProteins).catch(() => {})
@@ -59,12 +60,12 @@ export default function PlanPicker() {
     .sort((a, b) => a.date.localeCompare(b.date) || bySlot(a, b))
   async function createPlan() {
     if (entries.length === 0) return
-    setSaving(true)
+    setSaving(true); setError('')
     try {
       await api.createManualPlan(week, entries.map(({ date, slot, r }) =>
         ({ date, slot, recipeId: r.id, isEasyNight: r.prepMinutes > 0 && r.prepMinutes <= 20 })))
       nav(`/?week=${week}`)
-    } finally { setSaving(false) }
+    } catch { setError('Your plan was not created. Please try again.') } finally { setSaving(false) }
   }
 
   const activeName = DOW[days.indexOf(activeDay)]
@@ -144,6 +145,7 @@ export default function PlanPicker() {
           <button type="button" onClick={createPlan} disabled={saving} className="btn w-full bg-tint-fill text-white">
             {saving ? 'Creating…' : `Create Plan (${entries.length} Meal${entries.length === 1 ? '' : 's'})`}
           </button>
+          <Problem className="text-center">{error}</Problem>
         </div>
       )}
     </Page>

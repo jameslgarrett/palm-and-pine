@@ -431,7 +431,7 @@ public sealed class ApiTests(MealPlannerApp app)
         return await WhenPlannedAsync(client, weekStart);
     }
 
-    private static async Task<JsonElement> WhenPlannedAsync(HttpClient client, DateOnly weekStart)
+    internal static async Task<JsonElement> WhenPlannedAsync(HttpClient client, DateOnly weekStart)
     {
         for (var tries = 0; tries < 60; tries++)
         {

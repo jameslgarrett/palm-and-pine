@@ -6,7 +6,7 @@ import CalendarSettings from '../CalendarSettings'
 import HomeViewSettings from '../HomeViewSettings'
 import ClaudeDesktopSettings from '../ClaudeDesktopSettings'
 import { Icon } from '../Icon'
-import { Chip, Group, Page, Placeholder } from '../ui'
+import { Chip, Group, NoConnection, Page, Placeholder, Problem } from '../ui'
 
 export default function Settings() {
   const [p, setP] = useState<Profile | null>(null)
@@ -15,7 +15,10 @@ export default function Settings() {
   const [catalog, setCatalog] = useState<ApplianceItem[]>([])
   const [memberCount, setMemberCount] = useState<number | null>(null)
   const [msg, setMsg] = useState('')
+  const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [unreachable, setUnreachable] = useState(false)
+  const [tries, setTries] = useState(0)
 
   useEffect(() => {
     let left = false   // an answer that comes late must not undo what somebody changed meanwhile
@@ -24,12 +27,17 @@ export default function Settings() {
       setP(prof)
       setDislikes(prof.dislikes.join(', '))
       setPantry((prof.pantryStaples ?? []).join(', '))
-    })
+    }).catch(() => { if (!left) setUnreachable(true) })
     api.members().then((m) => setMemberCount(m.length)).catch(() => {})
     api.appliances().then(setCatalog).catch(() => {})
     return () => { left = true }
-  }, [])
+  }, [tries])
 
+  if (unreachable) return (
+    <Page title="Household">
+      <NoConnection onTryAgain={() => { setUnreachable(false); setTries((n) => n + 1) }}>Without one, only your grocery list works.</NoConnection>
+    </Page>
+  )
   if (!p) return <Placeholder title="Household">Loading…</Placeholder>
 
   function set<K extends keyof Profile>(key: K, value: Profile[K]) {
@@ -45,7 +53,7 @@ export default function Settings() {
 
   async function save() {
     if (!p) return
-    setBusy(true); setMsg('')
+    setBusy(true); setMsg(''); setError('')
     try {
       await api.saveProfile({
         ...p,
@@ -53,7 +61,7 @@ export default function Settings() {
         pantryStaples: pantry.split(',').map((s) => s.trim()).filter(Boolean),
       })
       setMsg('Saved'); setTimeout(() => setMsg(''), 2000)
-    } finally { setBusy(false) }
+    } catch { setError('Your settings were not saved. Please try again.') } finally { setBusy(false) }
   }
 
   const toggles: { label: string; k: 'lowCarb' | 'includeLunch' | 'includeBreakfast' | 'storeBrandByDefault' }[] = [
@@ -109,6 +117,7 @@ export default function Settings() {
       <div className="space-y-2">
         <button type="button" onClick={save} disabled={busy} className="btn min-h-13 w-full bg-tint-fill text-white">{busy ? 'Saving…' : 'Save Settings'}</button>
         <p role="status" className="text-center text-subhead text-green">{msg}</p>
+        <Problem className="text-center">{error}</Problem>
       </div>
 
       <CalendarSettings />
