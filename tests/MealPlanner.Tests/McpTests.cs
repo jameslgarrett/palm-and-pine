@@ -134,7 +134,7 @@ public sealed class McpTests(MealPlannerApp app)
             ["steps"] = new[] { "Warm the milk." },
         })).GetProperty("id").GetGuid();
 
-        Assert.Equal(["MeatDeli 1", "PantryDry 2", "Produce 1", "Refrigerated 1", "SpicesSeasonings 1"],   // and no water
+        Assert.Equal(["Produce 1", "MeatDeli 1", "PantryDry 2", "SpicesSeasonings 1", "Refrigerated 1"],   // and no water
             list.EnumerateArray().Select(part => $"{part.GetProperty("category").GetString()} {part.GetProperty("items").GetArrayLength()}"));
         Assert.Equal(["Refrigerated", "Snacks"], (await RecipeEditingTests.GetAsync(trip.Demo, recipe)).GetProperty("ingredients").EnumerateArray()
             .Select(i => i.GetProperty("category").GetString()));

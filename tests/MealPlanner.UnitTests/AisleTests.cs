@@ -74,11 +74,11 @@ public sealed class AisleTests
         var stores = Stores(("Rice", "Walmart", "A10"), ("Milk", "Walmart", "A2"), ("Feta", "Walmart", "A2"));
         ShoppingListLine[] lines = [Line("Rice", "Walmart", PantryDry), Line("Milk", "Walmart", Refrigerated), Line("Feta", "Walmart", Refrigerated), Line("Lettuce", "Walmart", Produce), Line("Bacon", "Walmart", MeatDeli)];
 
-        Assert.Equal(["Aisle A2", "Feta", "Milk", "Aisle A10", "Rice", "Meat & Deli", "Bacon", "Produce", "Lettuce"], Text(stores.AisleOf));
-        Assert.Equal(["Meat & Deli", "Bacon", "Pantry", "Rice", "Produce", "Lettuce", "Refrigerated", "Milk", "Feta"], Text(null));
+        Assert.Equal(["Aisle A2", "Feta", "Milk", "Aisle A10", "Rice", "Produce", "Lettuce", "Meat & Deli", "Bacon"], Text(byAisle: true));
+        Assert.Equal(["Produce", "Lettuce", "Meat & Deli", "Bacon", "Pantry", "Rice", "Refrigerated", "Feta", "Milk"], Text(byAisle: false));
 
-        IEnumerable<string> Text(Func<ShoppingListLine, Aisle?>? aisleOf) =>
-            MealPdf.GroceryListText(stores.ByStore(lines), aisleOf).Skip(2).Select(line => line.Trim());   // without the title and the store
+        IEnumerable<string> Text(bool byAisle) =>
+            MealPdf.GroceryListText(stores, lines, byAisle).Skip(2).Select(line => line.Trim());   // without the title and the store
     }
 
     private static StoreMap Stores(params (string Item, string Store, string Aisle)[] aisles) =>

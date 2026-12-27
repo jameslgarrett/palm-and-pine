@@ -18,7 +18,7 @@ public sealed class AisleWebTests(MealPlannerApp app)
         var (page, robin) = (await Browser.SignInAsync(browser, app), await Browser.SignInAsync(browser, app, trip.RobinsEmail, MealPlannerApp.NewAccountPassword));
         await page.Context.GrantPermissionsAsync(["clipboard-read", "clipboard-write"]);
         foreach (var phone in new[] { page, robin }) await phone.GetByRole(AriaRole.Link, new() { Name = "Groceries", Exact = true }).ClickAsync();
-        await Assertions.Expect(Parts(page)).ToHaveTextAsync(["Meat & Deli", "Pantry", "Produce", "Refrigerated"]);
+        await Assertions.Expect(Parts(page)).ToHaveTextAsync(["Produce", "Meat & Deli", "Pantry", "Refrigerated"]);
 
         await page.GetByRole(AriaRole.Button, new() { Name = "By Aisle" }).ClickAsync();
         await Assertions.Expect(page.GetByText("No aisles yet.")).ToBeVisibleAsync();
@@ -35,9 +35,9 @@ public sealed class AisleWebTests(MealPlannerApp app)
 
         await Assertions.Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("4 aisles saved");
         await Assertions.Expect(sheet).ToHaveCountAsync(0);
-        string[] inOrder = ["Aisle A2", "Aisle A10", "Front wall", "Meat & Deli", "Produce"];
+        string[] inOrder = ["Aisle A2", "Aisle A10", "Front wall", "Produce", "Meat & Deli"];
         await Assertions.Expect(Parts(page)).ToHaveTextAsync(inOrder);
-        await Assertions.Expect(page.GetByRole(AriaRole.Listitem)).ToContainTextAsync(["Rice", "Feta", "Milk", "Lettuce", "Chicken breast", "Cucumber", "Tomatoes"]);
+        await Assertions.Expect(page.GetByRole(AriaRole.Listitem)).ToContainTextAsync(["Rice", "Feta", "Milk", "Lettuce", "Cucumber", "Tomatoes", "Chicken breast"]);
         await Assertions.Expect(page.GetByText("3 without an aisle, at the end")).ToBeVisibleAsync();
         await Assertions.Expect(robin.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Milk" })).ToContainTextAsync("1 gallon · Aisle A10");   // on the other phone too, which has it by department
         await Browser.SaveWholePageAsync(page, "aisles-3-by-aisle");
@@ -83,7 +83,7 @@ public sealed class AisleWebTests(MealPlannerApp app)
 
         await page.Context.SetOfflineAsync(true);
         await page.GetByRole(AriaRole.Button, new() { Name = "By Aisle" }).ClickAsync();
-        await Assertions.Expect(Parts(page)).ToHaveTextAsync(["Aisle A2", "Aisle A10", "Meat & Deli", "Produce", "Refrigerated"]);
+        await Assertions.Expect(Parts(page)).ToHaveTextAsync(["Aisle A2", "Aisle A10", "Produce", "Meat & Deli", "Refrigerated"]);
         await page.GetByRole(AriaRole.Button, new() { Name = "Set aisles at Corner Shop" }).ClickAsync();
         var sheet = page.GetByRole(AriaRole.Dialog);
         await Assertions.Expect(sheet.GetByText("Look at the signs in the store")).ToBeVisibleAsync();   // the app knows no website of this one
@@ -96,7 +96,7 @@ public sealed class AisleWebTests(MealPlannerApp app)
         await page.Context.SetOfflineAsync(false);
         await sheet.GetByRole(AriaRole.Button, new() { Name = "Save Aisles" }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("Aisle saved");
-        await Assertions.Expect(Parts(page)).ToHaveTextAsync(["Aisle A2", "Aisle A10", "Cheese counter", "Meat & Deli", "Produce"]);
+        await Assertions.Expect(Parts(page)).ToHaveTextAsync(["Aisle A2", "Aisle A10", "Cheese counter", "Produce", "Meat & Deli"]);
         await Assertions.Expect(page.GetByText("4 without an aisle, at the end")).ToBeVisibleAsync();
 
         // All the vegetables with one word.

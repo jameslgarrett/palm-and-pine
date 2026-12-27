@@ -295,7 +295,8 @@ export type ShoppingItemFull = ShoppingItem & { id: string; category: string; st
 // `removed`: what somebody took off the list, and can put back. `stores`: where an item can be moved to.
 export type ShoppingList = { listId: string; readAt: number; together: boolean; grouped: ShoppingStore[]; removed: ShoppingStore[]; stores: string[] }
 // A store the household buys from. `categories`: what it buys there, which is everything else for the first one.
-export type Store = { name: string; categories: string[]; onlyInBulk: boolean }
+/** `departments` are all there are, in the order the household walks past them in this store. */
+export type Store = { name: string; categories: string[]; onlyInBulk: boolean; departments: string[] }
 /** What the household buys again and again. `nextWeek` is the Monday of the next week whose list has it. */
 export type RegularItem = { id: string; name: string; amount: string | null; store: string | null; everyWeeks: number; nextWeek: string }
 export type OrderDecision = { itemName: string; store: string; choseStoreBrand: boolean; price?: number | null; reason: string }
@@ -409,7 +410,7 @@ export const api = {
     http<ShoppingList>(`/plans/${planId}/shopping-list/aisles`, { method: 'PUT', body: JSON.stringify({ items }), signal: AbortSignal.timeout(10_000) }),
   stores: () => http<Store[]>('/stores'),
   saveStores: async (stores: (Store & { was: string | null })[]) => explained<Store[]>(await send('/api/stores', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ stores: stores.map(({ name, was, categories, onlyInBulk }) => ({ name, was, categories, onlyInBulk })) }) })),
+    body: JSON.stringify({ stores: stores.map(({ name, was, categories, onlyInBulk, departments }) => ({ name, was, categories, onlyInBulk, departments })) }) })),
   watchShoppingList: (planId: string, signal: AbortSignal) => events(`/plans/${planId}/shopping-list/live`, signal),
   startOrder: (planId: string) => http<{ runId: string }>(`/plans/${planId}/order`, { method: 'POST' }),
   orderRun: (planId: string) => http<OrderRun | undefined>(`/plans/${planId}/order`),

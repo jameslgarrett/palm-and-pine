@@ -51,6 +51,43 @@ public sealed class StoreWebTests(MealPlannerApp app)
     }
 
     [Fact]
+    public async Task The_list_follows_the_way_somebody_walks_through_the_store()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);
+        await using var ours = await StoreListTests.SaveAsync(trip.Demo, new Store("Walmart"));
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app);
+        await page.GotoAsync("/stores");
+        await page.GetByText("Order of Departments").ClickAsync();
+        var walk = page.GetByRole(AriaRole.List, new() { Name = "Departments at Walmart" }).GetByRole(AriaRole.Listitem);
+        await Assertions.Expect(walk).ToHaveTextAsync(["1Produce", "2Bread & Bakery", "3Meat & Deli", "4Pantry", "5Spices & Seasonings", "6Snacks", "7Beverages", "8Household", "9Other", "10Refrigerated", "11Frozen"]);
+
+        // From the end to the start with two taps, and one from the start to the middle.
+        await page.GetByRole(AriaRole.Button, new() { Name = "Move Refrigerated", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.GetByText("Now tap the place where Refrigerated should be.")).ToBeVisibleAsync();
+        await walk.Nth(4).EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
+        await Browser.SaveStepAsync(page, "departments-1-moving");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Put Refrigerated at number 1, where Produce is" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Move Produce", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Put Produce at number 4, where Meat & Deli is" }).ClickAsync();
+        await Assertions.Expect(walk).ToHaveTextAsync(["1Refrigerated", "2Bread & Bakery", "3Meat & Deli", "4Produce", "5Pantry", "6Spices & Seasonings", "7Snacks", "8Beverages", "9Household", "10Other", "11Frozen"]);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save Stores" }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Status)).ToContainTextAsync("Saved");
+        await Browser.SaveWholePageAsync(page, "departments-2-saved");
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Groceries", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator("section section").GetByRole(AriaRole.Heading, new() { Level = 2 })).ToHaveTextAsync(["Refrigerated", "Meat & Deli", "Produce", "Pantry"]);
+        await Browser.SaveWholePageAsync(page, "departments-3-list");
+
+        await page.GotoAsync("/stores");
+        await page.GetByText("Order of Departments").ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Use the Usual Order" }).ClickAsync();
+        await Assertions.Expect(walk.First).ToHaveTextAsync("1Produce");
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Use the Usual Order" })).ToHaveCountAsync(0);
+    }
+
+    [Fact]
     public async Task An_item_in_the_wrong_place_is_moved_once_and_stays_there()
     {
         await using var trip = await ShoppingTrip.StartAsync(app, LatestWeek);

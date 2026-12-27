@@ -76,6 +76,13 @@ public sealed class StoreMap
             ?? Stores.FirstOrDefault(s => GroceryName.Plain(s.Name).StartsWith(name + " ", StringComparison.OrdinalIgnoreCase)))?.Name;
     }
 
+    /// <summary>Splits what is bought in one store by department, in the order the household walks past them.</summary>
+    public IOrderedEnumerable<IGrouping<ItemCategory, ShoppingListLine>> ByDepartment(IGrouping<string, ShoppingListLine> store)
+    {
+        List<ItemCategory> walk = [.. Stores.FirstOrDefault(s => s.Name == store.Key)?.Walk() ?? ItemCategories.WalkingOrder];
+        return store.GroupBy(l => l.Category).OrderBy(department => walk.IndexOf(department.Key));
+    }
+
     /// <summary>Sorts lists by store in the household's order. Stores it no longer has come last.</summary>
     public IOrderedEnumerable<IGrouping<string, ShoppingListLine>> ByStore(IEnumerable<ShoppingListLine> lines)
     {

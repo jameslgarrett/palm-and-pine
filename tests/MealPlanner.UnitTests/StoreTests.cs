@@ -30,6 +30,20 @@ public sealed class StoreTests
         Assert.Equal(store, Assert.Single(List(new(Ours, []), new ShoppingListConsolidator.RawItem(item, amount, Other))).Store);
 
     [Fact]
+    public void The_departments_are_in_the_order_of_each_store()
+    {
+        var stores = new StoreMap([new() { Name = "Corner Shop", Departments = [Frozen, Produce] }, new() { Name = "Butcher" }], []);
+        var lines = from store in new[] { "Butcher", "Corner Shop", "Closed Shop" } from category in new[] { Frozen, Beverages, MeatDeli, Produce } select new ShoppingListLine { Name = $"{category}", Store = store, Category = category };
+
+        Assert.Equal(["Corner Shop: Frozen, Produce, MeatDeli, Beverages", "Butcher: Produce, MeatDeli, Beverages, Frozen", "Closed Shop: Produce, MeatDeli, Beverages, Frozen"],
+            stores.ByStore(lines).Select(store => $"{store.Key}: {string.Join(", ", stores.ByDepartment(store).Select(d => d.Key))}"));
+    }
+
+    /// <summary>A new department would be missing from every list otherwise.</summary>
+    [Fact]
+    public void Every_department_has_a_place() => Assert.Equal(Enum.GetValues<ItemCategory>().Order(), ItemCategories.WalkingOrder.Order());
+
+    [Fact]
     public void Without_stores_of_its_own_a_household_has_two_to_start_with()
     {
         var lines = List(new([], []), new("Chicken thighs", "4 lb", Other), new("Chicken breast", "1 lb", Other), new("Carrots", "5 lb", Other));

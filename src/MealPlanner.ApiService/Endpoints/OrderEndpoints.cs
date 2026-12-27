@@ -28,8 +28,8 @@ public static class OrderEndpoints
             if (await WeekShoppingList.GetOrBuildAsync(db, id, rebuild: false) is not { } sl)
                 return Results.NotFound();
             var stores = await db.StoreMapAsync();
-            return Results.File(MealPdf.GroceryList(plan.WeekStart, stores.ByStore(sl.lines), await db.AtHomeAsync(id, KitchenClock.Today(cfg[KitchenClock.Setting])),
-                    by == "aisle" ? stores.AisleOf : null), "application/pdf",
+            return Results.File(MealPdf.GroceryList(plan.WeekStart, stores, sl.lines, await db.AtHomeAsync(id, KitchenClock.Today(cfg[KitchenClock.Setting])),
+                    byAisle: by == "aisle"), "application/pdf",
                 $"grocery-list-{plan.WeekStart:yyyy-MM-dd}.pdf");
         });
 

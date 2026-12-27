@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MealPlanner.Domain.Seeding;
 
 namespace MealPlanner.Tests;
 
@@ -9,7 +10,7 @@ public sealed class StoreListTests(MealPlannerApp app)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    internal sealed record Store(string Name, string? Was = null, string[]? Categories = null, bool OnlyInBulk = false);
+    internal sealed record Store(string Name, string? Was = null, string[]? Categories = null, bool OnlyInBulk = false, string[]? Departments = null);
 
     [Fact]
     public async Task The_list_is_split_by_the_households_own_stores()
@@ -29,6 +30,42 @@ public sealed class StoreListTests(MealPlannerApp app)
         var pdf = await trip.Demo.GetAsync($"/api/plans/{trip.Plan}/shopping-list/pdf", Ct);
         Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
         Assert.True(pdf.IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task The_departments_are_in_the_order_the_household_walks_through_each_store()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var recipe = await RecipeEditingTests.AddAsync(alex, new("A Bit of Everything")
+        {
+            Ingredients = [new("Vanilla ice cream", "1 pint", "Frozen"), new("Bacon", "1 lb", "MeatDeli"), new("Milk", "1 cup", "Refrigerated"), new("Rice", "1 cup", "PantryDry"), new("Lettuce", "1 head", "Produce")],
+        });
+        var plan = await ApiTests.CreatePlanAsync(alex, seeded.WeekStart.AddDays(7), (0, "Dinner", recipe));
+        Assert.Equal(["Produce", "MeatDeli", "PantryDry", "Refrigerated", "Frozen"], await WalkAsync());
+
+        // In this store the frozen food is next to the entrance, and the milk after it. The rest follows as in other stores.
+        await using var ours = await SaveAsync(alex, new Store("Corner Shop", Was: "Walmart", Departments: ["Frozen", "Refrigerated"]), new Store("Farm Stand"));
+        string[] walk = ["Frozen", "Refrigerated", "Produce", "MeatDeli", "PantryDry"];
+        Assert.Equal(walk, await WalkAsync());
+        await using (var claude = await McpTests.ConnectAsync(app, alex))
+            foreach (var tool in new[] { "build_shopping_list", "review_grocery_list" })
+                Assert.Equal(walk, Departments((await McpTests.CallAsync(claude, tool, new() { ["planId"] = plan })).GetProperty("grouped")[0]));
+        var link = await (await alex.PostAsync("/api/kitchen-link", null, Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal(["Vanilla ice cream (1 pint)", "Milk (1 cup)", "Lettuce (1 head)", "Bacon (1 lb)", "Rice (1 cup)"],
+            (await alex.GetStringAsync($"/kitchen/{link.GetProperty("token").GetString()}/groceries.txt", Ct)).Split('\n'));
+
+        // It goes along to the store's new name, also when a page that is still open from before doesn't know about it.
+        await ours.ChangeAsync(new Store("Market", Was: "Corner Shop"));
+        Assert.Equal(walk, await WalkAsync());
+        var stores = await alex.GetFromJsonAsync<JsonElement>("/api/stores", Ct);
+        Assert.Equal(["Frozen", "Refrigerated", "Produce", "BreadBakery", "MeatDeli", "PantryDry", "SpicesSeasonings", "Snacks", "Beverages", "ToiletriesHousehold", "Other"],
+            stores[0].GetProperty("departments").EnumerateArray().Select(d => d.GetString()));
+        Assert.Equal(HttpStatusCode.BadRequest, (await alex.PutAsJsonAsync("/api/stores", new { stores = new[] { new Store("Market", Departments: ["Garden"]) } }, Ct)).StatusCode);
+
+        async Task<IEnumerable<string?>> WalkAsync() =>
+            Departments((await alex.GetFromJsonAsync<JsonElement>($"/api/plans/{plan}/shopping-list", Ct)).GetProperty("grouped")[0]);
+        static IEnumerable<string?> Departments(JsonElement store) => store.GetProperty("categories").EnumerateArray().Select(c => c.GetProperty("category").GetString());
     }
 
     [Fact]
