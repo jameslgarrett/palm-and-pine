@@ -1,4 +1,5 @@
 using MealPlanner.Domain.Meals;
+using MealPlanner.Domain.Seeding;
 
 namespace MealPlanner.Tests;
 
@@ -68,6 +69,63 @@ public sealed class RegularItemTests(MealPlannerApp app)
         using var others = await app.SignInAsync("home");
         Assert.DoesNotContain("Coffee", await NamesAsync(others));
         Assert.Equal(HttpStatusCode.NotFound, (await others.DeleteAsync($"/api/regular-items/{(await ItemAsync(demo, "Tea")).GetProperty("id").GetGuid()}", Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task What_somebody_adds_week_after_week_is_offered_once()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        await AddEachWeekAsync(alex, [-2, -1], "Paper towels", "Seltzer");
+        await AddEachWeekAsync(alex, [-2, -1, 0], "Birthday candles");
+        Assert.Equal([("Birthday candles", 3)], await OfferedAsync(alex));
+
+        // A shortcut counts for the week it was used in.
+        await ApiTests.AddByShortcutAsync(alex, "paper towels");
+        await AddEachWeekAsync(alex, [0], "Seltzer");
+        Assert.Equal([("Birthday candles", 3), ("Paper towels", 3), ("Seltzer", 3)], await OfferedAsync(alex));
+
+        // The list of this week has it already, so it is due from the next one on.
+        Assert.Equal(ThisWeek.AddDays(7), await AnswerAsync(alex, "Seltzer", add: true));
+        Assert.Equal(ThisWeek.AddDays(7), (await ItemAsync(alex, "Seltzer")).GetProperty("nextWeek").Deserialize<DateOnly>());
+        Assert.Equal(ThisWeek.AddDays(7), await AnswerAsync(alex, "Seltzer", add: true));   // somebody else answered too
+        Assert.Null(await AnswerAsync(alex, "Birthday candles", add: false));
+        Assert.Equal(["Seltzer"], await NamesAsync(alex));
+        Assert.Equal([("Paper towels", 3)], await OfferedAsync(alex));
+
+        // What is removed isn't offered again either, but anyone can still add it.
+        await using (new Clean(alex)) { }
+        Assert.Equal([("Paper towels", 3)], await OfferedAsync(alex));
+        Assert.Equal(2, (await AddAsync(alex, "seltzer, birthday candles")).GetProperty("added").GetInt32());
+        Assert.Equal(["Birthday candles", "Seltzer"], await NamesAsync(alex));
+        Assert.Equal(HttpStatusCode.BadRequest, (await alex.PostAsJsonAsync("/api/regular-items/suggested", new { name = " ", add = true }, Ct)).StatusCode);
+
+        using var home = await app.SignInAsync("home");
+        Assert.DoesNotContain(("Paper towels", 3), await OfferedAsync(home));
+
+        async Task<DateOnly?> AnswerAsync(HttpClient person, string name, bool add)
+        {
+            var answer = await person.PostAsJsonAsync("/api/regular-items/suggested", new { name, add }, Ct);
+            answer.EnsureSuccessStatusCode();
+            return (await answer.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("nextWeek").Deserialize<DateOnly?>();
+        }
+    }
+
+    private static async Task<(string, int)[]> OfferedAsync(HttpClient person) =>
+        [.. (await person.GetFromJsonAsync<JsonElement[]>("/api/regular-items/suggested", Ct))!.Select(i => (i.GetProperty("name").GetString()!, i.GetProperty("weeks").GetInt32()))];
+
+    /// <summary>Types them under "Add a Last-Minute Item" in each of these weeks, counted from this one.</summary>
+    internal static async Task AddEachWeekAsync(HttpClient person, int[] weeks, params string[] items)
+    {
+        var recipe = (await person.GetFromJsonAsync<JsonElement[]>("/api/recipes", Ct))![0].GetProperty("id").GetGuid();
+        foreach (var week in weeks.Select(n => ThisWeek.AddDays(7 * n)))
+        {
+            var there = await person.GetAsync($"/api/plans/week/{week:yyyy-MM-dd}", Ct);
+            var plan = there.StatusCode == HttpStatusCode.OK
+                ? (await there.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid()
+                : await ApiTests.CreatePlanAsync(person, week, (0, recipe));
+            foreach (var item in items) await ApiTests.AddLastMinuteItemAsync(person, plan, item);
+        }
     }
 
     internal static async Task<JsonElement> AddAsync(HttpClient person, string text)

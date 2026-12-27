@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api, HttpError, type RegularItem } from '../api'
 import { addDays, iso, nextWeek, parseIso, thisWeek, weekRange } from '../dates'
 import { Icon } from '../Icon'
+import { SuggestedItems } from '../SuggestedItems'
 import { Group, Note, Page, PopUp, Problem } from '../ui'
 import { useAnswer } from '../useAnswer'
 
@@ -54,6 +55,7 @@ export default function RegularItems() {
       <div role="status" className="px-1 text-subhead text-green empty:hidden">{msg}</div>
       {!open && <Problem className="px-1">{error}</Problem>}
 
+      <SuggestedItems onAnswer={() => { load().catch(() => {}) }} />
       {items?.length === 0 && <Note>Nothing here yet. Add what you always buy above.</Note>}
       {items && items.length > 0 && (
         <Group>

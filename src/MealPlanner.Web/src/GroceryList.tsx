@@ -8,6 +8,7 @@ import type { ListPlan } from './keptGroceries'
 import { itemsIn, useGroceries } from './liveGroceries'
 import { MoveItem } from './MoveItem'
 import { SetAisles } from './SetAisles'
+import { SuggestedItems } from './SuggestedItems'
 import { Group, Note, Segmented, Sheet } from './ui'
 import { zoneLabel } from './zones'
 
@@ -19,6 +20,7 @@ export function GroceryList({ plan, first, byAisle, onByAisle, onGone }: {
   const { list, connected, seenAt, unsent, news, gone, groceries } = useGroceries(plan, first)
   const { loadFailed, refresh: loadAccount } = useAuth()
   const [item, setItem] = useState('')
+  const [added, setAdded] = useState(0)
   const [others, setOthers] = useState<ShoppingItem>()   // what somebody else is getting, to take over
   const [editing, setEditing] = useState(false)          // each item has Move and Remove instead of who gets it
   const [moving, setMoving] = useState<{ item: ShoppingItem; category: string }>()
@@ -39,7 +41,7 @@ export function GroceryList({ plan, first, byAisle, onByAisle, onGone }: {
     if (!item.trim()) return
     try { await groceries.add(item.trim()) }
     catch { groceries.say('Could not add it. Try again.'); return }
-    setItem(''); groceries.say('Added to the list')
+    setItem(''); setAdded((n) => n + 1); groceries.say('Added to the list')
   }
   function remove(item: ShoppingItem) {
     groceries.remove(item, true)
@@ -162,6 +164,8 @@ export function GroceryList({ plan, first, byAisle, onByAisle, onGone }: {
         </div>
         <p className="text-footnote text-secondary">Do you buy it every week? Add it to your <Link to="/regular-items" className="text-tint">regular items</Link>.</p>
       </form>
+
+      <SuggestedItems added={added} most={1} />
 
       {list && !list.together && (
         <p className="px-4 text-footnote text-secondary print:hidden">

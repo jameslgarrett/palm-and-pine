@@ -220,6 +220,24 @@ public sealed class AppDbContext : DbContext
         new(await GroceryStores.AsNoTracking().OrderBy(s => s.SortOrder).ToListAsync(ct), await ItemPlaces.AsNoTracking().ToListAsync(ct),
             await ItemAisles.AsNoTracking().ToListAsync(ct));
 
+    /// <summary>What they keep adding to the grocery list by hand and could make a regular item.</summary>
+    public async Task<IReadOnlyList<AddedAgain>> AddedAgainAsync(DateOnly today, TimeZoneInfo zone, CancellationToken ct = default)
+    {
+        var monday = KitchenClock.MondayOf(today);
+        var (from, to) = (monday.AddDays(-7 * AddedAgain.MostWeeks), monday.AddDays(7 * AddedAgain.MostWeeks));
+        var typed = await PlanSuggestions.AsNoTracking()
+            .Where(s => s.Type == SuggestionType.AddItem && s.Status != SuggestionStatus.Rejected && s.Text != null && s.MealPlan!.WeekStart >= from && s.MealPlan.WeekStart <= to)
+            .Select(s => new { Name = s.Text!, Week = s.MealPlan!.WeekStart, s.CreatedAt }).ToListAsync(ct);
+        var since = new DateTimeOffset(from.AddDays(-1).ToDateTime(default), TimeSpan.Zero);
+        var sent = await NeededItems.AsNoTracking().Where(n => n.Status != NeededItemStatus.Dismissed && n.CreatedAt >= since)
+            .Select(n => new { n.Name, n.CreatedAt }).ToListAsync(ct);
+        return AddedAgain.In(
+            typed.Select(t => (t.Name, t.Week, t.CreatedAt))
+                .Concat(sent.Select(n => (n.Name, Week: KitchenClock.MondayOf(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(n.CreatedAt, zone).DateTime)), n.CreatedAt)))
+                .OrderBy(a => a.CreatedAt).Select(a => (a.Name, a.Week)),
+            await Staples.Select(s => s.Name).ToListAsync(ct), today);
+    }
+
     /// <summary>What the household spent, up to and with this month.</summary>
     public async Task<Spending> SpendingAsync(DateOnly today, TimeZoneInfo zone, int months, CancellationToken ct = default)
     {

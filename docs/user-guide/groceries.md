@@ -46,6 +46,19 @@ Last-Minute Item** on the grocery list leads there too.
 2. Tap an item to say how much you buy, how often, when it is due next, and at which store.
 3. Tap **Save**. The lists of this week and later ones follow right away, also on a phone that is already in the store.
 
+<img src="images/regular-item-offer.jpg" width="260" alt="Under Add a Last-Minute Item: Buy Paper towels every week? You added it 3 weeks in a row. With the buttons Every Week and No Thanks">
+
+**The app notices what you keep adding.** When the same last-minute item was on the list three weeks in a row, it asks under the list
+and in **Regular Items** whether you buy it every week. It doesn't matter who typed it, or whether it came from a
+[shortcut](#by-voice-or-camera).
+
+- **Every Week** makes it a regular item. The lists you added it to have it already, so it starts with the week after them. Open it in
+  **Regular Items** to change how often.
+- **No Thanks** means that the app doesn't ask about it again. The same goes for a regular item that you remove. You can always add
+  it yourself.
+
+Good to know:
+
 - **How often:** every week, or every 2 to 12 weeks. Only the calendar counts, so a list has the same items whenever you open it.
 - **When a recipe needs it too,** both are on one line: 1 gallon + 1 cup of milk. What is weighed or counted alike is added up.
 - **Not this time?** [Remove it](#take-something-off-the-list) from that week's list. It is back when it is due again.

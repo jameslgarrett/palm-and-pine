@@ -13,6 +13,7 @@ public sealed class Staple : TenantEntity
     public ItemCategory Category { get; set; } = ItemCategory.Other;
     public string? PreferredStore { get; set; }   // null: where the household buys such things
     public string? DefaultAmount { get; set; }
+    /// <summary>False when they said that it is none: they removed it, or didn't want it when the app offered it. Then the app doesn't offer it again.</summary>
     public bool IsActive { get; set; } = true;
     public string? Notes { get; set; }
     public int EveryWeeks { get; set; } = 1;
