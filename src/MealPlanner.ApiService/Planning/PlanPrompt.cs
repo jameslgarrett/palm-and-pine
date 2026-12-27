@@ -139,8 +139,15 @@ public static class PlanPrompt
     private static void DescribeFood(StringBuilder sb, PlanRequest request)
     {
         if (request.UseUp.Count == 0) return;
-        sb.AppendLine($"Food in the house to use up first: {string.Join("; ", request.UseUp.Select(i => i.Amount is null ? i.Name : $"{i.Name} ({i.Amount})"))}.");
+        sb.AppendLine($"Food in the house to use up first: {string.Join("; ", request.UseUp.Select(InWords))}.");
         sb.AppendLine("Plan meals that use it, on the earliest days they fit, and give it exactly that name in their ingredients. Leave out what fits no meal.");
+        if (request.UseUp.Any(i => i.UseBy is not null)) sb.AppendLine("What has a use-by date goes bad after that day. Cook it on that day at the latest, whatever else speaks for a later one.");
+
+        static string InWords(UseUpItem food)
+        {
+            string?[] about = [food.Amount, food.UseBy is { } day ? $"use by {day:yyyy-MM-dd}, {day.DayOfWeek}" : null];
+            return about.OfType<string>().ToList() is { Count: > 0 } said ? $"{food.Name} ({string.Join(", ", said)})" : food.Name;
+        }
     }
 
     /// <summary>Per-day household: only the members HOME that day constrain the meal.</summary>

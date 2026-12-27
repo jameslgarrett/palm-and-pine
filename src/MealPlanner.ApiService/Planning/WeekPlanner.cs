@@ -76,8 +76,9 @@ public sealed class WeekPlanner(
 
     private async Task<IReadOnlyList<UseUpItem>> UseUpAsync(Guid tenantId, DateOnly weekStart, Func<string, Task>? report, CancellationToken ct)
     {
-        var food = await db.FoodAtHomeAsync(tenantId, KitchenClock.Today(settings[KitchenClock.Setting]), planning: weekStart, ct);
-        var free = food.Where(f => f.Meal is null).Select(f => f.Item).ToList();
+        var today = KitchenClock.Today(settings[KitchenClock.Setting]);
+        var food = await db.FoodAtHomeAsync(tenantId, today, planning: weekStart, ct);
+        var free = food.Where(f => f.Meal is null && f.LastsUntil(weekStart > today ? weekStart : today)).Select(f => f.Item).ToList();
         if (free.Count > 0) await Report(report, "Looking at what you want to use up…");
         return free;
     }

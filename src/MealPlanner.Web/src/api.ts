@@ -230,11 +230,9 @@ export type MealDays = {
   leftovers: MealPlace[]
   days: { date: string; diningOut: boolean; trades: MealPlace[]; follow: (MealPlace & { to: string })[]; lost: MealPlace[] }[]
 }
-/** Food to eat before more is bought. `meal` is the first one planned that needs it. */
-export type UseUpItem = {
-  id: string; name: string; amount?: string | null
-  meal?: { id: string; date: string; slot: string; recipeId: string; recipe: string } | null
-}
+type MealThatUses = { id: string; date: string; slot: string; recipeId: string; recipe: string }
+/** Food to eat before more is bought. `meal` is the first one planned that needs it, and `tooLate` the first one when it is only after `useBy`. */
+export type UseUpItem = { id: string; name: string; amount?: string | null; useBy?: string | null; meal?: MealThatUses | null; tooLate?: MealThatUses | null }
 /** `meals`: the dinners it is known by. */
 export type EarlierWeek = { id: string; weekStart: string; meals: string[] }
 export type PlanRevision = { feedback: string; summary: string; createdAt: string }
@@ -351,8 +349,8 @@ export const api = {
     http<{ planId: string }>('/plans/manual', { method: 'POST', body: JSON.stringify({ weekStart, entries }) }),
   useUp: () => http<UseUpItem[]>('/use-up'),
   // Both answer with the list as it is afterwards. A 400 says why.
-  addUseUp: async (name: string, amount: string) => explained<UseUpItem[]>(await send('/api/use-up',
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, amount }) })),
+  addUseUp: async (name: string, amount: string, useBy: string) => explained<UseUpItem[]>(await send('/api/use-up',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, amount, useBy: useBy || null }) })),
   removeUseUp: (id: string) => http<UseUpItem[]>(`/use-up/${id}`, { method: 'DELETE' }),
   earlierWeeks: (before: string) => http<EarlierWeek[]>(`/plans/earlier?before=${before}`),
   repeatWeek: (planId: string, weekStart: string) =>

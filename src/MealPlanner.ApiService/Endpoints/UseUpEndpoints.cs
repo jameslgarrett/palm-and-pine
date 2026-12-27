@@ -12,7 +12,7 @@ public static class UseUpEndpoints
 {
     private const int MostItems = 50, DaysKept = 14;
 
-    public sealed record NewItem(string? Name, string? Amount);
+    public sealed record NewItem(string? Name, string? Amount, DateOnly? UseBy = null);
 
     public static IEndpointRouteBuilder MapUseUp(this IEndpointRouteBuilder app)
     {
@@ -26,14 +26,15 @@ public static class UseUpEndpoints
             var (name, amount, today) = (input.Name?.Trim() ?? "", input.Amount?.Trim(), Today(cfg));
             if (name.Length is 0 or > 100) return Refuse("Say what it is, in up to 100 characters.");
             if (amount?.Length > 50) return Refuse("Say how much there is in up to 50 characters.");
+            if (input.UseBy < today) return Refuse("That use-by date is over. Choose today or a later day.");
 
             var all = await db.FoodAtHomeAsync(db.CurrentTenantId, today, ct: ct);
             var before = all.Find(f => !f.IsGone(today) && GroceryName.IsSameThing(f.Item.Name, name));
             if (before is null && all.Count(f => !f.IsGone(today)) >= MostItems) return Refuse($"The list can have {MostItems} items. Remove one first.");
 
-            // The same thing again only changes how much there is. When today's meal needed it, this is what that meal left over.
+            // The same thing again only changes how much there is, and until when. When today's meal needed it, this is what that meal left over.
             var item = before is null ? db.UseUpItems.Add(new() { Name = name, Since = today }).Entity : await db.UseUpItems.SingleAsync(i => i.Id == before.Item.Id, ct);
-            (item.Name, item.Amount) = (name, string.IsNullOrEmpty(amount) ? null : amount);
+            (item.Name, item.Amount, item.UseBy) = (name, string.IsNullOrEmpty(amount) ? null : amount, input.UseBy);
             if (before?.Meal?.Date == today) item.Since = today.AddDays(1);
             await db.SaveChangesAsync(ct);
 
@@ -65,9 +66,11 @@ public static class UseUpEndpoints
 
     private static object Shown(List<FoodAtHome> food, DateOnly today) => food.Where(f => !f.IsGone(today)).Select(f => new
     {
-        f.Item.Id, f.Item.Name, f.Item.Amount,
-        meal = f.Meal is { } m ? new { m.Id, m.Date, slot = m.Slot.ToString(), m.RecipeId, recipe = m.Recipe!.Name } : null,
+        f.Item.Id, f.Item.Name, f.Item.Amount, f.Item.UseBy, meal = Shown(f.Meal), tooLate = Shown(f.TooLate),
     }).ToList();
+
+    private static object? Shown(MealPlanEntry? meal) =>
+        meal is null ? null : new { meal.Id, meal.Date, slot = meal.Slot.ToString(), meal.RecipeId, recipe = meal.Recipe!.Name };
 
     private static DateOnly Today(IConfiguration cfg) => KitchenClock.Today(cfg[KitchenClock.Setting]);
     private static IResult Refuse(string why) => Results.Problem(why, statusCode: StatusCodes.Status400BadRequest);

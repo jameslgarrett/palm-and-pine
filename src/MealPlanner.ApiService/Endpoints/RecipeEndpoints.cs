@@ -41,7 +41,7 @@ public static class RecipeEndpoints
             if (useUp || !string.IsNullOrWhiteSpace(query))
             {
                 var search = new RecipeSearch(query ?? "");
-                var food = useUp ? (await db.FoodAtHomeAsync(db.CurrentTenantId, today)).Where(f => !f.IsGone(today)).Select(f => f.Item.Name).ToList() : [];
+                var food = useUp ? (await db.FoodAtHomeAsync(db.CurrentTenantId, today)).Where(f => !f.IsGone(today) && f.LastsUntil(today)).Select(f => f.Item.Name).ToList() : [];
                 foreach (var r in await q.Select(r => new { r.Id, r.Name, Ingredients = r.Ingredients.OrderBy(i => i.Order).Select(i => i.Name).ToList() }).ToListAsync())
                 {
                     var usesUp = food.FindAll(f => r.Ingredients.Exists(i => GroceryName.IsSameThing(i, f)));

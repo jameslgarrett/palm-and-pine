@@ -45,6 +45,23 @@ public sealed class FoodAtHomeTests
         Assert.False(Only("Rice", Monday).IsGone(Monday.AddDays(99)));
     }
 
+    [Fact]
+    public void Only_a_meal_up_to_its_use_by_date_uses_it()
+    {
+        var (tuesday, friday) = (Meal(1, MealSlot.Dinner, "Rice"), Meal(4, MealSlot.Dinner, "Rice"));
+        FoodAtHome Until(int day, params MealPlanEntry[] meals) => Assert.Single(FoodAtHome.Of([new() { Name = "Rice", Since = Monday, UseBy = Monday.AddDays(day) }], meals));
+
+        Assert.Equal((tuesday, null), (Until(1, friday, tuesday).Meal, Until(1, friday, tuesday).TooLate));   // on the day itself is in time
+        Assert.Equal((null, friday), (Until(3, friday).Meal, Until(3, friday).TooLate));
+        Assert.Equal((null, tuesday), (Until(0, friday, tuesday).Meal, Until(0, friday, tuesday).TooLate));   // the first that is too late
+        Assert.Equal((null, null), (Until(3).Meal, Until(3).TooLate));
+
+        Assert.False(Until(3, friday).IsGone(Monday.AddDays(9)));   // nothing used it, so somebody has to look
+        Assert.True(Until(3).LastsUntil(Monday.AddDays(3)));
+        Assert.False(Until(3).LastsUntil(Monday.AddDays(4)));
+        Assert.True(Only("Rice", Monday).LastsUntil(Monday.AddDays(99)));
+    }
+
     private static FoodAtHome Only(string food, DateOnly since, params MealPlanEntry[] meals) =>
         Assert.Single(FoodAtHome.Of([new() { Name = food, Since = since }], meals));
 

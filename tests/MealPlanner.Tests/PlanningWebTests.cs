@@ -391,6 +391,48 @@ public sealed class PlanningWebTests(MealPlannerApp app)
     }
 
     [Fact]
+    public async Task Food_with_a_use_by_date_says_when_its_meal_is_too_late()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var next = today.AddDays(7 - ((int)today.DayOfWeek + 6) % 7);
+        var pie = await RecipeEditingTests.AddAsync(alex, new("Leek Pie") { Ingredients = [new("Leeks", "3", "Produce")], Steps = [new("Cook it.")] });
+        await ApiTests.CreatePlanAsync(alex, next, (3, pie));
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        ILocator useBy = page.GetByLabel("Use by", new() { Exact = true }), add = page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true });
+
+        async Task AddAsync(string name, DateOnly day)
+        {
+            await page.GetByLabel("Food to use up").FillAsync(name);
+            await useBy.FillAsync($"{day:yyyy-MM-dd}");
+            await add.ClickAsync();
+            await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = $"Remove {name}" })).ToBeVisibleAsync();
+            await Assertions.Expect(useBy).ToHaveValueAsync("");
+        }
+        await AddAsync("Spinach", today.AddDays(1));
+        await AddAsync("Leeks", next.AddDays(2));
+        await Assertions.Expect(page.GetByText("Use by tomorrow")).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("text-orange"));
+        await Assertions.Expect(page.GetByText("Too late: Leek Pie on ")).ToBeVisibleAsync();
+        await add.ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "use-by-1-too-late");
+
+        await AddAsync("Leeks", next.AddDays(3));   // typed again, with another day
+        await Assertions.Expect(page.GetByText(": Leek Pie")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Too late")).ToHaveCountAsync(0);
+
+        await app.ExecuteSqlAsync("""UPDATE "UseUpItems" SET "UseBy" = "UseBy" - 9 WHERE "Name" = 'Spinach' AND "TenantId" = (SELECT "TenantId" FROM "Recipes" WHERE "Id" = $1)""", pie);
+        await page.ReloadAsync();
+        await Assertions.Expect(page.GetByText("Its use-by date was ")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Remove it, or add it again with a new date")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Article).First).ToBeVisibleAsync();
+        await add.ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "use-by-2-in-time-and-over");
+    }
+
+    [Fact]
     public async Task Food_to_use_up_and_any_ingredient_lead_to_recipes()
     {
         var seeded = await app.SeedAsync(Scenario.PlannedWeek);

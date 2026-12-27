@@ -100,6 +100,19 @@ public sealed class PlanPromptTests
         Assert.Contains(line, PlanPrompt.For(new WeekChange(Monday, Profile, [], [], "More soup") { UseUp = food }, "Answer briefly.", canOpenLinks: true).Split('\n'));
         Assert.DoesNotContain("to use up", PlanPrompt.For(Week(), "Answer briefly.", canOpenLinks: true));
     }
+
+    [Fact]
+    public void Food_that_goes_bad_is_named_with_its_last_day()
+    {
+        UseUpItem[] food = [new() { Name = "chicken thighs", Amount = "2 lb", UseBy = new(2026, 12, 29) }, new() { Name = "cream", UseBy = new(2027, 1, 1) }, new() { Name = "cabbage", Amount = "half" }];
+
+        var prompt = PlanPrompt.For(Week() with { UseUp = food }, "Answer briefly.", canOpenLinks: true).Split('\n');
+
+        Assert.Contains("Food in the house to use up first: chicken thighs (2 lb, use by 2026-12-29, Tuesday); cream (use by 2027-01-01, Friday); cabbage (half).", prompt);
+        Assert.Contains(prompt, line => line.StartsWith("What has a use-by date goes bad after that day."));
+        Assert.DoesNotContain("use-by", PlanPrompt.For(Week() with { UseUp = [food[2]] }, "Answer briefly.", canOpenLinks: true));
+    }
+
     [Fact]
     public void Favorites_are_named_with_whose_they_are()
     {
