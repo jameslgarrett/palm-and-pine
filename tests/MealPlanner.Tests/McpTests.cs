@@ -18,7 +18,7 @@ public sealed class McpTests(MealPlannerApp app)
         await using var client = await ConnectAsync("demo");
         var names = (await client.ListToolsAsync(cancellationToken: Ct)).Select(t => t.Name).ToList();
 
-        foreach (var expected in new[] { "search_recipes", "upsert_recipe", "save_plan", "build_shopping_list", "get_dinner_guests", "get_home_bar", "get_drinkers" })
+        foreach (var expected in new[] { "search_recipes", "upsert_recipe", "save_plan", "build_shopping_list", "get_dinner_guests", "get_home_bar", "get_drinkers", "get_aisles", "save_aisles" })
             Assert.Contains(expected, names);
     }
 
@@ -325,6 +325,7 @@ public sealed class McpTests(MealPlannerApp app)
             ("get_needed_items", []),
             ("get_staples", []),
             ("get_home_bar", []),
+            ("get_aisles", []),
             ("get_drinkers", new() { ["date"] = $"{week:yyyy-MM-dd}" }),
             ("review_meal_plan", new() { ["weekStart"] = $"{week:yyyy-MM-dd}" }),
             ("review_grocery_list", new() { ["planId"] = plan }),

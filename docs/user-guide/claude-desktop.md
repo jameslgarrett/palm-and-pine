@@ -31,7 +31,27 @@ Do this on the computer that runs both the app and Claude Desktop. It needs Node
   table that evening, and the drinks you already [kept with the recipe](recipes.md#pair-a-drink). It can only read these. To
   change the bar, keep a drink with a recipe or put a bottle on the grocery list, use the app.
 
+- "Here are the aisle signs of our store", with a photo, or "The rice is in aisle 7 and the milk along the back wall." See
+  [the aisles of a store](#the-aisles-of-a-store).
+
 Plans, recipes and lists made this way appear in the app right away, and the other way round.
+
+## The aisles of a store
+
+[Sorting the list by aisle](groceries.md#sort-the-list-by-aisle) takes the aisle of each item. Claude can fill in many at once:
+
+1. Take a photo of the signs above the aisles, or of the store's own map or directory.
+2. Drop it into the chat and say which store it is: "These are the aisles at Walmart. Save them for what we buy."
+3. Claude looks up what was on your grocery lists of the last eight weeks and has no aisle yet, finds the sign for each item, and
+   saves them. It is told to ask you about anything it isn't sure of, and never to guess.
+
+You can also just say it: "Olives moved to aisle 9", "All the produce is at the entrance", "Forget where the rice was".
+
+- **Check what it saved.** Claude lists it, and in the app the aisle is next to each item. Correct one under **Set Aisles**, or tell
+  Claude.
+- **The photo stays in your chat.** Only the items and their aisles are saved in the app.
+- **It is there for every later list,** for your whole household. An open list shows it within 15 seconds.
+- **The store has to be in the app.** Claude can't add one. Do that under [your stores](groceries.md#your-stores).
 
 ## A photo for a recipe
 
@@ -68,6 +88,7 @@ How the photo gets to the app depends on what Claude can do where you use it.
 | Recipes | `search_recipes`, `get_recipe`, `upsert_recipe` |
 | A recipe's own photo | `set_recipe_photo`, `get_recipe_photo_upload_link`, `remove_recipe_photo` |
 | Plans | `save_plan`, `review_meal_plan` |
+| Where things are | `get_aisles`, `save_aisles` |
 | Groceries and orders | `get_needed_items`, `get_pending_camera_items`, `build_shopping_list`, `review_grocery_list`, `record_order` |
 
 `get_meeting_nights` answers with the [busy evenings](household.md#busy-evenings) of a week. Without a connected calendar, Claude asks

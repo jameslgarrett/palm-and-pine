@@ -219,6 +219,25 @@ public sealed class AppDbContext : DbContext
         new(await GroceryStores.AsNoTracking().OrderBy(s => s.SortOrder).ToListAsync(ct), await ItemPlaces.AsNoTracking().ToListAsync(ct),
             await ItemAisles.AsNoTracking().ToListAsync(ct));
 
+    /// <summary>Remembers where somebody found these items, for every list from now on. Without an aisle an item is forgotten.</summary>
+    /// <param name="found">With the household's own name for the store, and the aisle as <see cref="Aisles.Read"/> gives it.</param>
+    public async Task SaveAislesAsync(IReadOnlyCollection<(string Store, string Item, string? Aisle)> found, CancellationToken ct = default)
+    {
+        var stores = found.Select(f => f.Store).Distinct().ToList();
+        var known = await ItemAisles.Where(a => stores.Contains(a.Store)).ToDictionaryAsync(a => (a.Store, a.Item), ct);
+        foreach (var (store, name, aisle) in found)
+        {
+            var item = StoreMap.KeyOf(name);
+            if (aisle is null)
+            {
+                if (known.Remove((store, item), out var forgotten)) ItemAisles.Remove(forgotten);
+            }
+            else if (known.TryGetValue((store, item), out var before)) before.Aisle = aisle;
+            else ItemAisles.Add(known[(store, item)] = new() { Store = store, Item = item, Aisle = aisle });
+        }
+        await SaveChangesAsync(ct);
+    }
+
     /// <summary>Referenced by the per-entity tenant query filter; re-evaluated per query.</summary>
     public Guid CurrentTenantId => _tenant.TenantId ?? Guid.Empty;
 

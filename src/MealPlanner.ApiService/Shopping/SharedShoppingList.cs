@@ -188,19 +188,7 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
     public Task<bool> SetAislesAsync(Guid planId, IReadOnlyDictionary<Guid, string?> aisles) => ChangeAsync(planId, [.. aisles.Keys], async (ids, _) =>
     {
         var lines = await db.ShoppingListLines.AsNoTracking().Where(l => ids.Contains(l.Id)).ToListAsync();
-        var stores = lines.Select(l => l.Store).Distinct().ToList();
-        var known = await db.ItemAisles.Where(a => stores.Contains(a.Store)).ToDictionaryAsync(a => (a.Store, a.Item));
-        foreach (var line in lines)
-        {
-            var (store, item) = (line.Store, StoreMap.KeyOf(line.Name));
-            if (aisles[line.Id] is not { } aisle)
-            {
-                if (known.Remove((store, item), out var forgotten)) db.ItemAisles.Remove(forgotten);
-            }
-            else if (known.TryGetValue((store, item), out var before)) before.Aisle = aisle;
-            else db.ItemAisles.Add(known[(store, item)] = new() { Store = store, Item = item, Aisle = aisle });
-        }
-        await db.SaveChangesAsync();
+        await db.SaveAislesAsync([.. lines.Select(l => (l.Store, l.Name, aisles[l.Id]))]);
     });
 
     /// <summary>Changes those of the lines that are on this plan's list, and tells everyone. Answers no when none of them is.</summary>

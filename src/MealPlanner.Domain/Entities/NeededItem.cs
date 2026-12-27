@@ -3,6 +3,9 @@ namespace MealPlanner.Domain.Entities;
 /// <summary>A run-out / last-minute item captured by voice, camera, or during plan review.</summary>
 public sealed class NeededItem : TenantEntity
 {
+    /// <summary>The name of every item that was sent as a photo, whatever is in it.</summary>
+    public const string Photo = "(photo)";
+
     public required string Name { get; set; }
     public ItemCategory Category { get; set; } = ItemCategory.Other;
     public NeededItemSource Source { get; set; } = NeededItemSource.Manual;

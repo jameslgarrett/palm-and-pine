@@ -49,7 +49,7 @@ public static class OrderingTools
         return new { saved = true, planId = plan.Id, status = plan.Status.ToString(), warnings };
     }
 
-    [McpServerTool(Name = "build_shopping_list"), Description("Generate a shopping list for a plan: aggregates recipe ingredients (as much as the people who are home eat, leftovers included; \"1.5 × 2 lb\" means 3 lb) + the regular items that are due that week + needed-items nobody has bought yet (each is on one week's list at a time) + last-minute items added for that week, puts each in the store and category/zone that the household chose, applies store-brand default, grouped by store then category/zone. \"stores\" is what the household buys where. \"removed\" is what somebody took off the list: don't order it. \"atHome\" is how much of an item is in the house already: ask whether that is enough. Includes the household's own notes, which can say something about ordering.")]
+    [McpServerTool(Name = "build_shopping_list"), Description("Generate a shopping list for a plan: aggregates recipe ingredients (as much as the people who are home eat, leftovers included; \"1.5 × 2 lb\" means 3 lb) + the regular items that are due that week + needed-items nobody has bought yet (each is on one week's list at a time) + last-minute items added for that week, puts each in the store and category/zone that the household chose, applies store-brand default, grouped by store, then by category/zone in the order the household walks through that store. \"stores\" is what the household buys where. \"removed\" is what somebody took off the list: don't order it. \"atHome\" is how much of an item is in the house already: ask whether that is enough. \"aisle\" is where the household found it in that store. Includes the household's own notes, which can say something about ordering.")]
     public static async Task<object> BuildShoppingList(AppDbContext db, IConfiguration cfg, [Description("Meal plan id (GUID)")] Guid planId)
     {
         var plan = await db.MealPlans.AsNoTracking()
@@ -101,7 +101,7 @@ public static class OrderingTools
                     .Select(cg => new
                     {
                         category = cg.Key.ToString(),
-                        items = cg.Select(l => new { l.Name, l.Amount, storeBrand = l.IsStoreBrand, atHome = atHome(l.Name) }).ToList(),
+                        items = cg.Select(l => new { l.Name, l.Amount, storeBrand = l.IsStoreBrand, atHome = atHome(l.Name), aisle = stores.AisleOf(l)?.Label }).ToList(),
                     }),
             });
 
