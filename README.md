@@ -91,6 +91,8 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Your own recipes** — save one from its link (the page's schema.org data fills in a form to check first), type one in, edit
   or delete it, and give it a photo of your own, in its form or through Claude. The server only opens public web addresses,
   also after redirects.
+- **Nutrition per serving** — calories, carbs, fiber, protein and fat, when the recipe's page says them (schema.org) or somebody
+  types them in. Never estimated.
 - **Leftovers** are plan *entries* that reuse a dinner's recipe (tagged "leftovers"), never separate recipes.
 - **The right amount** — each dinner is cooked and bought for the people who are home that day and for its leftovers. The
   grocery list and the cooking screen use the same number.
@@ -113,8 +115,8 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
   line with summed quantities** (unit-aware: tsp/tbsp/cup convert and add up; lb/oz too).
   Items are **re-categorized into real store zones** (Produce, Meat, Dairy, Spices, Pantry…),
   **pantry staples** you already own (salt, pepper, oils, common spices) are auto-marked "✓ have",
-  and **bulk proteins (≥3 lb) route to Sam's** while fresh items stay at Walmart. One-click
-  **copy as text** to paste into Walmart/Notes.
+  and everything is **split by your own stores**: you say what you buy where, also only in bulk (≥3 lb). An item in the
+  wrong place is **moved once**, and stays there on every list. One-click **copy as text** to paste into Notes.
 - **Ready to order** — check off what's on hand, then start the audited order run (logs store + brand + why).
 - **Apple HomeView** — an optional private kitchen link with tonight's recipe for Safari's step-by-step cooking view,
   a meal calendar feed, and a grocery list for Reminders. See `docs/homeview.md`.
@@ -123,11 +125,12 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Multi-tenant** — households, members with their own prefs/away-days, tenant switcher, master-admin section.
 - **Invitations** — a member makes a link for one family member, which works once and expires after 7 days.
 - **Favorites** per member. Each new week gets one or two, first the ones the family hasn't had for the longest.
+- **Forgotten passwords** — a master admin makes a link that works once. For their own, there is a command in the Aspire dashboard.
 - **Profiles** with first/last name, editable email, password change, and a photo without the data a phone adds to it.
 
 ## Ordering automation
 
-Live Walmart/Sam's checkout via Playwright is **disabled by default** (`Ordering:Enabled`). Until a
+Live checkout at your stores via Playwright is **disabled by default** (`Ordering:Enabled`). Until a
 logged-in browser session is provided it logs the full **audit trail** (which store, store-brand vs
 name-brand, and why) and writes an order manifest without touching a cart.
 
@@ -183,7 +186,6 @@ Migrations apply automatically on startup via `DbInitializer`, which also seeds 
 ## Good to know before you use it
 
 - **It is made for a home network,** not for the open internet. [SECURITY.md](SECURITY.md) says why, and how to report a problem.
-- **Groceries are split between Walmart and Sam's Club.** Other stores aren't supported yet.
 - **Claude is Anthropic's product, with [its own terms](https://code.claude.com/docs/en/legal-and-compliance).** Everyone who runs
   this app uses their own Claude account. This project isn't affiliated with Anthropic, Apple, Walmart or Sam's Club.
 

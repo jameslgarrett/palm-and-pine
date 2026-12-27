@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Reflection;
 using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Meals;
@@ -34,6 +35,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<RecipeIngredient> RecipeIngredients => Set<RecipeIngredient>();
     public DbSet<RecipeStep> RecipeSteps => Set<RecipeStep>();
     public DbSet<Staple> Staples => Set<Staple>();
+    public DbSet<GroceryStore> GroceryStores => Set<GroceryStore>();
+    public DbSet<ItemPlace> ItemPlaces => Set<ItemPlace>();
     public DbSet<NeededItem> NeededItems => Set<NeededItem>();
     public DbSet<MealPlan> MealPlans => Set<MealPlan>();
     public DbSet<MealPlanEntry> MealPlanEntries => Set<MealPlanEntry>();
@@ -181,6 +184,10 @@ public sealed class AppDbContext : DbContext
         return name => here.Find(f => GroceryName.IsSameThing(f.Item.Name, name))?.HowMuch;
     }
 
+    /// <summary>Where this household buys what.</summary>
+    public async Task<StoreMap> StoreMapAsync(CancellationToken ct = default) =>
+        new(await GroceryStores.AsNoTracking().OrderBy(s => s.SortOrder).ToListAsync(ct), await ItemPlaces.AsNoTracking().ToListAsync(ct));
+
     /// <summary>Referenced by the per-entity tenant query filter; re-evaluated per query.</summary>
     public Guid CurrentTenantId => _tenant.TenantId ?? Guid.Empty;
 
@@ -269,6 +276,22 @@ public sealed class AppDbContext : DbContext
         modelBuilder.Entity<ShoppingList>()
             .HasMany(l => l.Lines).WithOne(li => li.ShoppingList!)
             .HasForeignKey(li => li.ShoppingListId).OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Recipe>().Property(r => r.Nutrition).HasColumnType("jsonb")
+            .HasConversion(n => JsonSerializer.Serialize(n, JsonSerializerOptions.Web), json => JsonSerializer.Deserialize<Nutrition>(json, JsonSerializerOptions.Web));
+
+        modelBuilder.Entity<GroceryStore>(e =>
+        {
+            e.HasIndex(s => new { s.TenantId, s.SortOrder }).IsUnique();   // two people can't save their stores into one list
+            e.Property(s => s.Name).HasMaxLength(GroceryStore.MaxNameLength);
+        });
+
+        modelBuilder.Entity<ItemPlace>(e =>
+        {
+            e.HasIndex(p => new { p.TenantId, p.Item }).IsUnique();
+            e.Property(p => p.Item).HasMaxLength(ItemPlace.MaxItemLength);
+            e.Property(p => p.Store).HasMaxLength(GroceryStore.MaxNameLength);
+        });
 
         modelBuilder.Entity<ShoppingListLine>(e =>         // removing a member must not lose what is on the list
         {

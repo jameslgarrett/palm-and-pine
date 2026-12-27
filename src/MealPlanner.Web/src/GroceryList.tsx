@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { Plan, Shopper, ShoppingItem, ShoppingList } from './api'
 import { Icon } from './Icon'
 import { itemsIn, useGroceries } from './liveGroceries'
+import { MoveItem } from './MoveItem'
 import { Group, Note, Sheet } from './ui'
 import { zoneLabel } from './zones'
 
@@ -12,7 +13,8 @@ export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: Shopp
   const { list, connected, unsent, news, gone, groceries } = useGroceries(plan.id, first)
   const [item, setItem] = useState('')
   const [others, setOthers] = useState<ShoppingItem>()   // what somebody else is getting, to take over
-  const [editing, setEditing] = useState(false)          // each item has Remove instead of who gets it
+  const [editing, setEditing] = useState(false)          // each item has Move and Remove instead of who gets it
+  const [moving, setMoving] = useState<{ item: ShoppingItem; category: string }>()
 
   useEffect(() => { if (gone) onGone() }, [gone, onGone])
 
@@ -30,6 +32,13 @@ export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: Shopp
   function remove(item: ShoppingItem) {
     groceries.remove(item, true)
     groceries.say(`Removed ${item.name}. You can put it back at the end of the list.`)
+  }
+  async function move(item: ShoppingItem, category: string | null, store: string | null) {
+    try { await groceries.move(item, category, store) }
+    catch { groceries.say(`Could not move ${item.name}. Try again.`, true); return }
+    setMoving(undefined)
+    const now = groceries.snapshot().list?.grouped.flatMap((s) => s.categories.map((c) => ({ store: s.store, ...c }))).find((c) => c.items.some((i) => i.id === item.id))
+    if (now) groceries.say(`${item.name} is under ${zoneLabel(now.category)} at ${now.store} now`)
   }
   async function copyList() {
     try { await navigator.clipboard.writeText(asText(plan, list)); groceries.say('Copied to clipboard') }
@@ -78,7 +87,12 @@ export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: Shopp
                       </span>
                     </label>
                     <span className="flex shrink-0 justify-end pr-3 pl-2">
-                      {editing ? <RowButton label={`Remove ${it.name}`} onClick={() => remove(it)} className="text-red">Remove</RowButton>
+                      {editing ? (
+                        <>
+                          {it.name !== '(photo)' && <RowButton label={`Move ${it.name}`} onClick={() => setMoving({ item: it, category: cat.category })} className="text-tint">Move</RowButton>}
+                          <RowButton label={`Remove ${it.name}`} onClick={() => remove(it)} className="text-red">Remove</RowButton>
+                        </>
+                      )
                         : it.alreadyHave ? <span className="flex items-center gap-1 text-footnote text-green"><Icon name="check" className="size-4" />{it.gotBy ? `${nameOf(it.gotBy)} got it` : 'Have'}</span>
                         : (list.together || it.claimedBy) && <Claim item={it} onClaim={(claimed) => groceries.claim([it], claimed)} onOthers={() => setOthers(it)} />}
                     </span>
@@ -129,6 +143,11 @@ export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: Shopp
             : `No connection. ${unsent} change${unsent === 1 ? '' : 's'} will be sent later.`}
         </p>
       </div>
+
+      {moving && list && (
+        <MoveItem item={moving.item} category={moving.category} stores={list.stores} onClose={() => setMoving(undefined)}
+          onMove={(category, store) => move(moving.item, category, store)} />
+      )}
 
       {others && (
         <Sheet title={others.name} onClose={() => setOthers(undefined)}>

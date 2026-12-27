@@ -132,9 +132,9 @@ public sealed class ItemCategoryTests
     {
         var lines = ShoppingListConsolidator.Consolidate(
         [
-            new("Boneless, skinless chicken thighs, trimmed", "1 lb", Other, Store.Walmart), new("Chicken thighs", "2 lb", Other, Store.Walmart),
-            new("Large, ripe avocados", "2", Other, Store.Walmart),
-        ], storeBrand: true);
+            new("Boneless, skinless chicken thighs, trimmed", "1 lb", Other), new("Chicken thighs", "2 lb", Other),
+            new("Large, ripe avocados", "2", Other),
+        ], new StoreMap([], []), storeBrand: true);
 
         Assert.Equal([("Boneless, skinless chicken thighs", "3 lb", MeatDeli), ("Large, ripe avocados", "2", Produce)], lines.Select(l => (l.Name, l.Amount!, l.Category)));
     }

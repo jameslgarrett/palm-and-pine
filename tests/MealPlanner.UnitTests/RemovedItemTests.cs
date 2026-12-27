@@ -39,7 +39,7 @@ public sealed class RemovedItemTests
         Assert.All([line, wanted], l => Assert.Null(l.RemovedAt));
 
         List<ShoppingListLine> list = [Removed("2 cups")];
-        Assert.Null(AddRequested(list, "cilantro ", storeBrand: true));
+        Assert.Null(AddRequested(list, "cilantro ", new StoreMap([], []), storeBrand: true));
         Assert.Null(Assert.Single(list).RemovedAt);
     }
 

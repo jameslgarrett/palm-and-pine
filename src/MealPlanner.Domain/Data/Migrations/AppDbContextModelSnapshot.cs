@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226191621_Drinks";
+    public override string LastMigrationId => "20261227004026_CorrectPlannedProteins";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -191,6 +191,44 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("RecipeId");
 
                 b.ToTable("DrinkPairings");
+            });
+
+        modelBuilder.Entity("MealPlanner.Domain.Entities.GroceryStore", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.PrimitiveCollection<int[]>("Categories")
+                    .IsRequired()
+                    .HasColumnType("integer[]");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)");
+
+                b.Property<bool>("OnlyInBulk")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TenantId", "SortOrder")
+                    .IsUnique();
+
+                b.ToTable("GroceryStores");
             });
 
         modelBuilder.Entity("MealPlanner.Domain.Entities.Guest", b =>
@@ -503,6 +541,41 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Profiles");
             });
 
+        modelBuilder.Entity("MealPlanner.Domain.Entities.ItemPlace", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<int?>("Category")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Item")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.Property<string>("Store")
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TenantId", "Item")
+                    .IsUnique();
+
+                b.ToTable("ItemPlaces");
+            });
+
         modelBuilder.Entity("MealPlanner.Domain.Entities.MealPlan", b =>
             {
                 b.Property<Guid>("Id")
@@ -698,8 +771,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text");
 
-                b.Property<int>("Store")
-                    .HasColumnType("integer");
+                b.Property<string>("Store")
+                    .IsRequired()
+                    .HasColumnType("text");
 
                 b.Property<Guid>("TenantId")
                     .HasColumnType("uuid");
@@ -732,8 +806,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("PlacedAt")
                     .HasColumnType("timestamp with time zone");
 
-                b.Property<int>("Store")
-                    .HasColumnType("integer");
+                b.Property<string>("Store")
+                    .IsRequired()
+                    .HasColumnType("text");
 
                 b.Property<Guid>("TenantId")
                     .HasColumnType("uuid");
@@ -890,8 +965,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(10, 2)
                     .HasColumnType("numeric(10,2)");
 
-                b.Property<int>("Store")
-                    .HasColumnType("integer");
+                b.Property<string>("Store")
+                    .IsRequired()
+                    .HasColumnType("text");
 
                 b.Property<Guid>("TenantId")
                     .HasColumnType("uuid");
@@ -938,8 +1014,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Notes")
                     .HasColumnType("text");
 
+                b.Property<string>("Nutrition")
+                    .HasColumnType("jsonb");
+
                 b.Property<int>("Origin")
                     .HasColumnType("integer");
+
+                b.Property<DateTimeOffset?>("PageReadAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("PhotoUrl")
                     .HasColumnType("text");
@@ -1187,8 +1269,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("ShoppingListId")
                     .HasColumnType("uuid");
 
-                b.Property<int>("Store")
-                    .HasColumnType("integer");
+                b.Property<string>("Store")
+                    .IsRequired()
+                    .HasColumnType("text");
 
                 b.Property<Guid>("TenantId")
                     .HasColumnType("uuid");
@@ -1234,8 +1317,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Notes")
                     .HasColumnType("text");
 
-                b.Property<int>("PreferredStore")
-                    .HasColumnType("integer");
+                b.Property<string>("PreferredStore")
+                    .HasColumnType("text");
 
                 b.Property<Guid>("TenantId")
                     .HasColumnType("uuid");

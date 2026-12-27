@@ -121,24 +121,25 @@ public static class ApiEndpoints
         var storeBrand = profile?.StoreBrandByDefault ?? true;
         IEnumerable<string> pantry = profile is { PantryStaples.Count: > 0 } ? profile.PantryStaples : ShoppingListConsolidator.DefaultPantry;
         // Only seasonings/dry-goods can be "on hand" — never produce/meat/bread (e.g. bell peppers ≠ pepper).
-        bool IsPantry(ShoppingListLine l) => l.Category is ItemCategory.SpicesSeasonings or ItemCategory.PantryDry or ItemCategory.Other
+        // By what the item is, because the household may keep it in another part of its list.
+        bool IsPantry(ShoppingListLine l) => (ItemCategories.Guess(l.Name) ?? l.Category) is ItemCategory.SpicesSeasonings or ItemCategory.PantryDry or ItemCategory.Other
             && ShoppingListConsolidator.IsPantry(l.Name, pantry);
         var raw = new List<ShoppingListConsolidator.RawItem>();
         // Only buy for days that are actually being cooked (dining-out days are already entry-free), and as much as the people who
         // are home will eat. Always in the same order, because names and amounts are put together in it.
         foreach (var batch in await db.BatchesAsync(plan))
             foreach (var ing in batch.Recipe.Ingredients.Where(i => !GroceryName.IsTapWater(i.Name)).OrderBy(i => i.Order).ThenBy(i => i.Id))
-                raw.Add(new(ing.Name, ing.Amount, ing.Category, Store.Walmart, batch.Times));
+                raw.Add(new(ing.Name, ing.Amount, ing.Category, batch.Times));
         foreach (var s in await db.Staples.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync())
-            raw.Add(new(s.Name, s.DefaultAmount, s.Category, s.PreferredStore));
+            raw.Add(new(s.Name, s.DefaultAmount, s.Category, Store: s.PreferredStore));
 
-        var lines = ShoppingListConsolidator.Consolidate(raw, storeBrand);   // merge duplicates, sum quantities
-        ShoppingListConsolidator.RouteBulkToSams(lines);                      // bulk proteins (≥3 lb) → Sam's
+        var stores = await db.StoreMapAsync();
+        var lines = ShoppingListConsolidator.Consolidate(raw, stores, storeBrand);   // merge duplicates, sum quantities
         foreach (var l in lines.Where(IsPantry)) l.AlreadyHave = true;
         foreach (var text in await db.LastMinuteItems(plan.WeekStart).ToListAsync())
-            ShoppingListConsolidator.AddRequested(lines, text, storeBrand);
+            ShoppingListConsolidator.AddRequested(lines, text, stores, storeBrand);
         var needed = (await db.NeededItemsForListAsync(plan.WeekStart))
-            .Select(n => (Item: n, Line: ShoppingListConsolidator.AddNeeded(lines, n, storeBrand))).ToList();
+            .Select(n => (Item: n, Line: ShoppingListConsolidator.AddNeeded(lines, n, stores, storeBrand))).ToList();
 
         if (existing is not null)
         {
@@ -341,13 +342,13 @@ public static class ApiEndpoints
             return Results.Ok((await q.OrderBy(r => r.Name)
                 .Select(r => new
                 {
-                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl,
+                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.Nutrition, r.PageReadAt,
                     favoritedBy = db.RecipeFavorites.Where(f => f.RecipeId == r.Id).Select(f => f.Member!.Name).ToList(),
                 })
                 .ToListAsync())
                 .Select(r => new
                 {
-                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.favoritedBy,
+                    r.Id, r.Name, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, r.PrimaryProtein, r.Tags, r.SourceUrl, r.ImageUrl, r.PhotoUrl, r.favoritedBy, r.Nutrition, r.PageReadAt,
                     timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
                 }));
         });
@@ -436,7 +437,7 @@ public static class ApiEndpoints
                 .Where(r => r.PrimaryProtein != null && !EF.Functions.ILike(r.Name, "%(leftovers)%"))
                 .Select(r => r.PrimaryProtein!).Distinct().OrderBy(p => p).ToListAsync()));
 
-        // Backfill real featured images + prep/cook times from the source page for recipes missing either.
+        // Backfill real featured images, prep/cook times and nutrition from the source page for recipes missing one of them.
         // Also picks up recipes missing a cook-time split so a separate cook time can be filled in.
         // Runs one small batch per call: pass the returned `next` back as `after` until it is null. Pages that list
         // no cook time stay "missing", so without the cursor every call would re-scan the same recipes.
@@ -447,23 +448,23 @@ public static class ApiEndpoints
             if (after is null)
                 await db.Recipes.Where(r => r.PrepMinutes > 600).ExecuteUpdateAsync(s => s.SetProperty(r => r.PrepMinutes, 0), ct);
             var missing = db.Recipes
-                .Where(r => r.SourceUrl != null && (r.ImageUrl == null || r.PrepMinutes == 0 || r.CookMinutes == 0));
+                .Where(r => r.SourceUrl != null && (r.ImageUrl == null || r.PrepMinutes == 0 || r.CookMinutes == 0 || r.PageReadAt == null));
             if (after is { } cursor) missing = missing.Where(r => r.Id > cursor);
             var recipes = await missing.OrderBy(r => r.Id).Take(batchSize).ToListAsync(ct);
 
             // Only the page fetches run in parallel; the DbContext is not thread-safe.
             var pages = await Task.WhenAll(recipes.Select(r => enricher.FetchAsync(r.SourceUrl!, ct)));
-            int images = 0, times = 0;
-            foreach (var (r, (img, prep, cook)) in recipes.Zip(pages))
+            int images = 0, times = 0, nutrition = 0;
+            foreach (var (r, page) in recipes.Zip(pages))
             {
-                if (r.ImageUrl == null && !string.IsNullOrWhiteSpace(img)) { r.ImageUrl = img; images++; }
-                var before = (r.PrepMinutes, r.CookMinutes);
-                RecipeImageEnricher.ApplyTiming(r, prep, cook);
-                if ((r.PrepMinutes, r.CookMinutes) != before) times++;
+                var found = RecipeImageEnricher.Apply(r, page, DateTimeOffset.UtcNow);
+                if (found.Image) images++;
+                if (found.Times) times++;
+                if (found.Nutrition) nutrition++;
             }
-            if (images + times > 0) await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct);
             Guid? next = recipes.Count == batchSize ? recipes[^1].Id : null;
-            return Results.Ok(new { scanned = recipes.Count, images, times, next });
+            return Results.Ok(new { scanned = recipes.Count, images, times, nutrition, next });
         });
 
         api.MapGet("/recipes/{id:guid}", async (AppDbContext db, Guid id) =>
@@ -771,7 +772,7 @@ public static class ApiEndpoints
             if (plan is null) return Results.NotFound();
             if (await GetOrBuildShoppingListAsync(db, id, rebuild: false) is not { } sl)
                 return Results.NotFound();
-            return Results.File(MealPdf.GroceryList(plan.WeekStart, sl.lines, await db.AtHomeAsync(id, KitchenClock.Today(cfg[KitchenClock.Setting]))), "application/pdf",
+            return Results.File(MealPdf.GroceryList(plan.WeekStart, (await db.StoreMapAsync()).ByStore(sl.lines), await db.AtHomeAsync(id, KitchenClock.Today(cfg[KitchenClock.Setting]))), "application/pdf",
                 $"grocery-list-{plan.WeekStart:yyyy-MM-dd}.pdf");
         });
 
@@ -810,7 +811,7 @@ public static class ApiEndpoints
                 run.Summary,
                 decisions = run.Decisions.Select(d => new
                 {
-                    d.ItemName, store = d.Store.ToString(), d.ChoseStoreBrand, d.Price, d.Reason,
+                    d.ItemName, d.Store, d.ChoseStoreBrand, d.Price, d.Reason,
                 }).ToList(),
             });
         });
@@ -839,7 +840,7 @@ public static class ApiEndpoints
                     // Straight onto the list that is there: only now is it known that somebody wants it although it may be checked off.
                     var list = await db.ShoppingLists.Include(l => l.Lines).Where(l => l.MealPlanId == id)
                         .OrderByDescending(l => l.GeneratedAt).FirstOrDefaultAsync();
-                    if (list is not null && ShoppingListConsolidator.AddRequested(list.Lines, s.Text!, storeBrand) is { } line)
+                    if (list is not null && ShoppingListConsolidator.AddRequested(list.Lines, s.Text!, await db.StoreMapAsync(), storeBrand) is { } line)
                         db.ShoppingListLines.Add(line);
                 }
                 await db.SaveChangesAsync();

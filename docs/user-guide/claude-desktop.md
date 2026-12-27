@@ -68,6 +68,8 @@ How the photo gets to the app depends on what Claude can do where you use it.
 `get_meeting_nights` answers with the [busy evenings](household.md#busy-evenings) of a week. Without a connected calendar, Claude asks
 you about them. `get_dinner_guests` answers with the [guests](household.md#guests) who come for dinner that week, and what each of
 them likes, dislikes and can't eat.
+
+`get_recipe` and `search_recipes` give a recipe's [nutrition per serving](recipes.md#nutrition-per-serving), when it is known.
 `search_recipes` also says whose [favorite](recipes.md#find-a-recipe) a recipe is, and can list only the favorites.
 `get_food_to_use_up` is your list of [food to use up](planning.md#use-up-whats-left), with the meal that uses each.
 

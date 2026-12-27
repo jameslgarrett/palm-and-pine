@@ -131,12 +131,12 @@ public sealed class BatchTests
     [InlineData(null, 2, "x2")]
     [InlineData(null, 0.5, null)]
     public void An_amount_is_bought_as_often_as_it_is_cooked(string? amount, double times, string? bought) =>
-        Assert.Equal(bought, Assert.Single(Consolidate([new("Something", amount, ItemCategory.Other, Store.Walmart, times)], storeBrand: true)).Amount);
+        Assert.Equal(bought, Assert.Single(Consolidate([new("Something", amount, ItemCategory.Other, times)], new StoreMap([], []), storeBrand: true)).Amount);
 
     [Fact]
     public void Amounts_that_cant_be_added_up_are_each_scaled()
     {
-        var lines = Consolidate([new("Beans", "2 cups", ItemCategory.Other, Store.Walmart, 1.5), new("Beans", "1 can", ItemCategory.Other, Store.Walmart, 2)], storeBrand: true);
+        var lines = Consolidate([new("Beans", "2 cups", ItemCategory.Other, 1.5), new("Beans", "1 can", ItemCategory.Other, 2)], new StoreMap([], []), storeBrand: true);
 
         Assert.Equal("3 cups + 2 × 1 can", Assert.Single(lines).Amount);
     }

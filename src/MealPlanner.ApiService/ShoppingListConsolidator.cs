@@ -8,7 +8,8 @@ namespace MealPlanner.ApiService;
 public static partial class ShoppingListConsolidator
 {
     /// <param name="Times">How often the amount is needed, in halves: a recipe for two is cooked 1.5 times for three people.</param>
-    public sealed record RawItem(string Name, string? Amount, ItemCategory Category, Store Store, double Times = 1);
+    /// <param name="Store">The store to buy it in, when somebody chose one for it.</param>
+    public sealed record RawItem(string Name, string? Amount, ItemCategory Category, double Times = 1, string? Store = null);
 
     /// <summary>Common items most kitchens keep on hand — auto-marked "have" unless the household overrides.</summary>
     public static readonly string[] DefaultPantry =
@@ -41,25 +42,26 @@ public static partial class ShoppingListConsolidator
     [GeneratedRegex(@"\d\s*(?:-|–|to|or|x|×)\s*\d|\d\s*\(|\bplus\b|\+", RegexOptions.IgnoreCase)]
     private static partial Regex SeveralPartsRx();
 
-    public static List<ShoppingListLine> Consolidate(IEnumerable<RawItem> items, bool storeBrand)
+    public static List<ShoppingListLine> Consolidate(IEnumerable<RawItem> items, StoreMap stores, bool storeBrand)
     {
-        // Group by store + normalized name so "Garlic, minced" and "garlic cloves" collapse together.
+        // By the normalized name, so that "Garlic, minced" and "garlic cloves" collapse together.
         return items
-            .GroupBy(i => (i.Store, Key: GroceryName.Normalize(i.Name)))
+            .GroupBy(i => GroceryName.Normalize(i.Name))
             .Select(g =>
             {
                 var first = g.First();
                 var display = DisplayName(first.Name);
                 var amounts = g.Where(x => !string.IsNullOrWhiteSpace(x.Amount)).Select(x => (x.Amount!.Trim(), x.Times)).ToList();
                 var modelCat = g.Select(x => x.Category).FirstOrDefault(c => c != ItemCategory.Other, first.Category);
-                return new ShoppingListLine
+                var line = new ShoppingListLine
                 {
                     Name = display,
                     Amount = MergeAmounts(amounts, g.Sum(x => WholeTimes(x.Times))),
                     Category = ItemCategories.Guess(display) ?? modelCat,
-                    Store = first.Store,
                     IsStoreBrand = storeBrand,
                 };
+                stores.Place(line, WeightLb(line.Amount), g.Select(x => x.Store).FirstOrDefault(s => s is not null));
+                return line;
             })
             .ToList();
     }
@@ -68,7 +70,7 @@ public static partial class ShoppingListConsolidator
     /// Puts an item somebody asked for on a finished list, as they typed it, and returns the new line. When the list
     /// already has the item there is no new line: it only has to be bought after all, even if it is a pantry staple.
     /// </summary>
-    public static ShoppingListLine? AddRequested(List<ShoppingListLine> lines, string text, bool storeBrand)
+    public static ShoppingListLine? AddRequested(List<ShoppingListLine> lines, string text, StoreMap stores, bool storeBrand)
     {
         if (Find(lines, text) is { } existing)
         {
@@ -76,19 +78,19 @@ public static partial class ShoppingListConsolidator
             existing.OnlyNeededItems = false;
             return null;
         }
-        var line = NewLine(text, ItemCategory.Other, storeBrand);
+        var line = NewLine(text, ItemCategory.Other, stores, storeBrand);
         lines.Add(line);
         return line;
     }
 
     /// <summary>Does the same for an item from a shortcut, and returns the line it is on, new or not.</summary>
-    public static ShoppingListLine AddNeeded(List<ShoppingListLine> lines, NeededItem item, bool storeBrand)
+    public static ShoppingListLine AddNeeded(List<ShoppingListLine> lines, NeededItem item, StoreMap stores, bool storeBrand)
     {
         // Every photo is of something else, although all of them are named "(photo)".
         var line = item.Source == NeededItemSource.CameraPhoto ? null : Find(lines, item.Name);
         if (line is null)
         {
-            line = NewLine(item.Name, item.Category, storeBrand);
+            line = NewLine(item.Name, item.Category, stores, storeBrand);
             line.OnlyNeededItems = true;
             lines.Add(line);
         }
@@ -105,7 +107,7 @@ public static partial class ShoppingListConsolidator
     {
         foreach (var old in before)
         {
-            if (lines.Find(l => l.Name == old.Name && l.Store == old.Store) is not { } line) continue;
+            if (lines.Find(l => l.Name == old.Name) is not { } line) continue;
             line.Id = old.Id;
             var again = askedAgain.Contains(line) || NeedsMore(old.Amount, line.Amount);
             if (!again) (line.RemovedAt, line.RemovedByMemberId) = (old.RemovedAt, old.RemovedByMemberId);
@@ -161,7 +163,7 @@ public static partial class ShoppingListConsolidator
     }
 
     /// <summary>The name of every item that was sent as a photo, whatever is in it.</summary>
-    private const string Photo = "(photo)";
+    public const string Photo = "(photo)";
 
     private static bool IsSameThing(ShoppingListLine a, ShoppingListLine b) => GroceryName.IsSameThing(a.Name, b.Name);
 
@@ -195,15 +197,17 @@ public static partial class ShoppingListConsolidator
     private static ShoppingListLine? Find(List<ShoppingListLine> lines, string text) =>
         lines.Find(l => string.Equals(l.Name, text.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    private static ShoppingListLine NewLine(string text, ItemCategory category, bool storeBrand)
+    private static ShoppingListLine NewLine(string text, ItemCategory category, StoreMap stores, bool storeBrand)
     {
         var name = text.Trim();
-        return new()
+        var line = new ShoppingListLine
         {
             Name = char.ToUpperInvariant(name[0]) + name[1..],
             Category = ItemCategories.Guess(name) ?? category,
             IsStoreBrand = storeBrand,
         };
+        stores.Place(line);
+        return line;
     }
 
     private static string DisplayName(string name)
@@ -258,20 +262,8 @@ public static partial class ShoppingListConsolidator
 
     private static string Format(string family, double total) => family == "vol" ? FormatVolume(total) : FormatWeight(total);
 
-    // Categories where buying in bulk at Sam's makes sense; produce/refrigerated stay at Walmart (freshness + delivery).
-    private static readonly HashSet<ItemCategory> BulkRoutable =
-        [ItemCategory.MeatDeli, ItemCategory.Frozen, ItemCategory.PantryDry, ItemCategory.Other];
-
-    /// <summary>Route bulk items (≥minLb of a weight-priced good) to Sam's — a real Walmart/Sam's split per the household's preference.</summary>
-    public static void RouteBulkToSams(List<ShoppingListLine> lines, double minLb = 3.0)
-    {
-        foreach (var l in lines)
-            if (BulkRoutable.Contains(l.Category) && WeightLb(l.Amount) is { } lb && lb >= minLb)
-                l.Store = Store.Sams;
-    }
-
     /// <summary>If the amount is a weight, return it in pounds; otherwise null.</summary>
-    private static double? WeightLb(string? amount)
+    internal static double? WeightLb(string? amount)
     {
         if (string.IsNullOrWhiteSpace(amount)) return null;
         var p = Parse(amount);

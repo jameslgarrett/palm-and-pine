@@ -82,6 +82,17 @@ public static partial class ItemCategories
         Enum.TryParse<ItemCategory>(written, ignoreCase: true, out var category) && Enum.IsDefined(category) && category != ItemCategory.Other
             ? category : Guess(name) ?? ItemCategory.Other;
 
+    /// <summary>Its name on a grocery list. The web app has the same ones (zones.ts).</summary>
+    public static string Label(ItemCategory category) => category switch
+    {
+        ItemCategory.MeatDeli => "Meat & Deli",
+        ItemCategory.BreadBakery => "Bread & Bakery",
+        ItemCategory.PantryDry => "Pantry",
+        ItemCategory.SpicesSeasonings => "Spices & Seasonings",
+        ItemCategory.ToiletriesHousehold => "Household",
+        _ => category.ToString(),
+    };
+
     /// <summary>The item without how it is cut, packed or used.</summary>
     public static string What(string name)
     {

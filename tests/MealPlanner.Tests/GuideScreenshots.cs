@@ -146,6 +146,10 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.EvaluateAsync("scrollTo(0, 0)");
         await page.GetByRole(AriaRole.Button, new() { Name = "Edit grocery list" }).ClickAsync();
         await SaveAsync(page, "remove-item");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Move Kalamata olives", Exact = true }).ClickAsync();
+        await page.GetByLabel("Part of the store").SelectOptionAsync("MeatDeli");
+        await SaveAsync(page, "move-item");
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Remove Cucumber" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
         await Assertions.Expect(message).ToHaveTextAsync("", new() { Timeout = 10_000 });
@@ -189,6 +193,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await CaptureInvitationAsync(browser, page, signedOut);
         await CaptureGuestsAsync(browser, page);
         await CaptureDrinksAsync(page);
+        await CaptureStoresAsync(page);
 
         await OpenAsync(page, "/me", "Your Profile");
         await Assertions.Expect(page.GetByLabel("Drink Notes")).ToHaveValueAsync("Dry whites, no rum");   // what the card under Family Members says
@@ -200,12 +205,25 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Remove ") }).First.WaitForAsync();
         await page.GetByText("Last backup:").WaitForAsync();
         await SaveAsync(page, "master-admin");
+        await CapturePasswordLinkAsync(browser, page);
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Backup File" }));
         await SaveAsync(page, "backups");
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new(@"\d (KB|MB)$") }).First.ClickAsync();
         await page.GetByText("Planned Weeks").WaitForAsync();
         await SaveAsync(page, "restore-backup");
         await page.GetByRole(AriaRole.Button, new() { Name = "Change Nothing" }).ClickAsync();
+    }
+
+    /// <summary>Nothing is saved, so every other picture shows the stores that a new household starts with.</summary>
+    private static async Task CaptureStoresAsync(IPage page)
+    {
+        await OpenAsync(page, "/stores", "Stores");
+        await page.GetByRole(AriaRole.Region, new() { Name = "Walmart" }).GetByRole(AriaRole.Textbox).FillAsync("Corner Shop");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove Sam's Club" }).ClickAsync();
+        await page.GetByLabel("New store’s name").FillAsync("Farm Stand");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        foreach (var part in new[] { "Produce", "Refrigerated" }) await page.GetByRole(AriaRole.Button, new() { Name = part }).ClickAsync();
+        await SaveAsync(page, "stores");
     }
 
     /// <summary>Robin shops for the same list on another phone: one of them takes the meat, the other one the produce.</summary>
@@ -260,6 +278,24 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         // Gone again, so the pictures after this show the sample household only.
         await card.GetByRole(AriaRole.Button, new() { Name = "Remove Robin" }).ClickAsync();
         await card.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+    }
+
+    /// <summary>Robin forgot their password: the master admin makes a link, and Robin opens it.</summary>
+    private async Task CapturePasswordLinkAsync(IBrowser browser, IPage page)
+    {
+        const string email = "robin@example.com";
+        await app.RegisterAsync(email);
+        await page.GetByLabel("Email they sign in with").FillAsync(email);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Make Link" }).ClickAsync();
+        var link = new Uri(await page.GetByText("/new-password#").InnerTextAsync());
+        await AccountWebTests.HideThisComputerAsync(page);
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Forgotten Password" }));
+        await SaveAsync(page, "forgotten-password");
+
+        var phone = await Browser.NewPageAsync(browser, app.WebUrl);
+        await phone.GotoAsync(link.PathAndQuery + link.Fragment);
+        await phone.GetByText(email).WaitForAsync();
+        await SaveAsync(phone, "new-password");
     }
 
     /// <summary>Sam comes for dinner next Saturday, and says with their own link what they eat. Nobody needs an account for that.</summary>
@@ -348,6 +384,8 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await SaveAsync(page, "recipe-form-ingredients");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save Recipe" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).WaitForAsync();   // it comes a moment after the recipe
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Ingredients" }).First);
+        await SaveAsync(page, "nutrition");
         await page.GetByRole(AriaRole.List, new() { Name = "Tags" }).EvaluateAsync("tags => tags.scrollIntoView({ block: 'center' })");
         await SaveAsync(page, "recipe-notes");
 
@@ -506,8 +544,16 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.WaitForTimeoutAsync(3000);
         await Save("dashboard-metrics");
 
-        // Last, because the dashboard counts it as a notification on every page after this.
         await page.GotoAsync("/");
+        await page.GetByLabel("Actions for apiservice").ClickAsync();
+        await Visible(page.GetByRole(AriaRole.Menuitem, new() { Name = "Reset a Password" })).ClickAsync();
+        await page.Locator("fluent-text-input[required]").ClickAsync();
+        await page.Keyboard.TypeAsync("admin@home.local");
+        await page.WaitForTimeoutAsync(1000);
+        await Save("dashboard-password-link");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).Last.ClickAsync();   // the first one is in the message at the bottom
+
+        // Last, because the dashboard counts it as a notification on every page after this.
         await page.GetByLabel("Actions for apiservice").ClickAsync();
         var seed = Visible(page.GetByRole(AriaRole.Menuitem, new() { Name = "Seed a Scenario" }));
         await seed.HoverAsync();

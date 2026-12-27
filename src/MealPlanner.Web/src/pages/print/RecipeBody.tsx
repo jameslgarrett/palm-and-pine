@@ -1,4 +1,5 @@
 import { type Ingredient, type Recipe } from '../../api'
+import { nutritionText } from '../../nutrition'
 import { fmtMins } from '../../time'
 import { zoneLabel } from '../../zones'
 
@@ -16,6 +17,7 @@ export function RecipeBody({ r }: { r: Recipe }) {
       <p className="mt-0.5 text-sm text-stone-600">
         {[r.prepMinutes > 0 && `${fmtMins(r.prepMinutes)} prep`, r.cookMinutes > 0 && `${fmtMins(r.cookMinutes)} cook`, r.defaultServings && `serves ${r.defaultServings}`, r.primaryProtein, r.isLowCarb && 'low-carb'].filter(Boolean).join(' · ')}
       </p>
+      {r.nutrition && <p className="text-sm text-stone-600">{nutritionText(r.nutrition)}</p>}
 
       <h3 className="font-semibold mt-4 mb-1 border-b border-stone-300 pb-1">Ingredients</h3>
       {Object.entries(byCat).map(([cat, items]) => (

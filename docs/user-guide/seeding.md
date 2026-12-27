@@ -19,7 +19,7 @@ flowchart LR
 [`Scenario.cs`](../../src/MealPlanner.Domain/Seeding/Scenario.cs) is the list of scenarios, and
 [`Scenarios.cs`](../../tests/MealPlanner.Seed/Scenarios.cs) makes them.
 [`SeedCommand.cs`](../../src/MealPlanner.AppHost/SeedCommand.cs) offers them through Aspire, and
-[a tour of the AppHost](aspire-tour.md#a-command-of-our-own) explains that file.
+[a tour of the AppHost](aspire-tour.md#commands-of-our-own) explains that file.
 
 ## The scenarios
 

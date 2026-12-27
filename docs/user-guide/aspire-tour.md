@@ -172,7 +172,26 @@ dashboard shows its address next to `tunnel-web-http`.
 
 If the tunnel can't start, for example because its tool isn't installed, the rest of the app runs as usual.
 
-### A command of our own
+### Commands of our own
+
+```csharp
+apiService.WithPasswordLinkCommand(mealPlannerDb, webPort);
+```
+
+Only a master admin can help someone who [forgot their password](household.md#if-you-forgot-your-password). When they forgot
+their own, nobody can sign in to help them. Whoever runs the app can, with **Reset a Password** in the **⋯** menu of
+`apiservice`, or in a terminal:
+
+```bash
+aspire resource apiservice password-link --email admin@home.local --apphost src/MealPlanner.AppHost
+```
+
+[`PasswordLinkCommand.cs`](../../src/MealPlanner.AppHost/PasswordLinkCommand.cs) is one call to Aspire's `WithCommand`. From that,
+Aspire makes the menu item, a dialog that asks for the **`Arguments`**, and the command for the terminal. The dashboard shows the
+link at once, because the result says **`displayImmediately`**. The command needs no way in through the API: Aspire knows the
+database's address, and the command saves the link there.
+
+The second one is for trying things out:
 
 ```csharp
 if (builder.Configuration["SEED_COMMAND"] == "true")
@@ -185,8 +204,7 @@ already there.
 
 ![The dialog of the seed command, with what each scenario makes and when to use it](images/dashboard-seed.jpg)
 
-[`SeedCommand.cs`](../../src/MealPlanner.AppHost/SeedCommand.cs) is one call to Aspire's `WithCommand`. From that, Aspire
-makes the menu item, the dialog and a command for the terminal, and [the tests](aspire-testing.md) run it too:
+[`SeedCommand.cs`](../../src/MealPlanner.AppHost/SeedCommand.cs) uses `WithCommand` too, and [the tests](aspire-testing.md) run it:
 
 - **`Arguments`** lists the scenarios to choose from, with what each one makes and when to use it. Aspire refuses any other name
   before our code runs.

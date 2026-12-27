@@ -144,6 +144,32 @@ public sealed class McpTests(MealPlannerApp app)
     private static readonly JsonSerializerOptions Readable = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     [Fact]
+    public async Task Claude_buys_where_the_household_does()
+    {
+        await using var trip = await ShoppingTrip.StartAsync(app, new(2034, 8, 21));
+        await using var ours = await StoreListTests.SaveAsync(trip.Demo, new StoreListTests.Store("Corner Shop"), new("Farm Stand", Categories: ["Produce"]), new("Warehouse", Categories: ["MeatDeli"], OnlyInBulk: true));
+        await using var claude = await ConnectAsync(app, trip.Demo);
+
+        var built = await CallAsync(claude, "build_shopping_list", new() { ["planId"] = trip.Plan });
+        var reviewed = await CallAsync(claude, "review_grocery_list", new() { ["planId"] = trip.Plan });
+
+        foreach (var list in new[] { built, reviewed })
+            Assert.Equal(["Corner Shop", "Farm Stand"], list.GetProperty("grouped").EnumerateArray().Select(s => s.GetProperty("store").GetString()));
+        Assert.Equal(
+        [
+            """{"name":"Corner Shop","buysHere":["everything else"],"onlyFromPounds":null}""", """{"name":"Farm Stand","buysHere":["Produce"],"onlyFromPounds":null}""",
+            """{"name":"Warehouse","buysHere":["MeatDeli"],"onlyFromPounds":3}""",
+        ], built.GetProperty("stores").EnumerateArray().Select(s => s.GetRawText()));
+
+        // The store it was bought in, in the household's spelling, or one it has never been to.
+        foreach (var (written, saved) in new[] { ("farm stand", "Farm Stand"), ("Somewhere Else", "Somewhere Else") })
+        {
+            await CallAsync(claude, "record_order", new() { ["store"] = written, ["items"] = new[] { new { name = "Lettuce", category = "Produce", price = 1m } }, ["planId"] = trip.Plan });
+            Assert.Equal(1, await app.ExecuteSqlAsync("""DELETE FROM "OrderRecords" WHERE "MealPlanId" = $1 AND "Store" = $2""", trip.Plan, saved));
+        }
+    }
+
+    [Fact]
     public async Task Claude_gets_the_households_own_notes_with_the_grocery_list()
     {
         using var demo = await app.SignInAsync("demo");
@@ -194,6 +220,8 @@ public sealed class McpTests(MealPlannerApp app)
             ["planId"] = first,
             ["neededItemIds"] = new[] { dogTreats },
         });
+
+        Assert.Contains("Name the store", (await CallAsync(claude, "record_order", new() { ["store"] = " ", ["items"] = Array.Empty<object>() })).GetProperty("error").GetString());
 
         var groceries = await ApiTests.GroceriesAsync(demo, first);
         Assert.Equal([true, true, false], new[] { "sidewalk chalk", "dog treats", "ice melt" }

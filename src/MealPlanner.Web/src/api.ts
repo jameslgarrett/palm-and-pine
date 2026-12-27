@@ -144,6 +144,16 @@ export async function changePassword(oldPassword: string, newPassword: string): 
   const { email } = await res.json()
   await login(email, newPassword).catch(() => {})
 }
+/** Chooses a new password with the link that somebody got who forgot theirs. */
+export async function resetPassword(token: string, password: string): Promise<void> {
+  const res = await fetch('/api/password-links/use', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, password }),
+  })
+  if (res.status === 404) throw new HttpError(res)
+  if (!res.ok) await throwRefusal(res)
+}
 export function getActiveTenant() {
   return localStorage.getItem('activeTenant') ?? ''
 }
@@ -167,12 +177,16 @@ export type RecipeSummary = {
   imageUrl?: string | null; photoUrl?: string | null   // from the recipe's page, and the household's own
   primaryProtein?: string | null; lastCooked?: string | null
   favoritedBy?: string[]
+  nutrition?: Nutrition | null
+  pageReadAt?: string | null   // when the app looked for nutrition on the recipe's page
 }
+/** What one serving has, in kcal and grams. Null is what neither the recipe's page nor a person said. */
+export type Nutrition = { calories: number | null; carbs: number | null; fiber: number | null; protein: number | null; fat: number | null }
 export type RecipeFilters = { query?: string; tag?: string; protein?: string; maxMinutes?: number; cookedFrom?: string; cookedTo?: string; favoritedBy?: string }
 export type KitchenLink = { token: string | null; lanHost: string | null }
 // `key` is only there in the answer that made it.
 export type ClaudeKey = { madeAt: string | null; address: string; key?: string }
-export type EnrichResult = { scanned: number; images: number; times: number; next: string | null }
+export type EnrichResult = { scanned: number; images: number; times: number; nutrition: number; next: string | null }
 export type ManualEntry = { date: string; slot: string; recipeId: string; isEasyNight: boolean }
 export type Ingredient = { name: string; amount?: string; category: string; optional: boolean }
 export type Step = { order: number; text: string; timerMinutes?: number }
@@ -184,7 +198,7 @@ export type RecipeInput = {
   name: string; primaryProtein: string | null; prepMinutes: number; cookMinutes: number; servings: number | null; isLowCarb: boolean
   ingredients: { name: string; amount?: string | null; category: string; optional: boolean }[]
   steps: { text: string; timerMinutes?: number | null }[]
-  notes: string | null; tags: string[]; sourceUrl: string | null; imageUrl: string | null
+  notes: string | null; tags: string[]; sourceUrl: string | null; imageUrl: string | null; nutrition?: Nutrition | null
 }
 export type RecipeImport = { sourceUrl: string; recipe: RecipeInput | null; alreadySaved: { id: string; name: string } | null; problem: string | null }
 // How much of the recipe to cook for a planned meal. `about` says for whom, and which leftovers are in it.
@@ -256,13 +270,16 @@ export type ShoppingItem = {
   id: string; name: string; amount?: string | null; storeBrand: boolean; alreadyHave: boolean; fromShortcut: boolean
   claimedBy?: Shopper | null; gotBy?: Shopper | null; removedBy?: Shopper | null
   atHome?: string | null   // how much of it there is to use up, such as "2 lb" or "some"
+  moved?: { category: string | null; store: string | null } | null   // where somebody moved it to, for every list
 }
 export type ShoppingCategory = { category: string; items: ShoppingItem[] }
 export type ShoppingStore = { store: string; categories: ShoppingCategory[] }
 export type ShoppingItemFull = ShoppingItem & { id: string; category: string; store: string; alreadyHave: boolean }
 // `readAt` tells which of two answers is the later one. `together`: more than one person can sign in to this household.
-// `removed`: what somebody took off the list, and can put back.
-export type ShoppingList = { listId: string; readAt: number; together: boolean; grouped: ShoppingStore[]; removed: ShoppingStore[] }
+// `removed`: what somebody took off the list, and can put back. `stores`: where an item can be moved to.
+export type ShoppingList = { listId: string; readAt: number; together: boolean; grouped: ShoppingStore[]; removed: ShoppingStore[]; stores: string[] }
+// A store the household buys from. `categories`: what it buys there, which is everything else for the first one.
+export type Store = { name: string; categories: string[]; onlyInBulk: boolean }
 export type OrderDecision = { itemName: string; store: string; choseStoreBrand: boolean; price?: number | null; reason: string }
 export type OrderRun = { runId: string; status: string; startedAt: string; finishedAt?: string | null; summary?: string | null; decisions: OrderDecision[] }
 
@@ -356,6 +373,12 @@ export const api = {
     http<ShoppingList>(`/plans/${planId}/shopping-list/claims`, { method: 'PUT', body: JSON.stringify({ lineIds, claimed, takeOver }), signal: AbortSignal.timeout(10_000) }),
   setRemoved: (planId: string, lineId: string, removed: boolean) =>
     http<ShoppingList>(`/plans/${planId}/shopping-list/removed`, { method: 'PUT', body: JSON.stringify({ lineId, removed }), signal: AbortSignal.timeout(10_000) }),
+  // From now on it is there on every list. What is null is up to the app again.
+  moveItem: (planId: string, lineId: string, category: string | null, store: string | null) =>
+    http<ShoppingList>(`/plans/${planId}/shopping-list/moved`, { method: 'PUT', body: JSON.stringify({ lineId, category, store }) }),
+  stores: () => http<Store[]>('/stores'),
+  saveStores: async (stores: (Store & { was: string | null })[]) => explained<Store[]>(await send('/api/stores', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ stores: stores.map(({ name, was, categories, onlyInBulk }) => ({ name, was, categories, onlyInBulk })) }) })),
   watchShoppingList: (planId: string, signal: AbortSignal) => events(`/plans/${planId}/shopping-list/live`, signal),
   startOrder: (planId: string) => http<{ runId: string }>(`/plans/${planId}/order`, { method: 'POST' }),
   orderRun: (planId: string) => http<OrderRun | undefined>(`/plans/${planId}/order`),
@@ -369,6 +392,10 @@ export const api = {
   deleteMember: (id: string) => http(`/members/${id}`, { method: 'DELETE' }),
   invite: (id: string) => http<InvitationLink>(`/members/${id}/invitation`, { method: 'POST' }), // also replaces an earlier link
   cancelInvitation: (id: string) => http(`/members/${id}/invitation`, { method: 'DELETE' }),
+  // For somebody who forgot their password. Only a master admin can make one.
+  makePasswordLink: async (email: string) => explained<{ token: string; expiresAt: string; lanHost: string | null }>(await send('/api/password-links',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),
+  openPasswordLink: (token: string) => forAnyone<{ email: string }>('/password-links/open', 'POST', { token }),
   openInvitation: (token: string) => http<Invitation>('/invitations/open', { method: 'POST', body: JSON.stringify({ token }) }),
   acceptInvitation: (token: string) => http<{ subdomain: string }>('/invitations/accept', { method: 'POST', body: JSON.stringify({ token }) }),
   guests: () => http<Guest[]>('/guests'),

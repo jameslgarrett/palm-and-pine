@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Meals;
@@ -96,8 +97,8 @@ public static class GuestEndpoints
         guests.MapPost("/{id:guid}/link", async (AppDbContext db, IHostEnvironment env, Guid id, CancellationToken ct) =>
         {
             if (await db.Guests.FirstOrDefaultAsync(g => g.Id == id, ct) is not { } guest) return Results.NotFound();
-            var token = SecretLinks.NewToken();
-            (guest.LinkTokenHash, guest.LinkExpiresAt) = (SecretLinks.Hash(token), DateTimeOffset.UtcNow + LinkLifetime);
+            var token = SecretToken.New();
+            (guest.LinkTokenHash, guest.LinkExpiresAt) = (SecretToken.Hash(token), DateTimeOffset.UtcNow + LinkLifetime);
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { token, expiresAt = guest.LinkExpiresAt, lanHost = SecretLinks.LanHost(env) });
         });
@@ -179,8 +180,8 @@ public static class GuestEndpoints
     /// <summary>The guest behind a link that works. Looks in every household, because whoever has the link is in none of them.</summary>
     private static async Task<Guest?> FindAsync(AppDbContext db, string? token, CancellationToken ct)
     {
-        if (token?.Length != SecretLinks.TokenLength) return null;
-        var hash = SecretLinks.Hash(token);
+        if (token?.Length != SecretToken.Length) return null;
+        var hash = SecretToken.Hash(token);
         return await db.Guests.IgnoreQueryFilters().Include(g => g.Dinners)
             .FirstOrDefaultAsync(g => g.LinkTokenHash == hash && g.LinkExpiresAt > DateTimeOffset.UtcNow, ct);
     }

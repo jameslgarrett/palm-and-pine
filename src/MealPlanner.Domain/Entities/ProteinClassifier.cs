@@ -23,10 +23,21 @@ public static class ProteinClassifier
     private static Regex Words(params string[] terms) =>
         new($@"\b({string.Join('|', terms).Replace("*", @"\w*")})(s|es)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    /// <summary>Returns a canonical protein label, or "Vegetarian" if no animal protein is detected.</summary>
+    // Burgers and meatballs are beef, unless another meat is ground for them.
+    private static readonly Regex NamesBeef = Words("beef"), OtherGroundMeat = new(@"\bground (chicken|turkey|pork|lamb)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The protein, or "Vegetarian" when there is none. The name says it best: pork chops with chicken stock are pork. Only when it
+    /// says nothing, the ingredients count.
+    /// </summary>
     public static string Infer(string name, IEnumerable<string>? ingredientNames = null)
     {
-        var text = string.Join('\n', [name, .. ingredientNames ?? []]);
-        return Map.FirstOrDefault(m => m.Terms.IsMatch(text)).Label ?? "Vegetarian";
+        var ingredients = string.Join('\n', ingredientNames ?? []);
+        var protein = Find(name);
+        if (protein == "Beef" && !NamesBeef.IsMatch(name) && !NamesBeef.IsMatch(ingredients) && OtherGroundMeat.Match(ingredients) is { Success: true } other)
+            return Find(other.Value)!;
+        return protein ?? Find(ingredients) ?? "Vegetarian";
     }
+
+    private static string? Find(string text) => Map.FirstOrDefault(m => m.Terms.IsMatch(text)).Label;
 }

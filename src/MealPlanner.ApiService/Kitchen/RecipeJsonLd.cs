@@ -32,6 +32,14 @@ public static partial class RecipeJsonLd
         if (r.CookMinutes > 0) json["cookTime"] = Duration(r.CookMinutes);
         if (r.TotalMinutes > 0) json["totalTime"] = Duration(r.TotalMinutes);
         if (r.DefaultServings is { } servings) json["recipeYield"] = servings.ToString(CultureInfo.InvariantCulture);
+        if (r.Nutrition is { } n)
+        {
+            var facts = new JsonObject { ["@type"] = "NutritionInformation" };
+            if (n.Calories is { } calories) facts["calories"] = $"{calories} calories";
+            foreach (var (name, grams) in new[] { ("carbohydrateContent", n.Carbs), ("fiberContent", n.Fiber), ("proteinContent", n.Protein), ("fatContent", n.Fat) })
+                if (grams is not null) facts[name] = $"{grams} g";
+            json["nutrition"] = facts;
+        }
         if (r.Tags.Count > 0) json["keywords"] = string.Join(", ", r.Tags);
         json["recipeIngredient"] = new JsonArray([.. OrderedIngredients(r).Select(i => (JsonNode)IngredientText(i))]);
         json["recipeInstructions"] = new JsonArray([.. r.Steps.OrderBy(s => s.Order).Select(s =>

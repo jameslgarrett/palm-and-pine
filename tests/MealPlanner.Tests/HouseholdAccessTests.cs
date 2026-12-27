@@ -16,13 +16,16 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ["/api/me", "/api/me/photo", "/api/my-tenants", "/api/invitations/open", "/api/invitations/accept",
          "/api/notifications/key", "/api/notifications/devices", "/api/notifications/devices/{id}", "/api/notifications/devices/{id}/test",
          "/api/guest-link/open", "/api/guest-link/preferences", "/api/guest-link/connect", "/api/guest-link/disconnect",
+         "/api/password-links/open", "/api/password-links/use",
          "/api/me/guest-of", "/api/me/guest-of/{id}"];
 
     /// <summary>
-    /// The one thing under /api that is for people without an account: a dinner guest reads their invitation and says what they
-    /// eat. Their link is the key, so without a real one there is nothing there. GuestTests has what a real one opens.
+    /// What is under /api for people without a sign-in: a dinner guest reads their invitation and says what they eat, and somebody
+    /// who forgot their password chooses a new one. Their link is the key, so without a real one there is nothing there.
+    /// GuestTests and PasswordTests have what a real one opens.
     /// </summary>
-    private static readonly string[] ForWhoeverHasAGuestsLink = ["/api/guest-link/open", "/api/guest-link/preferences"];
+    private static readonly string[] ForWhoeverHasALink =
+        ["/api/guest-link/open", "/api/guest-link/preferences", "/api/password-links/open", "/api/password-links/use"];
 
     /// <summary>A picture on a page can't send a sign-in, so a photo opens for whoever has its address, which can't be guessed.</summary>
     private const string OpenToWhoeverHasIt = "/api/photos/{token}";
@@ -97,7 +100,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         foreach (var (method, path) in await AddressesAsync(visitor, ownAccountToo: true))
         {
             var answer = await SendAsync(visitor, method, path, method == "GET" ? null : new { });
-            var expected = ForWhoeverHasAGuestsLink.Contains(path) ? HttpStatusCode.NotFound : HttpStatusCode.Unauthorized;
+            var expected = ForWhoeverHasALink.Contains(path) ? HttpStatusCode.NotFound : HttpStatusCode.Unauthorized;
             if (answer.StatusCode != expected) open.Add($"{(int)answer.StatusCode} {method} {path}");
         }
 
@@ -243,7 +246,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
             "recipes", $"recipes/{data.Recipe}", $"plans/{data.Plan}", $"plans/week/{HouseholdData.Week}", $"plans/{data.Plan}/shopping-list",
             $"plans/{data.Plan}/revisions", $"plans/{data.Plan}/order", "plans/generation-status", "history", "members", "profile",
             "needed-items", "staples", "inbox", "kitchen-link", "guests", $"guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", "use-up",
-            "bar", $"recipes/{data.Recipe}/pairings",
+            "bar", $"recipes/{data.Recipe}/pairings", "stores",
         })
         {
             var answer = await client.GetAsync($"/api/{path}", Ct);
@@ -275,6 +278,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("GET", "/api/guests", null),
         ("GET", $"/api/guests/at-dinner?from={HouseholdData.Week}&to={HouseholdData.Week}", null),
         ("GET", "/api/bar", null),
+        ("GET", "/api/stores", null),
         ("GET", $"/api/recipes/{d.Recipe}/pairings", null),
         ("GET", $"/api/plans/{d.Plan}", null),
         ("GET", $"/api/plans/{d.Plan}/pdf", null),
@@ -315,6 +319,8 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("POST", "/api/needed-items", new { name = "Added", source = "Voice" }),
         ("POST", "/api/plans/manual", new { weekStart = "2033-01-10", entries = new[] { new { date = "2033-01-10", slot = "Dinner", recipeId = d.Recipe, isEasyNight = false } } }),
         ("PUT", "/api/profile", new { lowCarb = false, dislikes = new[] { "Changed" }, appliances = Array.Empty<string>(), pantryStaples = Array.Empty<string>() }),
+        ("PUT", "/api/stores", new { stores = new[] { new { name = "Changed" } } }),
+        ("PUT", $"/api/plans/{d.Plan}/shopping-list/moved", new { lineId = d.Line, category = "Produce", store = "Walmart" }),
         ("POST", "/api/kitchen-link", null),
         ("POST", "/api/use-up", new { name = "Added" }),
 

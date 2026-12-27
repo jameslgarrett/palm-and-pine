@@ -49,8 +49,8 @@ public sealed class WeekPlanner(
         var count = await ApplyMealsAsync(plan, tenantId, written, profile?.LowCarb ?? false, ct);
         await db.SaveChangesAsync(ct);
         await PersistExtrasAsync(tenantId, written.ExtraRecipes, profile?.LowCarb ?? false, ct);
-        await Report(report, "Fetching recipe photos…");
-        await EnrichImagesAsync(tenantId, ct);
+        await Report(report, "Reading the recipes’ pages…");
+        await ReadPagesAsync(tenantId, plan.Id, ct);
         logger.LogInformation("Generated draft plan {PlanId} ({Count} meals)", plan.Id, count);
         return plan.Id;
     }
@@ -121,18 +121,20 @@ public sealed class WeekPlanner(
         await db.SaveChangesAsync(ct);
     }
 
-    /// <summary>Fetches real og:image + cook time from the source page for recipes missing either.</summary>
-    private async Task EnrichImagesAsync(Guid tenantId, CancellationToken ct)
+    /// <summary>
+    /// Reads the photo, the times and the nutrition from the page of every new recipe, and of the others that still miss a photo
+    /// or their times or are in this plan and were never looked at for nutrition.
+    /// </summary>
+    private async Task ReadPagesAsync(Guid tenantId, Guid planId, CancellationToken ct)
     {
         var toEnrich = await db.Recipes.IgnoreQueryFilters()
-            .Where(r => r.TenantId == tenantId && r.SourceUrl != null && (r.ImageUrl == null || r.PrepMinutes == 0))
+            .Where(r => r.TenantId == tenantId && r.SourceUrl != null && (r.ImageUrl == null || r.PrepMinutes == 0
+                || (r.PageReadAt == null && db.MealPlanEntries.IgnoreQueryFilters().Any(e => e.MealPlanId == planId && e.RecipeId == r.Id))))
             .Take(40).ToListAsync(ct);
         if (toEnrich.Count == 0) return;
         foreach (var r in toEnrich)
         {
-            var (img, prep, cook) = await imageEnricher.FetchAsync(r.SourceUrl!, ct);
-            if (r.ImageUrl == null && !string.IsNullOrWhiteSpace(img)) r.ImageUrl = img;
-            RecipeImageEnricher.ApplyTiming(r, prep, cook);
+            RecipeImageEnricher.Apply(r, await imageEnricher.FetchAsync(r.SourceUrl!, ct), DateTimeOffset.UtcNow);
         }
         await db.SaveChangesAsync(ct);
     }
@@ -168,8 +170,8 @@ public sealed class WeekPlanner(
             Summary = SummarizeChanges(current, written.Meals),
         });
         await db.SaveChangesAsync(ct);
-        await Report(report, "Fetching recipe photos…");
-        await EnrichImagesAsync(tenantId, ct);
+        await Report(report, "Reading the recipes’ pages…");
+        await ReadPagesAsync(tenantId, plan.Id, ct);
         logger.LogInformation("Refined plan {PlanId} ({Count} meals)", plan.Id, count);
     }
 

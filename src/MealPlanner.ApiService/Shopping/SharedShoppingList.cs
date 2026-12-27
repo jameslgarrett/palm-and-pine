@@ -15,12 +15,15 @@ namespace MealPlanner.ApiService.Shopping;
 /// <param name="ReadAt">When the server read it, in milliseconds. The page gets the list in several ways, and keeps the latest.</param>
 /// <param name="Together">More than one person can sign in to this household, so it makes sense to say who gets what.</param>
 /// <param name="Removed">What somebody took off the list, and can put back.</param>
-public sealed record ShoppingListView(Guid ListId, long ReadAt, bool Together, List<ShoppingStoreView> Grouped, List<ShoppingStoreView> Removed);
+/// <param name="Stores">Where the household buys, which is where an item can be moved to.</param>
+public sealed record ShoppingListView(Guid ListId, long ReadAt, bool Together, List<ShoppingStoreView> Grouped, List<ShoppingStoreView> Removed, List<string> Stores);
 public sealed record ShoppingStoreView(string Store, List<ShoppingCategoryView> Categories);
 public sealed record ShoppingCategoryView(string Category, List<ShoppingItemView> Items);
 /// <param name="AtHome">How much of it the household has to use up. Only a person can tell whether that is enough.</param>
 public sealed record ShoppingItemView(Guid Id, string Name, string? Amount, bool StoreBrand, bool AlreadyHave, bool FromShortcut,
-    ShopperView? ClaimedBy, ShopperView? GotBy, ShopperView? RemovedBy, string? AtHome);
+    ShopperView? ClaimedBy, ShopperView? GotBy, ShopperView? RemovedBy, string? AtHome, MovedView? Moved);
+/// <summary>Somebody moved the item, so the app no longer decides about what is in here.</summary>
+public sealed record MovedView(string? Category, string? Store);
 public sealed record ShopperView(string Name, bool You);
 
 /// <summary>A week's grocery list, for several people who are shopping for it at the same time.</summary>
@@ -42,14 +45,15 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
             .Select(n => n.ShoppingListLineId!.Value).ToHashSetAsync();
         var (shoppers, together) = await ShoppersAsync(userId);
         var atHome = await db.AtHomeAsync(planId, KitchenClock.Today(cfg[KitchenClock.Setting]));
+        var stores = await db.StoreMapAsync();
         ShopperView? Shopper(Guid? memberId) => memberId is { } id ? shoppers.GetValueOrDefault(id) : null;
 
         var removed = list.Lines.ToLookup(l => l.RemovedAt is not null);
-        return new(list.Id, readAt, together, Grouped(removed[false]), Grouped(removed[true]));
+        return new(list.Id, readAt, together, Grouped(removed[false]), Grouped(removed[true]), [.. stores.Stores.Select(s => s.Name)]);
 
         List<ShoppingStoreView> Grouped(IEnumerable<ShoppingListLine> lines) =>
         [
-            .. lines.GroupBy(l => l.Store).OrderBy(store => store.Key.ToString()).Select(store => new ShoppingStoreView(store.Key.ToString(),
+            .. stores.ByStore(lines).Select(store => new ShoppingStoreView(store.Key,
             [
                 .. store.GroupBy(l => l.Category).OrderBy(category => category.Key.ToString()).Select(category => new ShoppingCategoryView(category.Key.ToString(),
                 [
@@ -57,7 +61,8 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
                     // move away under somebody's finger.
                     .. category.OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ThenBy(l => l.Id).Select(l => new ShoppingItemView(
                         l.Id, l.Name, l.Amount, l.IsStoreBrand, l.AlreadyHave, fromShortcut.Contains(l.Id),
-                        Shopper(l.ClaimedByMemberId), Shopper(l.GotByMemberId), Shopper(l.RemovedByMemberId), atHome(l.Name))),
+                        Shopper(l.ClaimedByMemberId), Shopper(l.GotByMemberId), Shopper(l.RemovedByMemberId), atHome(l.Name),
+                        stores.PlaceOf(l.Name) is { } place ? new(place.Category?.ToString(), place.Store) : null)),
                 ])),
             ])),
         ];
@@ -137,6 +142,36 @@ public sealed class SharedShoppingList(AppDbContext db, UserManager<AppUser> use
             updates.Changed(planId);
         }
         return true;
+    }
+
+    /// <summary>
+    /// Moves an item to another part of the store or to another store, on this list and on every later one. What is null is up to
+    /// the app again. Answers no when the item is not on this list.
+    /// </summary>
+    public async Task<bool> MoveAsync(Guid planId, Guid lineId, ItemCategory? category, string? store)
+    {
+        var found = await ChangeAsync(planId, [lineId], async (_, _) =>
+        {
+            var line = await db.ShoppingListLines.FirstAsync(l => l.Id == lineId);
+            var item = StoreMap.KeyOf(line.Name);
+            var place = await db.ItemPlaces.FirstOrDefaultAsync(p => p.Item == item);
+            if (category is null && store is null)
+            {
+                if (place is not null) db.ItemPlaces.Remove(place);
+            }
+            else
+            {
+                if (place is null) db.ItemPlaces.Add(place = new() { Item = item });
+                (place.Category, place.Store) = (category, store);
+            }
+            await db.SaveChangesAsync();
+            line.Category = ItemCategories.Guess(line.Name) ?? line.Category;
+            (await db.StoreMapAsync()).Place(line, ShoppingListConsolidator.WeightLb(line.Amount));
+            await db.SaveChangesAsync();
+        });
+        // Only the recipe knows where an item goes that its name says nothing about.
+        if (found) await ApiEndpoints.GetOrBuildShoppingListAsync(db, planId, rebuild: false);
+        return found;
     }
 
     /// <summary>Changes those of the lines that are on this plan's list, and tells everyone. Answers no when none of them is.</summary>

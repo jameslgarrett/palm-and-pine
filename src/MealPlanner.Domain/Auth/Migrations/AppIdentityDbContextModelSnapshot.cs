@@ -16,7 +16,7 @@ partial class AppIdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226141547_NotificationDevices";
+    public override string LastMigrationId => "20261226222116_PasswordLinks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -163,6 +163,26 @@ partial class AppIdentityDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("NotificationKeys");
             });
 
+        modelBuilder.Entity("MealPlanner.Domain.Auth.PasswordLink", b =>
+            {
+                b.Property<string>("UserId")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("UserId");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.ToTable("PasswordLinks");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
             {
                 b.Property<string>("Id")
@@ -296,6 +316,15 @@ partial class AppIdentityDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("MealPlanner.Domain.Auth.NotificationDevice", b =>
+            {
+                b.HasOne("MealPlanner.Domain.Auth.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("MealPlanner.Domain.Auth.PasswordLink", b =>
             {
                 b.HasOne("MealPlanner.Domain.Auth.AppUser", null)
                     .WithMany()

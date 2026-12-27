@@ -17,7 +17,7 @@ public static partial class RecipePage
 {
     /// <summary>The page's data as written there, before it is cleaned up.</summary>
     private sealed record Found(string? Name, List<string> Ingredients, List<string> Steps,
-        string? Prep, string? Cook, string? Total, string? Yield, string? Keywords, string? Image);
+        string? Prep, string? Cook, string? Total, string? Yield, string? Keywords, string? Image, Nutrition? Nutrition);
 
     [GeneratedRegex(@"<\s*(?:br|/p|/li|/div)\b[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex LineEnd();
@@ -51,22 +51,27 @@ public static partial class RecipePage
         var steps = found.Steps.Take(RecipeInput.MaxRows).Select(t => new StepInput(Limit(t, RecipeInput.MaxTextLength), null)).ToArray();
         var (prep, cook) = Times(found);
 
-        return new RecipeInput(name, ProteinOf(name, ingredients.Select(i => i.Name!)), prep, cook, Servings(found.Yield),
+        return new RecipeInput(name, ProteinClassifier.Infer(name, ingredients.Select(i => i.Name!)), prep, cook, Servings(found.Yield),
             SaysLowCarb().IsMatch($"{name} {found.Keywords}"), ingredients, steps, null, [], address.AbsoluteUri,
             RecipeJsonLd.WebUrl(RecipeImageEnricher.ExtractImage(address, html))
-                ?? (Uri.TryCreate(address, found.Image, out var image) ? RecipeJsonLd.WebUrl(image.AbsoluteUri) : null));
+                ?? ImageOf(found, address),
+            found.Nutrition);
     }
 
-    /// <summary>The recipe's preparation and cooking time in minutes. 0 is what the page doesn't say.</summary>
-    public static (int Prep, int Cook) ReadTimes(string html)
+    /// <param name="Prep">In minutes, as <paramref name="Cook"/>. 0 is what the page doesn't say.</param>
+    public sealed record Facts(string? Image, int Prep, int Cook, Nutrition? Nutrition);
+
+    /// <summary>What a saved recipe may still miss, or null when there is no recipe on the page.</summary>
+    public static Facts? ReadFacts(Uri address, string html)
     {
         var page = new HtmlParser().ParseDocument(html);
-        return (FromJsonLd(page) ?? FromMicrodata(page)) is { } found ? Times(found) : (0, 0);
+        if ((FromJsonLd(page) ?? FromMicrodata(page)) is not { } found) return null;
+        var (prep, cook) = Times(found);
+        return new(ImageOf(found, address), prep, cook, found.Nutrition);
     }
 
-    /// <summary>The name says it best: a beef stew with chicken broth is beef. Then the ingredients.</summary>
-    public static string ProteinOf(string name, IEnumerable<string> ingredients) =>
-        ProteinClassifier.Infer(name) is not "Vegetarian" and var protein ? protein : ProteinClassifier.Infer(name, ingredients);
+    private static string? ImageOf(Found found, Uri address) =>
+        Uri.TryCreate(address, found.Image, out var image) ? RecipeJsonLd.WebUrl(image.AbsoluteUri) : null;
 
     // ---- JSON-LD ----
 
@@ -107,7 +112,8 @@ public static partial class RecipePage
                 var steps = element.TryGetProperty("recipeInstructions", out var how) ? Steps(how) : [];
                 if (ingredients.Count + steps.Count > 0)
                     return new Found(First(element, "name"), ingredients, steps, First(element, "prepTime"), First(element, "cookTime"),
-                        First(element, "totalTime"), Yield(Strings(element, "recipeYield")), string.Join(' ', Strings(element, "keywords")), First(element, "image"));
+                        First(element, "totalTime"), Yield(Strings(element, "recipeYield")), string.Join(' ', Strings(element, "keywords")), First(element, "image"),
+                        Nutrition(element));
             }
             foreach (var property in element.EnumerateObject()) queue.Enqueue(property.Value);
         }
@@ -151,6 +157,13 @@ public static partial class RecipePage
         }
     }
 
+    private static Nutrition? Nutrition(JsonElement recipe)
+    {
+        if (!recipe.TryGetProperty("nutrition", out var facts)) return null;
+        if (facts.ValueKind == JsonValueKind.Array) facts = facts.EnumerateArray().FirstOrDefault();
+        return facts.ValueKind == JsonValueKind.Object ? NutritionText.Read(property => First(facts, property)) : null;
+    }
+
     // ---- Microdata ----
 
     private static Found? FromMicrodata(IDocument page)
@@ -172,7 +185,8 @@ public static partial class RecipePage
         if (ingredients.Count + steps.Count == 0) return null;
 
         return new Found(Values("name").FirstOrDefault(), ingredients, steps, Values("prepTime").FirstOrDefault(), Values("cookTime").FirstOrDefault(),
-            Values("totalTime").FirstOrDefault(), Yield(Values("recipeYield")), string.Join(' ', Values("keywords")), Values("image").FirstOrDefault());
+            Values("totalTime").FirstOrDefault(), Yield(Values("recipeYield")), string.Join(' ', Values("keywords")), Values("image").FirstOrDefault(),
+            NutritionText.Read(property => recipe.QuerySelector($"[itemprop~='nutrition'] [itemprop~='{property}']") is { } e ? e.GetAttribute("content") ?? e.TextContent : null));
     }
 
     // ---- Cleaning up ----
