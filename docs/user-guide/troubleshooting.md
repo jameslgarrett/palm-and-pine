@@ -35,8 +35,8 @@
 | An ingredient isn't on the grocery list | Somebody may have removed it. Look under **Removed** at the end of the list, and tap [**Put Back**](groceries.md#take-something-off-the-list) |
 | An item you added by voice comes back after you bought it | Check it off in **Groceries** or **Order** |
 | Groceries has no **I'll get it** buttons | Only one person in the household can sign in. [Invite the other one](household.md#let-someone-sign-in) |
-| Groceries says **No connection** | Keep the page open. It [sends your changes](groceries.md#without-reception) when it can reach the app again |
-| The app doesn't open in the store | At home it works over your Wi-Fi. Elsewhere it needs [remote access](../remote-access.md) |
+| Groceries says **No connection** | Go on shopping. What you check off is kept on the phone, and [sent](groceries.md#without-reception) when it can reach the app again |
+| The app doesn't open in the store | At home it works over your Wi-Fi. Elsewhere it needs [remote access](../remote-access.md). Once you have opened it at that address, it also opens [without reception](groceries.md#without-reception) |
 | There is no **Turn On Notifications** button | The page says what is missing, such as an [`https://` address](household.md#notifications) |
 | Notifications stopped coming | Open **Your Profile** on that device. If it says they are off, turn them on again. If not, **Send a Test** gives the reason |
 | A dev tunnel's address doesn't let you in | Sign in there with the Microsoft or GitHub account that owns the tunnel. Your Palm & Pine sign-in comes after that |

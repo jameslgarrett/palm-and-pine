@@ -251,6 +251,15 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { Name = "I’ll Get It Instead" }).WaitForAsync();
         await SaveAsync(page, "take-over");
 
+        // Without reception. What waits is sent before the pictures after this.
+        await robinsPhone.Context.SetOfflineAsync(true);
+        foreach (var item in new[] { "Lemon", "Onion" }) await robinsPhone.GetByRole(AriaRole.Listitem).Filter(new() { HasText = item }).GetByRole(AriaRole.Checkbox).CheckAsync();
+        await robinsPhone.GetByText("2 changes will be sent later.").WaitForAsync();
+        await ScrollToAsync(robinsPhone.GetByText(" to buy · "));
+        await SaveAsync(robinsPhone, "no-reception");
+        await robinsPhone.Context.SetOfflineAsync(false);
+        await Assertions.Expect(robinsPhone.GetByText("No connection.")).ToHaveCountAsync(0, new() { Timeout = 15_000 });
+
         // Gone again, so the pictures after this show the sample household only.
         await robinsPhone.Context.CloseAsync();
         using var demo = await app.SignInAsync();

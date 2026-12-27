@@ -88,6 +88,20 @@ var steps = await app.TraceAsync(test.TraceId, until: "plan a week");
 [`TraceTests.cs`](../../tests/MealPlanner.Tests/TraceTests.cs) uses this to check that
 [planning is one trace](aspire-tour.md#our-own-steps-in-a-trace) from the request to the saved meals.
 
+## Losing the signal
+
+Chrome can be told to go offline, but it leaves connections that are open alone, and a phone in a store often has a bit of signal
+that isn't enough. [`PhoneSignal`](../../tests/MealPlanner.Tests/PhoneSignal.cs) is an address of its own in front of the web app.
+It passes everything on until a test says otherwise:
+
+```csharp
+await using var signal = new PhoneSignal(app.WebUrl);
+var phone = await SignInAtAsync(browser, signal.Url, trip.RobinsEmail);
+signal.Becomes(PhoneSignal.Reception.Weak);   // what is asked for goes out, and nothing ever comes back
+```
+
+Aspire goes on running all of the app meanwhile, so the other person in the test still has a connection.
+
 ## What is covered
 
 These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations and database queries have quicker ones in
@@ -123,7 +137,7 @@ These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations
 | `BackupWebTests` | In Chrome, the master admin downloads a backup, sees what is in it, restores it and signs in again. The page says what is missing when Backblaze isn't set up |
 | `PlanningWebTests` | In Chrome, an empty week is planned like an earlier one, and whoever is too late sees the plan somebody else made. Food to use up is added, planned and removed. The meals of a day are moved, added, swapped and removed by hand, and the page says before what happens to leftovers |
 | `CookingWebTests` | In Chrome, a planned meal opens with the amounts that the grocery list buys, timers count down and ring while a recipe is open, a person corrects the days a recipe was cooked, connects a calendar, and gives a recipe a photo, which arrives upright and without the camera's data. So does a photo that Claude sent as a file |
-| `ShoppingWebTests` | In two Chrome windows, two people split the store and see each other's progress. What one of them checks off without reception is sent later, and never as somebody else |
+| `ShoppingWebTests` | In two Chrome windows, two people split the store and see each other's progress. What one of them checks off without reception is sent later, and never as somebody else. The app opens without a connection and with one so weak that nothing arrives, also after it was closed, and never shows an old version while the server can be reached |
 | `NutritionWebTests` | In Chrome, a person saves a recipe from its link with its nutrition, corrects it, sees it on the recipe and sorts by carbs. One tap fills it in for a recipe that was saved before |
 | `StoreWebTests` | In Chrome, a person chooses two stores and sees the list split by them, then moves an item, which the other phone shows at once |
 
