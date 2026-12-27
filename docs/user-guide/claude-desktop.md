@@ -31,6 +31,7 @@ Do this on the computer that runs both the app and Claude Desktop. It needs Node
   table that evening, and the drinks you already [kept with the recipe](recipes.md#pair-a-drink). It can only read these. To
   change the bar, keep a drink with a recipe or put a bottle on the grocery list, use the app.
 
+- "What is left of our grocery budget?" It knows the [budget](groceries.md#what-you-spend) you set, and what you bought.
 - "Here is the receipt from today", with a photo. Claude adds it to [what you spend](groceries.md#what-you-spend). See
   [a receipt](#a-receipt).
 

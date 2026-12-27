@@ -18,7 +18,13 @@ public sealed record Spending(IReadOnlyList<string> Stores, IReadOnlyList<Spendi
 {
     /// <summary>How far back it goes, this month included.</summary>
     public const int MostMonths = 12;
-    private const decimal MostAtOnce = 100_000;
+    public const decimal MostAtOnce = 100_000;
+
+    /// <summary>What the household wants to spend in a month at most. Null when it has no budget.</summary>
+    public decimal? Budget { get; init; }
+
+    /// <summary>What is left of it this month. Below zero when they spent more.</summary>
+    public decimal? Left => Budget - Months[^1].Total;
 
     /// <summary>Why a purchase can't be right, in words for the person who enters it. Null when it can.</summary>
     /// <param name="total">Null when nobody knows it.</param>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, HttpError, type Purchase, type PurchasedItem, type Spending as Spent } from '../api'
+import { api, HttpError, type Purchase, type PurchasedItem, type Spending as Spent, type SpendingMonth } from '../api'
 import { dayLabel, parseIso, today } from '../dates'
 import { Icon } from '../Icon'
 import { dollars, readAmount } from '../money'
@@ -45,6 +45,11 @@ export default function Spending() {
     void run(async () => { await api.removePurchase(id); return 'Removed.' })
   }
 
+  const budgetFor = (budget: number | null) => run(async () => {
+    await api.saveBudget(budget)
+    return budget === null ? 'You have no budget now.' : `Your budget is ${dollars(budget)} a month.`
+  })
+
   const months = spent?.months.slice(-shown) ?? []
   const at = Math.max(0, months.findIndex((m) => m.month === (chosen ?? months[months.length - 1]?.month)))
   const month = months[at]
@@ -66,7 +71,8 @@ export default function Spending() {
               </div>
               <Segmented label="Months to show" value={shown} onChange={setShown} options={[{ value: 6, label: '6 Months' }, { value: 12, label: '12 Months' }]} />
             </div>
-            <SpendingChart months={months} stores={spent.stores} chosen={month.month} onChoose={setChosen} />
+            {spent.budget !== null && <AgainstBudget month={month} budget={spent.budget} />}
+            <SpendingChart months={months} stores={spent.stores} budget={spent.budget} chosen={month.month} onChoose={setChosen} />
           </section>
           <Group title={`${monthName(month.month)} by Store`}>
             {month.byStore.length === 0 ? <p className="px-4 py-3 text-secondary">Nothing spent</p> : (
@@ -85,6 +91,7 @@ export default function Spending() {
       )}
 
       {spent && <AddPurchase stores={[...new Set([...ownStores, ...spent.stores])]} earliest={spent.months[0].month} busy={busy} onAdd={add} />}
+      {spent && <Budget key={spent.budget} saved={spent.budget} busy={busy} onSave={budgetFor} />}
       <div role="status" className="px-1 text-subhead text-green empty:hidden">{msg}</div>
       <Problem className="px-1">{error}</Problem>
 
@@ -99,6 +106,29 @@ export default function Spending() {
       )}
     </Page>
   )
+}
+
+/** How a month did, or how much of this one is left. */
+function AgainstBudget({ month, budget }: { month: SpendingMonth; budget: number }) {
+  const isNow = month.month === firstOf(today())
+  const left = budget - month.total
+  const days = isNow ? daysLeft() : 0
+  return (
+    <div className="space-y-1.5">
+      <div aria-hidden className="h-2 overflow-hidden rounded-full bg-fill">
+        <div className={`h-full rounded-full ${left < 0 ? 'bg-orange' : 'bg-tint-fill'}`} style={{ width: `${Math.min(100, (month.total / budget) * 100)}%` }} />
+      </div>
+      <p className={`text-subhead ${left < 0 ? 'text-orange' : ''}`}>
+        {left < 0 ? <><Icon name="alert" className="mr-1 inline size-4 align-[-0.2em]" />{dollars(-left)} over</> : `${dollars(left)} ${isNow ? 'left of' : 'under'}`} your budget of {dollars(budget)}
+        {days > 0 && <span className="block text-footnote text-secondary">{days} {days === 1 ? 'day' : 'days'} to go</span>}
+      </p>
+    </div>
+  )
+}
+
+function daysLeft() {
+  const now = parseIso(today())
+  return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate()
 }
 
 /** One purchase. When it is known what was in it, a tap shows that. */
@@ -148,6 +178,21 @@ function Bought({ purchase: p, busy, onRemove }: { purchase: Purchase; busy: boo
 }
 
 const ANOTHER = '\n'   // no store is called that
+
+function Budget({ saved, busy, onSave }: { saved: number | null; busy: boolean; onSave: (budget: number | null) => void }) {
+  const [typed, setTyped] = useState(saved === null ? '' : dollars(saved).replace(/\.00$/, ''))
+  const budget = typed.trim() ? readAmount(typed) : null
+  return (
+    <form aria-label="Monthly budget" className="card space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); if (budget !== undefined) onSave(budget) }}>
+      <h2 className="font-semibold">Monthly Budget</h2>
+      <div className="flex items-center gap-2">
+        <input value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="decimal" placeholder="None" aria-label="Budget for a month" maxLength={12} className="field w-28" />
+        <button type="submit" disabled={busy || budget === undefined || budget === saved} className="btn bg-fill px-5 text-tint disabled:opacity-40">Save</button>
+      </div>
+      <p className="text-footnote text-secondary">What you want to spend on groceries in a month at most. The dashed line in the chart shows it. Leave it empty for no budget.</p>
+    </form>
+  )
+}
 
 function AddPurchase({ stores, earliest, busy, onAdd }: { stores: string[]; earliest: string; busy: boolean; onAdd: (store: string, total: number, date: string) => Promise<boolean> }) {
   const [amount, setAmount] = useState('')

@@ -269,6 +269,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         foreach (var (store, paid) in stores)
             for (var back = 0; back < paid.Length; back++)
                 if (paid[back] > 0) await SpendingTests.AddAsync(demo, store, paid[back], month.AddMonths(-back));
+        (await demo.PutAsJsonAsync("/api/spending/budget", new { budget = 550 }, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
         await OpenAsync(page, "/spending", "What You Spend");
         await page.GetByRole(AriaRole.Group, new() { Name = "Spending by month" }).WaitForAsync();
         await SaveAsync(page, "spending");

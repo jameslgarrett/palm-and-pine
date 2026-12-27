@@ -225,7 +225,7 @@ public sealed class AppDbContext : DbContext
     {
         var since = new DateTimeOffset(today.AddMonths(-months).ToDateTime(default), TimeSpan.Zero);   // a little more than is shown
         var orders = await OrderRecords.AsNoTracking().Include(o => o.Items).Where(o => o.PlacedAt >= since).ToListAsync(ct);
-        return Spending.Of(orders, await StoreMapAsync(ct), today, zone, months);
+        return Spending.Of(orders, await StoreMapAsync(ct), today, zone, months) with { Budget = await Profiles.Select(p => p.GroceryBudget).FirstOrDefaultAsync(ct) };
     }
 
     /// <summary>Remembers where somebody found these items, for every list from now on. Without an aisle an item is forgotten.</summary>
@@ -263,8 +263,11 @@ public sealed class AppDbContext : DbContext
             e.Property(h => h.KitchenToken).HasMaxLength(64);
         });
 
-        modelBuilder.Entity<HouseholdProfile>()
-            .HasIndex(p => p.TenantId).IsUnique();   // one profile per tenant
+        modelBuilder.Entity<HouseholdProfile>(e =>
+        {
+            e.HasIndex(p => p.TenantId).IsUnique();   // one profile per tenant
+            e.Property(p => p.GroceryBudget).HasPrecision(10, 2);
+        });
 
         modelBuilder.Entity<Appliance>()
             .HasIndex(a => a.Name).IsUnique();        // global catalog

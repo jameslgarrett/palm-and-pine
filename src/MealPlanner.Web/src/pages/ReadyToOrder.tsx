@@ -4,6 +4,7 @@ import { api, type OrderRun, type Plan, type ShoppingItem, type ShoppingList } f
 import { Spinner } from '../Spinner'
 import { daysUntil, weekRange } from '../dates'
 import { Icon } from '../Icon'
+import { dollars } from '../money'
 import { ifRefused, isUnreachable } from '../offline'
 import { Group, NoConnection, Note, Page, Placeholder } from '../ui'
 import { zoneLabel } from '../zones'
@@ -31,6 +32,9 @@ export default function ReadyToOrder() {
   const [tries, setTries] = useState(0)
   const [ordering, setOrdering] = useState(false)
   const [msg, setMsg] = useState('')
+  const [left, setLeft] = useState<number | null>(null)   // of the budget, when there is one
+
+  useEffect(() => { api.spending().then((s) => setLeft(s.left)).catch(() => {}) }, [])
 
   // The plan on screen. An order that finishes after another week was opened is ignored.
   const shownPlan = useRef<string>(undefined)
@@ -186,7 +190,12 @@ export default function ReadyToOrder() {
           </ul>
         </Group>
       )}
-      <Link to="/spending" className="card flex min-h-12 items-center justify-between px-4">What You Spend<Icon name="right" className="size-4 text-secondary" /></Link>
+      <Link to="/spending" className="card flex min-h-12 items-center justify-between gap-3 px-4 py-2">
+        <span>What You Spend
+          {left !== null && <span className={`block text-footnote ${left < 0 ? 'text-orange' : 'text-secondary'}`}>{left < 0 ? `${dollars(-left)} over this month’s budget` : `${dollars(left)} left of this month’s budget`}</span>}
+        </span>
+        <Icon name="right" className="size-4 text-secondary" />
+      </Link>
     </Page>
   )
 }
