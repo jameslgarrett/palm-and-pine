@@ -154,6 +154,10 @@ defaults). `signIn.ts` does that for every request and every tab.
 `Notifier.cs` sends web push messages, encrypted for the device and signed with a key that each copy of the app makes for itself
 (`NotificationKeys`). `public/sw.js` shows them. Devices belong to an account and are in `AppIdentityDbContext`.
 
+`DinnerReminders.cs` looks every minute for what came due since the last look (`Households.RemindedUntil`). What is due when is worked out
+in `DinnerReminder.cs` from the plan, the household's `DinnerTime` and what each member chose, and is saved nowhere, so it can't go
+stale. Set `Reminders:LookEverySeconds` to look more often.
+
 ## Key conventions / gotchas
 
 - **EF array & non-null columns need a default.** A new `List<string>`/`List<DateOnly>` property maps to a

@@ -39,6 +39,8 @@
 | The app doesn't open in the store | At home it works over your Wi-Fi. Elsewhere it needs [remote access](../remote-access.md). Once you have opened it at that address, it also opens [without reception](groceries.md#without-reception) |
 | There is no **Turn On Notifications** button | The page says what is missing, such as an [`https://` address](household.md#notifications) |
 | Notifications stopped coming | Open **Your Profile** on that device. If it says they are off, turn them on again. If not, **Send a Test** gives the reason |
+| A dinner reminder didn't come | The recipe needs a preparation or cooking time, notifications have to be on, and the computer that runs the app too. The time counts back from the household's [dinner time](household.md#dinner-reminders) |
+| Dinner reminders come hours too early or too late | The app follows its computer's clock. If that is in another time zone, set `Kitchen:TimeZone`, such as `America/Chicago` |
 | A dev tunnel's address doesn't let you in | Sign in there with the Microsoft or GitHub account that owns the tunnel. Your Palm & Pine sign-in comes after that |
 | A voice or camera shortcut stopped adding items | It has to [sign in first](../apple-shortcut.md#first-in-both-shortcuts-sign-in), with your current password |
 | The phone can't open `http://<computer-name>.local:18115` | Use the same Wi-Fi as the computer, and allow Node through its firewall |
