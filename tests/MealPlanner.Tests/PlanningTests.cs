@@ -89,6 +89,27 @@ public sealed class PlanningTests(MealPlannerApp app)
         Assert.Equal(planned, (await WeekAsync(alex, next)).GetProperty("id").GetGuid());
     }
 
+    /// <summary>The app plans one thing at a time for a household. It used to answer "accepted", and then forgot what was asked.</summary>
+    [Fact]
+    public async Task What_is_asked_while_Claude_plans_is_refused_and_not_forgotten()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var next = seeded.WeekStart.AddDays(7);
+        Task<HttpResponseMessage> Plan(DateOnly week, string wish) => alex.PostAsJsonAsync("/api/plans/generate", new { weekStart = $"{week:yyyy-MM-dd}", instructions = wish }, Ct);
+        Task<HttpResponseMessage> Tweak() => alex.PostAsJsonAsync($"/api/plans/{seeded.PlanId}/refine", new { feedback = "Something with rice" }, Ct);
+
+        Assert.Equal(HttpStatusCode.Accepted, (await Plan(next, "Take your time")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Tweak()).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Plan(next.AddDays(7), "Fish on Friday")).StatusCode);
+
+        await ApiTests.WhenPlannedAsync(alex, next);
+        Assert.Equal(HttpStatusCode.Accepted, (await Tweak()).StatusCode);
+        await ApiTests.WhenPlannedAsync(alex, seeded.WeekStart);
+        var tweaks = await alex.GetFromJsonAsync<JsonElement>($"/api/plans/{seeded.PlanId}/revisions", Ct);
+        Assert.Equal("Something with rice", Assert.Single(tweaks.EnumerateArray()).GetProperty("feedback").GetString());
+    }
+
     [Fact]
     public async Task A_recipes_protein_comes_from_its_name_and_not_from_its_stock()
     {

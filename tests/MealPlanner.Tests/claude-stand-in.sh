@@ -5,6 +5,7 @@
 # "Leftovers on Tuesday" makes the dinner one for two people, with amounts, and the next day's lunch its leftovers.
 # When the prompt names dinner guests for the first day, the dinner is "Stand-In Feast for N", N being everyone at the table.
 # With food to use up, the dinner is another one, made of the first thing on that list.
+# "Take your time" makes it think for five seconds first, so that something else can happen while it plans.
 # "Pretend to fail" makes it answer the way `claude` does when nobody has signed in to it.
 case "$2" in *"Pretend to fail"*) echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'; exit 1 ;; esac
 # A request for drinks gets the same six, whatever the dish, the bar and the table are. It says the bar has every ingredient,
@@ -30,6 +31,7 @@ case "$2" in *"Suggest drinks to go with a dish."*)
 JSON
   echo; exit 0 ;;
 esac
+case "$2" in *"Take your time"*) sleep 5 ;; esac
 day=$(printf '%s\n' "$2" | sed -n 's/.*Week starts \([0-9-]*\).*/\1/p' | head -n 1)
 page=$(printf '%s\n' "$2" | sed -n 's/^IMPORTANT one-off instructions.*Use \(http[^ ]*\).*/\1/p' | head -n 1)
 dinner='"name":"Stand-In Stew"'

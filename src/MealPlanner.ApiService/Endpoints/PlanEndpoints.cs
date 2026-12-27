@@ -22,6 +22,9 @@ public static class PlanEndpoints
     public sealed record ManualPlanDto(string WeekStart, ManualEntryDto[] Entries);
     public sealed record ManualEntryDto(string Date, string Slot, Guid RecipeId, bool IsEasyNight);
 
+    /// <summary>Claude does one thing at a time for a household. Whoever comes second has to know that nobody will do what they asked for.</summary>
+    private static IResult Busy() => Results.Problem("Claude is already planning for this household.", statusCode: StatusCodes.Status409Conflict);
+
     private static DateOnly NextMonday()
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -94,8 +97,7 @@ public static class PlanEndpoints
             var weekStart = !string.IsNullOrWhiteSpace(dto?.WeekStart) ? DateOnly.Parse(dto.WeekStart) : NextMonday();
             var ws = weekStart.ToString("yyyy-MM-dd");
 
-            if (await status.GetAsync(tid, ct) is not null)
-                return Results.Accepted(value: new { generating = true, weekStart = ws, note = "already generating" });
+            if (await status.GetAsync(tid, ct) is not null) return Busy();
 
             await status.SetAsync(tid, ws, ct);
             await queue.EnqueueAsync(new GenerationJob(tid, weekStart, user.FindFirstValue(ClaimTypes.NameIdentifier)!, dto?.Instructions), ct);
@@ -139,8 +141,7 @@ public static class PlanEndpoints
         api.MapPost("/plans/{id:guid}/refine", async (AppDbContext db, GenerationQueue queue, GenerationStatus status, ITenantContext tenant, ClaimsPrincipal user, Guid id, RefineDto dto, CancellationToken ct) =>
         {
             if (tenant.TenantId is not { } tid) return Results.BadRequest("No tenant resolved.");
-            if (await status.GetAsync(tid, ct) is not null)
-                return Results.Accepted(value: new { generating = true, note = "already working" });
+            if (await status.GetAsync(tid, ct) is not null) return Busy();
 
             var ws = await db.MealPlans.Where(p => p.Id == id).Select(p => (DateOnly?)p.WeekStart).FirstOrDefaultAsync(ct);
             if (ws is null) return Results.NotFound();

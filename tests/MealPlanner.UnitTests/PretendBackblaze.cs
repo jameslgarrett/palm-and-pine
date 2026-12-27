@@ -55,5 +55,6 @@ public sealed class PretendBackblaze : IAsyncDisposable
         }
     }
 
-    public async ValueTask DisposeAsync() { _over = true; _http.Stop(); await _answering; _http.Close(); }
+    /// <summary>Without a Stop before it: a Close after a Stop opens the port once more, and by then another test can have it.</summary>
+    public async ValueTask DisposeAsync() { _over = true; _http.Close(); await _answering; }
 }

@@ -49,6 +49,13 @@ public static class Browser
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Account menu" })).ToHaveAttributeAsync("title", email);
     }
 
+    /// <summary>The tab bar floats over the page, so something can be on the screen and still not be seen.</summary>
+    public static async Task ExpectAboveTabBarAsync(IPage page, ILocator what)
+    {
+        var (box, bar) = (await what.BoundingBoxAsync(), await page.GetByRole(AriaRole.Navigation, new() { Name = "Main" }).BoundingBoxAsync());
+        Assert.InRange(box!.Y + box.Height, 0, bar!.Y);
+    }
+
     /// <summary>Saves a picture of a test step to tmp/screenshots/tests, where CLAUDE.md asks for them.</summary>
     public static async Task SaveStepAsync(IPage page, string name) =>
         await page.ScreenshotAsync(new() { Path = Path.Combine(RepositoryRoot, "tmp", "screenshots", "tests", $"{name}.png") });

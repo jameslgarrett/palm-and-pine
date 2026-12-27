@@ -224,6 +224,131 @@ public sealed class PlanningWebTests(MealPlannerApp app)
         await Assertions.Expect(send).ToHaveCountAsync(0);
     }
 
+    /// <summary>The page said nothing, so it looked as if the day, the tweak or the wish had arrived.</summary>
+    [Fact]
+    public async Task A_change_on_This_Week_that_was_not_saved_says_so_at_its_button()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        page.Dialog += (_, dialog) => _ = dialog.AcceptAsync();
+        var errors = new List<string>();
+        page.PageError += (_, error) => errors.Add(error);
+        var (monday, problem) = (page.GetByRole(AriaRole.Article).First, page.GetByRole(AriaRole.Alert));
+        var (tweak, wish) = (page.GetByLabel("Tweak This Plan"), page.GetByLabel("Last-minute instructions"));
+        await Assertions.Expect(monday).ToContainTextAsync("Seeded Lemon Chicken");
+        await page.RouteAsync("**/api/plans/**", route => route.AbortAsync());
+
+        await monday.GetByRole(AriaRole.Button, new() { NameRegex = new("^Mark as Dining Out") }).ClickAsync();
+        await Assertions.Expect(monday.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Could not mark this day as dining out. Please try again.");
+        await Assertions.Expect(monday).ToContainTextAsync("Seeded Lemon Chicken");
+        await Browser.SaveStepAsync(page, "not-saved-1-dining-out");
+
+        await tweak.FillAsync("Something with rice");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Send" }).ClickAsync();
+        await Assertions.Expect(problem).ToHaveTextAsync("Your tweak was not sent. Please try again.");
+        await Assertions.Expect(problem).ToBeInViewportAsync();
+        await Assertions.Expect(tweak).ToHaveValueAsync("Something with rice");
+        await Browser.SaveStepAsync(page, "not-saved-2-tweak");
+
+        await page.GetByText("Re-plan This Week from Scratch").ClickAsync();
+        await wish.FillAsync("Fish on Friday");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Re-plan", Exact = true }).ClickAsync();
+        await Assertions.Expect(problem).ToHaveTextAsync("Could not start planning. Please try again.");
+        await Assertions.Expect(wish).ToHaveValueAsync("Fish on Friday");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete Week & Start Over" }).ClickAsync();
+        await Assertions.Expect(problem).ToHaveTextAsync("Could not delete this week. Please try again.");
+        await Browser.ExpectAboveTabBarAsync(page, problem);
+        await Browser.SaveWholePageAsync(page, "not-saved-3-delete-week");
+
+        // With a connection it works, and the message is gone.
+        await page.UnrouteAsync("**/api/plans/**");
+        await monday.GetByRole(AriaRole.Button, new() { NameRegex = new("^Mark as Dining Out") }).ClickAsync();
+        await Assertions.Expect(monday.GetByText("Dining Out", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(problem).ToHaveCountAsync(0);
+
+        // A week without a plan.
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await page.GotoAsync($"/?week={seeded.WeekStart.AddDays(7):yyyy-MM-dd}");
+        await page.RouteAsync("**/api/plans/generate", route => route.AbortAsync());
+        await wish.FillAsync("Fish on Friday");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Plan This Week for Me" }).ClickAsync();
+        await Assertions.Expect(problem).ToHaveTextAsync("Could not start planning. Please try again.");
+        await Assertions.Expect(wish).ToHaveValueAsync("Fish on Friday");
+        await Browser.SaveStepAsync(page, "not-saved-4-plan-dark");
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public async Task A_day_of_a_week_that_somebody_planned_again_says_that_it_was_not_changed_and_shows_the_new_week()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        page.Dialog += (_, dialog) => _ = dialog.AcceptAsync();
+        var (monday, tuesday) = (page.GetByRole(AriaRole.Article).First, page.GetByRole(AriaRole.Article).Nth(1));
+        await Assertions.Expect(tuesday).ToContainTextAsync("Seeded Bean Chili");
+        (await alex.DeleteAsync($"/api/plans/{seeded.PlanId}", Ct)).EnsureSuccessStatusCode();
+        await PickAsync(alex, seeded.WeekStart, "Lemon Chicken");
+
+        await monday.GetByRole(AriaRole.Button, new() { NameRegex = new("^Mark as Dining Out") }).ClickAsync();
+        await Assertions.Expect(tuesday).ToContainTextAsync("No Meal Planned");
+        await Assertions.Expect(monday.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Could not mark this day as dining out. Please try again.");
+        await monday.GetByRole(AriaRole.Button, new() { NameRegex = new("^Mark as Dining Out") }).ClickAsync();
+        await Assertions.Expect(monday.GetByText("Dining Out", new() { Exact = true })).ToBeVisibleAsync();
+    }
+
+    /// <summary>Two people can ask at once. The page of the second one said "Updating…", and then the tweak was gone.</summary>
+    [Fact]
+    public async Task A_tweak_that_comes_while_Claude_plans_another_week_stays_in_the_box()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var (tweak, send) = (page.GetByLabel("Tweak This Plan"), page.GetByRole(AriaRole.Button, new() { Name = "Send" }));
+        await tweak.FillAsync("Something with rice");
+
+        (await alex.PostAsJsonAsync("/api/plans/generate", new { weekStart = $"{seeded.WeekStart.AddDays(7):yyyy-MM-dd}", instructions = "Take your time" }, Ct)).EnsureSuccessStatusCode();
+        await send.ClickAsync();
+        var popup = page.GetByRole(AriaRole.Dialog);
+        await Assertions.Expect(popup).ToContainTextAsync("Claude is busy with another plan");
+        await Browser.SaveStepAsync(page, "not-saved-5-claude-is-busy");
+        await Assertions.Expect(popup).ToHaveCountAsync(0, new() { Timeout = 30_000 });
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Claude was busy with another plan, so this was not sent. Please try again.");
+        await Assertions.Expect(tweak).ToHaveValueAsync("Something with rice");
+        await tweak.ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "not-saved-6-tweak-is-still-there");
+
+        await send.ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Article).GetByText("Stand-In Stew")).ToBeVisibleAsync(new() { Timeout = 30_000 });
+        await Assertions.Expect(page.GetByText("Something with rice")).ToBeVisibleAsync();   // among the tweaks of this week now
+    }
+
+    [Fact]
+    public async Task A_picked_week_that_was_not_saved_keeps_its_meals_until_it_is()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await page.GotoAsync($"/pick?week={seeded.WeekStart.AddDays(7):yyyy-MM-dd}");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Seeded Bean Chili") }).ClickAsync();
+        await page.RouteAsync("**/api/plans/manual", route => route.AbortAsync());
+        var create = page.GetByRole(AriaRole.Button, new() { Name = "Create Plan (1 Meal)" });
+
+        await create.ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Your plan was not created. Please try again.");
+        await Browser.SaveStepAsync(page, "not-saved-7-pick-your-week");
+        await page.UnrouteAsync("**/api/plans/manual");
+        await create.ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Article).First).ToContainTextAsync("Seeded Bean Chili");
+    }
+
     [Fact]
     public async Task Food_to_use_up_is_planned_and_shows_on_the_grocery_list()
     {

@@ -530,6 +530,82 @@ public sealed class AccountWebTests(MealPlannerApp app)
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/members/{person}", Ct)).StatusCode);
     }
 
+    /// <summary>Somebody may have typed an allergy. When nobody says that it wasn't saved, the next week is planned without it.</summary>
+    [Fact]
+    public async Task What_could_not_be_saved_in_Household_says_so_and_stays_in_its_box()
+    {
+        var seeded = await app.SeedAsync(MealPlanner.Domain.Seeding.Scenario.PlannedWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var errors = new List<string>();
+        page.PageError += (_, error) => errors.Add(error);
+        var problem = page.GetByRole(AriaRole.Alert);
+        ILocator Button(string name) => page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
+
+        await page.RouteAsync("**/api/members", route => route.AbortAsync());
+        await page.GotoAsync("/settings");
+        await Assertions.Expect(problem).ToHaveTextAsync("Could not load the family members. Reload this page to try again.");
+        Assert.Equal(0, await page.EvaluateAsync<int>("Math.round(scrollY)"));   // it doesn't pull the page down to itself
+        await page.UnrouteAsync("**/api/members");
+        await page.RouteAsync("**/api/profile", route => route.AbortAsync());
+        await page.GotoAsync("/settings");
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "No Connection" })).ToBeVisibleAsync();
+        await page.UnrouteAsync("**/api/profile");
+        await Button("Try Again").ClickAsync();
+        var avoid = page.GetByLabel("Dietary Restrictions & Dislikes");
+        await avoid.FillAsync("Peanuts");
+        var card = page.Locator(".card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Alex", Exact = true }) });
+        var (cant, away) = (card.GetByLabel("Dietary Restrictions"), card.GetByLabel("Away day for Alex"));
+        await away.FillAsync("2033-01-03");
+        await Button("Add Away Day").ClickAsync();
+        await Assertions.Expect(card.GetByText("Monday, Jan 3")).ToBeVisibleAsync();
+
+        static bool Changes(IRoute route) => route.Request.Method != "GET";
+        await page.RouteAsync(new System.Text.RegularExpressions.Regex("/api/(profile|members)"), route => Changes(route) ? route.AbortAsync() : route.FallbackAsync());
+        await Button("Save Settings").ClickAsync();
+        await Assertions.Expect(problem).ToHaveTextAsync("Your settings were not saved. Please try again.");
+        await Assertions.Expect(problem).ToBeInViewportAsync();
+        await Assertions.Expect(avoid).ToHaveValueAsync("Peanuts");
+        await Browser.SaveStepAsync(page, "not-saved-8-household");
+
+        await cant.FillAsync("No shellfish");
+        await Button("Save Alex").ClickAsync();
+        await Assertions.Expect(card.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Alex was not saved. Please try again.");
+        await Assertions.Expect(cant).ToHaveValueAsync("No shellfish");
+        await CenterAsync(card);
+        await Browser.SaveStepAsync(page, "not-saved-9-family-member");
+        await away.FillAsync("2033-01-04");
+        await Button("Add Away Day").ClickAsync();
+        await Assertions.Expect(card.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Tuesday, Jan 4 was not added. Please try again.");
+        await Assertions.Expect(away).ToHaveValueAsync("2033-01-04");
+        await Button("Remove away day Monday, Jan 3").ClickAsync();
+        await Assertions.Expect(card.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Monday, Jan 3 was not removed. Please try again.");
+        await Assertions.Expect(card.GetByText("Monday, Jan 3", new() { Exact = true })).ToBeVisibleAsync();
+        await Browser.SaveStepAsync(page, "not-saved-10-away-day");
+        var newcomer = page.GetByLabel("New family member’s name");
+        await newcomer.FillAsync("Robin");
+        await newcomer.PressAsync("Enter");
+        await Assertions.Expect(problem.Last).ToHaveTextAsync("Robin was not added. Please try again.");
+        await Assertions.Expect(newcomer).ToHaveValueAsync("Robin");
+        await Browser.ExpectAboveTabBarAsync(page, problem.Last);
+        await Browser.SaveStepAsync(page, "not-saved-11-new-family-member");
+
+        // With a connection everything is saved, and nothing says otherwise any more.
+        await page.UnrouteAllAsync();
+        await newcomer.PressAsync("Enter");
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Robin", Exact = true })).ToBeVisibleAsync();
+        await Button("Save Alex").ClickAsync();
+        await Assertions.Expect(Button("Saved Alex")).ToBeVisibleAsync();
+        await Button("Save Settings").ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Status).Filter(new() { HasText = "Saved" })).ToBeVisibleAsync();
+        await Assertions.Expect(problem).ToHaveCountAsync(0);
+        await page.ReloadAsync();
+        await Assertions.Expect(avoid).ToHaveValueAsync("Peanuts");
+        await Assertions.Expect(cant.First).ToHaveValueAsync("No shellfish");
+        Assert.Empty(errors);
+    }
+
     /// <summary>The server answers these with nothing but "done", which the page once took for a failure.</summary>
     [Fact]
     public async Task Saving_a_family_member_or_an_away_day_shows_right_away()

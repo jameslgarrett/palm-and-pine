@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, type EarlierWeek, type GuestsAtDinner, type Plan, type PlanEntry, type PlanRevision } from '../api'
+import { api, HttpError, type EarlierWeek, type GuestsAtDinner, type Plan, type PlanEntry, type PlanRevision } from '../api'
 import { addDays, dayLabel, iso, nextWeek, parseIso, thisWeek, today, weekRange } from '../dates'
 import { FoodImage } from '../foodImage'
 import { ChangeDay } from '../ChangeDay'
@@ -12,7 +12,7 @@ import { PrintActions } from '../PrintActions'
 import { RepeatWeek } from '../RepeatWeek'
 import { bySlot } from '../slots'
 import { isUnreachable } from '../offline'
-import { NoConnection, Note, Page } from '../ui'
+import { NoConnection, Note, Page, Problem } from '../ui'
 import { UseUp } from '../UseUp'
 import { WeekBar } from '../WeekBar'
 
@@ -28,6 +28,7 @@ export default function Home() {
   const [changing, setChanging] = useState('')   // the day whose meals are being changed
   const [busy, setBusy] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [problem, setProblem] = useState<{ week: string; at: string; text: string } | null>(null)   // `at` is a day, or the button for the whole week
   const [feedback, setFeedback] = useState('')
   const [instructions, setInstructions] = useState('')
   const [pending, setPending] = useState<{ planId: string; text: string; sentAfter: number }>()   // the just-sent tweak, shown until its job is done
@@ -56,36 +57,52 @@ export default function Home() {
     return () => { ignore = true }
   }, [week, wanted])
 
+  /** Sends a change. When that fails, the page says so where the button is, and what was typed stays. */
+  async function attempt(at: string, send: () => Promise<unknown>, failed: string) {
+    setProblem(null)
+    try { await send() }
+    catch (e) {
+      const claudeIsBusy = e instanceof HttpError && e.status === 409   // somebody else in the household asked for something first
+      setProblem({ week, at, text: `${claudeIsBusy ? 'Claude was busy with another plan, so this was not sent.' : failed} Please try again.` })
+      if (claudeIsBusy) gen.begin('Claude is busy with another plan…', () => {})
+      else if (!isUnreachable(e)) setChanges((n) => n + 1)   // somebody else may have planned the week again
+    }
+  }
+  const problemAt = (at: string) => problem?.week === week && problem.at === at ? problem.text : ''
+
   async function generate() {
     setStarting(true)
-    try {
+    await attempt('plan', async () => {
       await api.generate(week, instructions || undefined)
       setInstructions('')
       gen.begin('Planning your week…', () => setInstructions((typed) => typed || instructions))
-    }
-    finally { setStarting(false) }
+    }, 'Could not start planning.')
+    setStarting(false)
   }
   async function refine() {
     if (!plan || !feedback.trim()) return
     setBusy(true)
     const msg = feedback.trim()
-    try {
+    await attempt('tweak', async () => {
       await api.refine(plan.id, msg)
       setPending({ planId: plan.id, text: msg, sentAfter: gen.completedAt }); setFeedback('')
       gen.begin('Updating your plan…', () => setFeedback((typed) => typed || msg))
-    }
-    finally { setBusy(false) }
+    }, 'Your tweak was not sent.')
+    setBusy(false)
   }
   async function remove() {
     if (!plan || !confirm('Delete this week and start over?')) return
     setBusy(true)
-    try { await api.deletePlan(plan.id); setChanges((n) => n + 1) } finally { setBusy(false) }
+    await attempt('delete', async () => { await api.deletePlan(plan.id); setChanges((n) => n + 1) }, 'Could not delete this week.')
+    setBusy(false)
   }
   async function toggleDiningOut(date: string, on: boolean) {
     if (!plan) return
     if (on && !confirm('Mark this day as dining out? Its planned meal will be removed.')) return
     setBusy(true)
-    try { await api.markDiningOut(plan.id, date, on); setChanges((n) => n + 1) } finally { setBusy(false) }
+    await attempt(date, async () => { await api.markDiningOut(plan.id, date, on); setChanges((n) => n + 1) },
+      on ? 'Could not mark this day as dining out.' : 'This day is still marked as dining out.')
+    setBusy(false)
   }
 
   const updating = plan && pending?.planId === plan.id && pending.sentAfter === gen.completedAt && pending.text
@@ -125,6 +142,7 @@ export default function Home() {
               <button type="button" onClick={() => setRepeating(true)} disabled={working} className="btn bg-fill">Repeat an Earlier Week</button>
             )}
           </div>
+          <Problem>{problemAt('plan')}</Problem>
         </div>
       ) : (
         <>
@@ -133,7 +151,7 @@ export default function Home() {
             {Array.from({ length: 7 }, (_, i) => iso(addDays(parseIso(week), i))).map((date) => (
               <DayCard key={date} date={date} entries={plan.entries.filter((e) => e.date === date)} busy={busy || reloading} working={gen.active}
                 guests={company.find((c) => c.date === date)?.names ?? []}
-                diningOut={(plan.diningOutDates ?? []).includes(date)} onDiningOut={(on) => toggleDiningOut(date, on)} onChange={() => setChanging(date)} />
+                problem={problemAt(date)} diningOut={(plan.diningOutDates ?? []).includes(date)} onDiningOut={(on) => toggleDiningOut(date, on)} onChange={() => setChanging(date)} />
             ))}
           </div>
 
@@ -166,6 +184,7 @@ export default function Home() {
                 {busy || gen.active ? <Spinner /> : <Icon name="arrowUp" />}
               </button>
             </div>
+            <Problem>{problemAt('tweak')}</Problem>
           </div>
 
           <div className="card divide-y divide-line overflow-hidden print:hidden">
@@ -179,11 +198,13 @@ export default function Home() {
                 <button type="button" onClick={generate} disabled={working} className="btn w-full bg-fill">
                   {working ? <><Spinner />{workLabel}</> : 'Re-plan'}
                 </button>
+                <Problem>{problemAt('plan')}</Problem>
               </div>
             </details>
             <button type="button" onClick={remove} disabled={busy || reloading || gen.active} className="block min-h-12 w-full px-4 text-left text-red disabled:opacity-40">
               Delete Week &amp; Start Over
             </button>
+            <Problem className="px-4 py-3">{problemAt('delete')}</Problem>
           </div>
         </>
       )}
@@ -229,8 +250,8 @@ function entryMeta(e: PlanEntry) {
   return [e.slot === 'Dinner' && e.isEasyNight && 'Easy night', e.isLeftover ? 'Leftovers' : e.recipe && totalMins(e.recipe) > 0 && fmtMins(totalMins(e.recipe))].filter(Boolean).join(' · ')
 }
 
-function DayCard({ date, entries, guests, diningOut, busy, working, onDiningOut, onChange }: {
-  date: string; entries: PlanEntry[]; guests: string[]; diningOut: boolean; busy: boolean; working: boolean; onDiningOut: (on: boolean) => void; onChange: () => void
+function DayCard({ date, entries, guests, problem, diningOut, busy, working, onDiningOut, onChange }: {
+  date: string; entries: PlanEntry[]; guests: string[]; problem: string; diningOut: boolean; busy: boolean; working: boolean; onDiningOut: (on: boolean) => void; onChange: () => void
 }) {
   const label = dayLabel(date)
   const isToday = date === today()
@@ -284,6 +305,7 @@ function DayCard({ date, entries, guests, diningOut, busy, working, onDiningOut,
           {diningOut ? 'Plan This Day Instead' : 'Mark as Dining Out'}
         </button>
       </div>
+      <Problem className="px-4 py-3">{problem}</Problem>
     </article>
   )
 }

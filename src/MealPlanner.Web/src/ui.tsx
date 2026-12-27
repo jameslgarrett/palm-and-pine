@@ -44,6 +44,12 @@ export function Note({ children }: { children: ReactNode }) {
   return <p className="px-4 py-8 text-center text-secondary">{children}</p>
 }
 
+const showNow = (message: HTMLElement | null) => message?.scrollIntoView({ block: 'nearest' })
+/** Why something didn't work, next to its button. It comes out from behind the tab bar. Nothing at all while there is nothing to say. */
+export function Problem({ className = '', children }: { className?: string; children?: string }) {
+  return children ? <p ref={showNow} role="alert" className={`scroll-mb-28 text-subhead text-red ${className}`}>{children}</p> : null
+}
+
 /** The server didn't answer. `children` says what that means here. */
 export function NoConnection({ onTryAgain, children }: { onTryAgain: () => void; children: ReactNode }) {
   return (
