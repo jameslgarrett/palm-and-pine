@@ -288,7 +288,6 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         var card = page.Locator(".card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Robin", Exact = true }) });
         await card.GetByRole(AriaRole.Button, new() { Name = "Invite to Sign In" }).ClickAsync();
         var link = new Uri(await card.GetByText("/join#").InnerTextAsync());
-        await AccountWebTests.HideThisComputerAsync(page);
         await ScrollToAsync(card);
         await SaveAsync(page, "invitation");
 
@@ -313,7 +312,6 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByLabel("Email they sign in with").FillAsync(email);
         await page.GetByRole(AriaRole.Button, new() { Name = "Make Link" }).ClickAsync();
         var link = new Uri(await page.GetByText("/new-password#").InnerTextAsync());
-        await AccountWebTests.HideThisComputerAsync(page);
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Forgotten Password" }));
         await SaveAsync(page, "forgotten-password");
 
@@ -335,7 +333,6 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await card.GetByRole(AriaRole.Button, new() { NameRegex = new("^Remove Saturday") }).WaitForAsync();
         await card.GetByRole(AriaRole.Button, new() { Name = "Invite with a Link" }).ClickAsync();
         var link = new Uri(await card.GetByText("/guest#").InnerTextAsync());
-        await GuestWebTests.HideThisComputerAsync(page);
         var phone = page.ViewportSize!;
         await page.SetViewportSizeAsync(phone.Width, 1010);   // the card is longer than a phone's screen, and the link is at its end
         await ScrollToAsync(card);

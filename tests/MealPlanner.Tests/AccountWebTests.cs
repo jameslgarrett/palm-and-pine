@@ -219,6 +219,7 @@ public sealed class AccountWebTests(MealPlannerApp app)
         await Assertions.Expect(admin.GetByText($"For {email}")).ToBeVisibleAsync();
         await Browser.SaveWholePageAsync(admin, "forgot-1-admin-makes-a-link");
         var link = new Uri(await admin.GetByText("/new-password#").InnerTextAsync());
+        Assert.Equal(MealPlannerApp.RemoteAddress, link.GetLeftPart(UriPartial.Authority));   // whoever forgot it may not be at home
 
         // On their own phone, where they see what to do before they have the link.
         var phone = await Browser.NewPageAsync(browser, app.WebUrl);
@@ -483,11 +484,12 @@ public sealed class AccountWebTests(MealPlannerApp app)
         await card.GetByRole(AriaRole.Button, new() { Name = "Invite to Sign In" }).ClickAsync();
         await Assertions.Expect(card.GetByText("Invited until")).ToBeVisibleAsync();
         var link = new Uri(await card.GetByText("/join#").InnerTextAsync());
-        await HideThisComputerAsync(member);
+        Assert.Equal(MealPlannerApp.RemoteAddress, link.GetLeftPart(UriPartial.Authority));   // Robin may not be at home either
+        await Assertions.Expect(card.GetByText("home network")).ToHaveCountAsync(0);
         await CenterAsync(card);
         await Browser.SaveStepAsync(member, "invite-1-link");
 
-        // Robin's phone, where nobody has signed in before. The link names this computer, which a test can't count on finding.
+        // Robin's phone, where nobody has signed in before. Nothing is at the example address, so the page is opened in this app.
         var phone = await Browser.NewPageAsync(browser, app.WebUrl);
         var address = link.PathAndQuery + link.Fragment;
         await phone.GotoAsync(address);
@@ -601,10 +603,4 @@ public sealed class AccountWebTests(MealPlannerApp app)
     // ---- Helpers ----
 
     private static Task CenterAsync(ILocator part) => part.EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
-
-    /// <summary>Leaves this computer's name out of the pictures of an invitation link.</summary>
-    internal static Task HideThisComputerAsync(IPage page) => page.EvaluateAsync("""
-        for (const p of document.querySelectorAll('p')) if (/\/(join|new-password)#/.test(p.textContent))
-            p.textContent = p.textContent.replace(/^https?:\/\/[^/]+/, 'http://my-mac.local:18115')
-        """);
 }

@@ -123,6 +123,29 @@ public sealed class AppHostTests(MealPlannerApp app)
             (settings["Backblaze__Bucket"], settings["Backblaze__KeyId"], settings["Backblaze__ApplicationKey"]));
     }
 
+    /// <summary>The app must start without it, and a second copy isn't the one behind the family's address.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(0, "WEB_PORT=18116")]
+    [InlineData(1, "WEB_PORT=18116", "REMOTE_ADDRESS=true")]
+    public async Task The_address_away_from_home_is_an_optional_setting_but_not_in_a_second_copy(int count, params string[] settings)
+    {
+        var parameters = (await ModelAsync(settings)).OfType<ParameterResource>().Where(p => p.Name == "remote-address").ToList();
+
+        Assert.Equal(count, parameters.Count);
+        Assert.All(parameters, p => Assert.False(p.Required));
+        Assert.All(parameters, p => Assert.False(p.Secret));   // it is the start of every link that is sent
+    }
+
+    /// <summary>This computer may have its own address saved. A link from a test starts with an example.</summary>
+    [Fact]
+    public async Task The_tests_never_put_this_computers_address_in_a_link()
+    {
+        var api = await app.App.ResourceNotifications.WaitForResourceHealthyAsync("apiservice", TestContext.Current.CancellationToken);
+
+        Assert.Equal(MealPlannerApp.RemoteAddress, api.Snapshot.EnvironmentVariables.Single(v => v.Name == "RemoteAccess__Address").Value);
+    }
+
     /// <summary>What the AppHost would start with these settings. Nothing is started.</summary>
     private static async Task<IReadOnlyList<IResource>> ModelAsync(params string[] settings)
     {

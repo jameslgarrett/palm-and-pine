@@ -3,8 +3,7 @@ import { Link } from 'react-router'
 import { api, type Guest, type InvitationLink } from '../api'
 import { dayLabel, shortDay } from '../dates'
 import { Icon } from '../Icon'
-import { shareableOrigin } from '../kitchen'
-import { LinkActions } from '../LinkActions'
+import { LinkToSend } from '../LinkActions'
 import { DrinkFields, PreferencesSummary, WordsField } from '../preferences'
 import { csv, parseCsv } from '../words'
 import { Note, Page } from '../ui'
@@ -161,7 +160,7 @@ function GuestCard({ guest, onChange }: { guest: Guest; onChange: () => Promise<
             Send this link to {guest.name} only. It shows them the evenings they are invited and lets them say what they eat,
             without an account. It works for 30 days, and is shown only now.
           </p>
-          <LinkActions url={`${shareableOrigin(link.lanHost)}/guest#${link.token}`} title="You’re invited to dinner" openLabel={null} />
+          <LinkToSend link={link} path={`/guest#${link.token}`} title="You’re invited to dinner" />
         </div>
       )}
       {guest.invitedUntil && !link && <button type="button" onClick={replaceLink} disabled={busy} className={`${row} text-tint`}>Make a New Link</button>}

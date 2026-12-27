@@ -94,13 +94,13 @@ public static class GuestEndpoints
         });
 
         // Make the guest's link. If there was one already, it stops working.
-        guests.MapPost("/{id:guid}/link", async (AppDbContext db, IHostEnvironment env, Guid id, CancellationToken ct) =>
+        guests.MapPost("/{id:guid}/link", async (AppDbContext db, IHostEnvironment env, IConfiguration config, Guid id, CancellationToken ct) =>
         {
             if (await db.Guests.FirstOrDefaultAsync(g => g.Id == id, ct) is not { } guest) return Results.NotFound();
             var token = SecretToken.New();
             (guest.LinkTokenHash, guest.LinkExpiresAt) = (SecretToken.Hash(token), DateTimeOffset.UtcNow + LinkLifetime);
             await db.SaveChangesAsync(ct);
-            return Results.Ok(new { token, expiresAt = guest.LinkExpiresAt, lanHost = SecretLinks.LanHost(env) });
+            return Results.Ok(new { token, expiresAt = guest.LinkExpiresAt, lanHost = SecretLinks.LanHost(env), remoteAddress = SecretLinks.RemoteAddress(config) });
         });
 
         guests.MapDelete("/{id:guid}/link", async (AppDbContext db, Guid id, CancellationToken ct) =>

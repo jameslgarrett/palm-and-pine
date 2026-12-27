@@ -57,6 +57,8 @@ public sealed class MealPlannerApp : IAsyncLifetime
                 $"Parameters:b2-bucket={BackblazeBucket}",
                 "Parameters:b2-key-id=stand-in",
                 "Parameters:b2-application-key=stand-in-key",
+                "REMOTE_ADDRESS=true",   // with an example, so a test never puts the address this computer has saved in a link
+                $"Parameters:remote-address={RemoteAddress}",
             ],
             (options, _) => options.DisableDashboard = false);   // it collects the traces that TraceAsync reads
 
@@ -330,6 +332,9 @@ public sealed class MealPlannerApp : IAsyncLifetime
     // The first account of a new database (see README.md). In the tests it is in the sample household only.
     public const string DemoEmail = "admin@home.local";
     public const string DemoPassword = "Tests!Only123";
+
+    /// <summary>The address away from home that the tests' AppHost is given. Nothing is there, so a test opens a link's page here.</summary>
+    public const string RemoteAddress = "https://dinner.example.com";
 
     // Who the tests put in the other household.
     public const string HomeEmail = "someone@home.local";

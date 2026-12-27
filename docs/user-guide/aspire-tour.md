@@ -14,6 +14,7 @@ aspire run --apphost src/MealPlanner.AppHost
 | `cache` | Redis in a container. Holds the "Claude is planning" lock and its progress, so a page reload doesn't lose it, and passes on [changes to the grocery list](#one-cache-two-jobs) |
 | `starter-password` | A parameter, listed under **Parameters**: the [first account's password](#a-password-nobody-has-to-think-of) |
 | `b2-endpoint`, `b2-bucket`, `b2-key-id`, `b2-application-key` | Optional parameters for a [backup every day](#settings-that-may-stay-empty) |
+| `remote-address` | An optional parameter: the app's [address away from home](#settings-that-may-stay-empty), which a link you send starts with |
 | `apiservice` | The ASP.NET Core API behind the web app, including planning and PDFs |
 | `mcp` | The MCP server [Claude Desktop](claude-desktop.md) talks to |
 | `web` | The React app, served by Vite |
@@ -70,6 +71,22 @@ repo. The API reads them when it starts, so restart it after a change.
 
 All folders with this code on your computer share those secrets. That is why the AppHost only adds these parameters to the copy
 on the usual port. A second copy would put its try-outs among your real backups.
+
+One more setting may stay empty, the app's [address away from home](../remote-access.md#tell-the-app-its-address):
+
+```csharp
+if (webPort == usualWebPort || builder.Configuration["REMOTE_ADDRESS"] == "true")
+    apiService.WithEnvironment("RemoteAccess__Address", builder.AddParameter("remote-address").AsOptional()
+        .WithDescription("The app's address away from home, such as https://dinner.example.com. Links for a guest, for someone you invite to sign in and for a forgotten password start with it. It has to be https."));
+```
+
+Aspire can't work this one out. The address comes from Cloudflare or Caddy, which the AppHost doesn't start. And the app can't
+either while you have it open at home, so [a link you send](household.md#where-a-link-starts) would only open there. With the
+parameter, the API puts the address at the start of such a link. Without it, everything works as before.
+
+It is no secret, because it is the start of every link you send. And a second copy doesn't get it: that copy isn't behind the
+address, so its links would lead to the family's app, which doesn't know them. `REMOTE_ADDRESS=true` is for
+[the tests](aspire-testing.md#safe-by-design), which run on another port and bring an example address.
 
 ### Services that find each other
 
