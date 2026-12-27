@@ -305,6 +305,7 @@ What you type as last-minute instructions is part of the prompt. That is how a t
 | --- | --- |
 | Anything else, or nothing | Plans **Stand-In Stew** for the first day |
 | `Pretend to fail` | Fails the way `claude` does when nobody has signed in to it |
+| `Take your time` | Thinks for five seconds first, so that something else can happen meanwhile |
 | `Use http://… on Monday.` | Plans a dinner from that page, as if Claude had found it |
 | `Leftovers on Tuesday` | Makes it a stew for two with ingredients, and what is left of it Tuesday's lunch |
 
@@ -322,12 +323,12 @@ Failing is one line of the script:
 case "$2" in *"Pretend to fail"*) echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'; exit 1 ;; esac
 ```
 
-When you need another answer, add a line like it. This one gives you time to look at the progress window:
+When you need another answer, add a line like it. This one gives you a minute to look at the progress window:
 
 ```diff
  case "$2" in *"Pretend to fail"*) echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'; exit 1 ;; esac
-+# "Take your time" leaves the progress on screen for a while.
-+case "$2" in *"Take your time"*) sleep 15 ;; esac
++# "Take a minute" leaves the progress on screen for that long.
++case "$2" in *"Take a minute"*) sleep 60 ;; esac
 ```
 
 ### Recipe pages

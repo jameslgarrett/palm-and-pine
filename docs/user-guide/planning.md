@@ -22,9 +22,11 @@ do that.
 
 This takes a few minutes. A panel shows what Claude is doing. You can close it, leave the page or reload, and the work
 goes on. With [notifications](household.md#notifications) on, your phone tells you when it is done. One plan at a time can be made
-for a household.
+for a household. If somebody asks for a plan or a tweak in the meantime, the app tells them that Claude is busy and keeps what
+they typed, so they can send it afterwards.
 
-If planning doesn't work, the app says so to whoever asked for it, even if they only come back later that day. Just try
+If your request doesn't get through, for example without a connection, the page says so under the button and keeps your
+instructions. If planning itself doesn't work, the app says so to whoever asked for it, even if they only come back later that day. Just try
 again. If it keeps happening, tell the person who runs Palm & Pine for you: [the reason is in the dashboard](aspire-tour.md#why-was-that-slow).
 
 **Pick Meals Myself** (`/pick`) uses recipes you already have:
@@ -86,7 +88,8 @@ found in "coconut milk". If a meal uses something and the list doesn't notice, r
   [last-minute items](groceries.md#add-something-else). **Delete Week & Start Over** leaves the week empty, also when it
   was planned more than once. Either way, recipes stay in your library.
 
-The [grocery list](groceries.md) follows every change by itself.
+The [grocery list](groceries.md) follows every change by itself. If a change can't be saved, the page says so at that day or
+under that button, and the week stays as it was.
 
 ## Review it with the family
 
