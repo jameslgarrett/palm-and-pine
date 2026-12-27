@@ -5,9 +5,20 @@
 <img src="images/recipes.jpg" width="260" alt="Recipes with search, filters and a heart on each recipe">
 
 **Recipes** (`/recipes`) holds the recipes you added and every recipe Claude has found for your household, including ones it
-looked at but didn't plan. Search by name, or filter by protein, total time (preparation plus cooking), your favorites, or the
+looked at but didn't plan. Filter by protein, total time (preparation plus cooking), your favorites, or the
 days you cooked it (**Date Cooked**). Sort by name, quickest, fewest carbs, recently
 cooked or most cooked. **Fewest Carbs** is there once a recipe [says how many it has](#nutrition-per-serving).
+
+<img src="images/recipes-by-ingredient.jpg" width="260" alt="A search for chicken onion finds the Crockpot Chicken Fajita Bowls and says With onion"> <img src="images/recipes-use-up.jpg" width="260" alt="Use Up First is on, and the Greek Salad says Uses up Cucumber">
+
+**Search by name or ingredient.** Each word has to be in the recipe's name or in one of its ingredients: "chicken onion" finds a
+chicken recipe with onion in it. When the name doesn't say why a recipe is there, it shows the ingredient, like "With onion".
+Recipes with the word in their name come first. A soup with chicken broth isn't found for "chicken", only for "chicken broth".
+
+**Use Up First** shows the recipes that use the food you [want to use up](planning.md#use-up-whats-left), and which food that is.
+The ones that use the most of it come first. The button is there while that list has something on it.
+
+Both also work where you [pick a week](planning.md#start-a-week) yourself, add a meal or swap one.
 
 Each recipe says how often you [cooked it](#what-you-cooked), and when you last did.
 

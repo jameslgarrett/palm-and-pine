@@ -4,6 +4,7 @@ import { FoodImage } from './foodImage'
 import { fmtMins, TIME_OPTIONS, totalMins } from './time'
 import { Icon } from './Icon'
 import { Chip, Note, PopUp, SearchField, Sheet } from './ui'
+import { SEARCH_RECIPES, UseUpChip, WhyFound } from './recipeSearch'
 
 // Searchable / filterable recipe picker. Calls onPick(recipeId, name) when a recipe is chosen. `first` is above the recipes.
 export function RecipePickerModal({ title, first, onPick, onClose }: {
@@ -16,6 +17,7 @@ export function RecipePickerModal({ title, first, onPick, onClose }: {
   const [protein, setProtein] = useState('')
   const [maxMinutes, setMaxMinutes] = useState(0)
   const [favsOnly, setFavsOnly] = useState(false)
+  const [useUp, setUseUp] = useState(false)
   const [proteins, setProteins] = useState<string[]>([])
   const [myFavs, setMyFavs] = useState<Set<string>>(new Set())
   const [items, setItems] = useState<RecipeSummary[]>([])
@@ -29,19 +31,19 @@ export function RecipePickerModal({ title, first, onPick, onClose }: {
   useEffect(() => {
     let ignore = false   // set when the search changes, so that a late answer doesn't replace the new one's
     const t = setTimeout(() => {
-      api.recipes({ query: q || undefined, protein: protein || undefined, maxMinutes: maxMinutes || undefined })
+      api.recipes({ query: q || undefined, protein: protein || undefined, maxMinutes: maxMinutes || undefined, useUp })
         .catch(() => [])
         .then((found) => { if (!ignore) { setItems(found); setLoaded(true) } })
     }, 200)
     return () => { ignore = true; clearTimeout(t) }
-  }, [q, protein, maxMinutes])
+  }, [q, protein, maxMinutes, useUp])
 
   const shown = favsOnly ? items.filter((r) => myFavs.has(r.id)) : items
 
   return (
     <Sheet title={title} onClose={onClose}>
       <div className="space-y-2 px-4 pb-3">
-        <SearchField label="Search recipes" value={q} onChange={setQ} autoFocus={!first} />
+        <SearchField label={SEARCH_RECIPES} value={q} onChange={setQ} autoFocus={!first} />
         <div className="flex flex-wrap gap-2">
           <PopUp label="Protein" value={protein} onChange={setProtein} active={!!protein}>
             <option value="">All Proteins</option>
@@ -51,6 +53,7 @@ export function RecipePickerModal({ title, first, onPick, onClose }: {
             {TIME_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </PopUp>
           <Chip on={favsOnly} onClick={() => setFavsOnly((v) => !v)}><Icon name="heart" filled={favsOnly} className="size-4" />Favorites</Chip>
+          <UseUpChip on={useUp} onClick={() => setUseUp((v) => !v)} />
         </div>
       </div>
 
@@ -61,7 +64,7 @@ export function RecipePickerModal({ title, first, onPick, onClose }: {
             <FoodImage recipe={r} className="h-24" emojiClass="text-4xl" />
             <div className="p-3">
               <div className="text-subhead font-semibold">{r.name}</div>
-              <div className="text-footnote text-secondary">{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}</div>
+              <div className="text-footnote text-secondary">{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}<WhyFound recipe={r} /></div>
             </div>
           </button>
         ))}

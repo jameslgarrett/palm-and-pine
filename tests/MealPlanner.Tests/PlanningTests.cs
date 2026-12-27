@@ -251,7 +251,40 @@ public sealed class PlanningTests(MealPlannerApp app)
         return await FoodAsync(client);
     }
 
-    /// <summary>Like "Cabbage (half): Soup on 2026-12-28", or "free" without a meal.</summary>
+    [Fact]
+    public async Task Recipes_are_found_by_what_goes_into_them_and_by_the_food_to_use_up()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        await AddAsync("Leek Soup", "Leeks", "Vegetable broth", "Cream");
+        await AddAsync("Fried Fish", "Trout", "Fresh spinach, chopped", "Butter");
+        await AddAsync("Spinach Pie", "Spinach", "Leeks", "Eggs");
+        await AddAsync("Toast", "Bread", "Butter");
+
+        // First what is called like that, then what has it inside, and why.
+        Assert.Equal(["Spinach Pie", "Fried Fish with spinach"], await FindAsync("query=spinach"));
+        Assert.Equal(["Leek Soup", "Spinach Pie with leeks"], await FindAsync("query=leek"));
+        Assert.Equal(["Fried Fish with butter"], await FindAsync("query=fish%20butter"));
+        Assert.Empty(await FindAsync("query=leek%20trout"));
+        Assert.Empty(await FindAsync("useUp=true"));   // there is nothing to use up
+
+        await AddFoodAsync(alex, ("Leeks", "3"), ("Spinach", null), ("Rice", "1 cup"));
+
+        Assert.Equal(["Spinach Pie uses up Leeks, Spinach", "Fried Fish uses up Spinach", "Leek Soup uses up Leeks"], await FindAsync("useUp=true"));
+        Assert.Equal(["Leek Soup with cream uses up Leeks"], await FindAsync("useUp=true&query=cream"));
+
+        await using var claude = await McpTests.ConnectAsync(app, alex);
+        var told = await McpTests.CallAsync(claude, "search_recipes", new() { ["query"] = "spinach" });
+        Assert.Equal(["Spinach Pie: ", "Fried Fish: spinach"], told.EnumerateArray().Select(r => $"{r.GetProperty("name").GetString()}: {string.Join(", ", r.GetProperty("matchingIngredients").EnumerateArray())}"));
+
+        Task AddAsync(string name, params string[] ingredients) =>
+            RecipeEditingTests.AddAsync(alex, new(name) { Ingredients = [.. ingredients.Select(i => new RecipeEditingTests.Ingredient(i, "1", "Produce"))], Steps = [new("Cook it.")] });
+
+        async Task<string[]> FindAsync(string search) => [.. (await alex.GetFromJsonAsync<JsonElement>($"/api/recipes?{search}", Ct)).EnumerateArray()
+            .Select(r => r.GetProperty("name").GetString() + Words(" with ", r.GetProperty("with")) + Words(" uses up ", r.GetProperty("usesUp")))];
+        static string Words(string before, JsonElement names) => names.GetArrayLength() == 0 ? "" : before + string.Join(", ", names.EnumerateArray());
+    }
+
     /// <summary>The page for changing a day by hand: where a meal can go, what goes along, and one more meal.</summary>
     [Fact]
     public async Task A_dinner_moves_with_its_leftovers_and_the_grocery_list_follows()
@@ -306,6 +339,7 @@ public sealed class PlanningTests(MealPlannerApp app)
         (await client.GetFromJsonAsync<JsonElement>($"/api/plans/{plan}", Ct)).GetProperty("entries").EnumerateArray()
             .Single(e => e.GetProperty("date").GetString() == $"{day:yyyy-MM-dd}" && e.GetProperty("slot").GetString() == slot).GetProperty("id").GetGuid();
 
+    /// <summary>Like "Cabbage (half): Soup on 2026-12-28", or "free" without a meal.</summary>
     private static async Task<string[]> FoodAsync(HttpClient client) => [.. (await client.GetFromJsonAsync<JsonElement>("/api/use-up", Ct)).EnumerateArray().Select(f =>
         f.GetProperty("name").GetString() + (f.GetProperty("amount").GetString() is { } amount ? $" ({amount})" : "") + ": "
         + (f.GetProperty("meal") is { ValueKind: JsonValueKind.Object } meal ? $"{meal.GetProperty("recipe").GetString()} on {meal.GetProperty("date").GetString()}" : "free"))];

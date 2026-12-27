@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using MealPlanner.Domain.Seeding;
 using Microsoft.Playwright;
 
@@ -153,13 +154,30 @@ public sealed class DrinkWebTests(MealPlannerApp app)
         var (ofAge, notes) = (page.GetByLabel("21+"), page.GetByLabel("Drink Notes"));
         var heading = page.GetByRole(AriaRole.Heading, new() { Name = "What You Drink" });
 
+        // The page asks for the profile more than once as it opens. Here it gets one answer at a time until it shows, and the rest come
+        // late. They must not undo what was changed.
+        var (late, waits) = (new ConcurrentQueue<IRoute>(), true);
+        await page.RouteAsync("**/api/me", route =>
+        {
+            if (!waits || route.Request.Method != "GET") return route.ContinueAsync();
+            late.Enqueue(route);
+            return Task.CompletedTask;
+        });
         await page.GotoAsync("/me");
+        for (var i = 0; i < 20 && !await heading.IsVisibleAsync(); i++)
+        {
+            if (late.TryDequeue(out var next)) await next.ContinueAsync();
+            await Task.WhenAny(heading.WaitForAsync(), Task.Delay(500, Ct));
+        }
         await Assertions.Expect(heading).ToBeVisibleAsync();
         await Assertions.Expect(ofAge).Not.ToBeCheckedAsync();
         await Assertions.Expect(notes).ToHaveValueAsync("");
         await Assertions.Expect(page.GetByText("The same as on your card under Family Members, where everyone in the household sees it.")).ToBeVisibleAsync();
         await ofAge.CheckAsync();
         await notes.FillAsync("  Dry whites,   no rum  ");
+        waits = false;
+        while (late.TryDequeue(out var next)) await page.RunAndWaitForResponseAsync(() => next.ContinueAsync(), answer => answer.Url.EndsWith("/api/me"));
+        await Assertions.Expect(ofAge).ToBeCheckedAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Save Profile" }).ClickAsync();
         await Assertions.Expect(page.GetByText("Saved", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(notes).ToHaveValueAsync("Dry whites, no rum");   // as it was saved

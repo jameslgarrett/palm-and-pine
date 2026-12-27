@@ -33,7 +33,8 @@ again. If it keeps happening, tell the person who runs Palm & Pine for you: [the
 2. Tap a recipe. For dinners, the next day is selected for you.
 3. Tap **Create Plan**.
 
-Filter by protein, total time, or a family member's favorites.
+Search by name or ingredient, or filter by protein, total time, a family member's favorites, or the food to
+[use up first](recipes.md#find-a-recipe).
 
 ### Repeat a week
 
@@ -60,6 +61,7 @@ like. The list belongs to the household and stays until the food is used:
   some other way.
 - **The grocery list says what you have:** "You have half at home". The item stays on the list, because only you can tell
   whether that is enough. If it is, [check it off](groceries.md#check-off-and-order).
+- **Find Recipes With This Food** shows [your recipes that use it](recipes.md#find-a-recipe).
 
 The app goes by the name. "Chicken thighs" is found in a recipe with "boneless skinless chicken thighs", but "Milk" isn't
 found in "coconut milk". If a meal uses something and the list doesn't notice, remove the item yourself.

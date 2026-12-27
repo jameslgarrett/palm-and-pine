@@ -27,11 +27,14 @@ export default function UserProfile() {
   const [err, setErr] = useState('')
 
   useEffect(() => {
+    let left = false   // an answer that comes late must not undo what somebody changed meanwhile
     api.me().then((m) => {
+      if (left) return
       setFirstName(m.firstName ?? ''); setLastName(m.lastName ?? ''); setEmail(m.email ?? '')
       setDrinks(m.drinks)
       setLoaded(true)
-    }).catch(() => setErr('Could not load your profile. Reload this page to try again.'))
+    }).catch(() => { if (!left) setErr('Could not load your profile. Reload this page to try again.') })
+    return () => { left = true }
   }, [])
 
   const initials = ((firstName[0] ?? '') + (lastName[0] ?? '') || (auth.email ?? '?').slice(0, 2)).toUpperCase()

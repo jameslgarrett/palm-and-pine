@@ -16,7 +16,8 @@ public static class PlanningPrompts
         2. get_meeting_nights for the target week — those nights need easy crockpot or <=20-minute dinners.
         3. get_dinner_guests for the target week — those dinners are for more people, and must suit the guests too.
         4. get_recent_meals — avoid repeating anything from the last few weeks.
-        5. get_food_to_use_up — start with what has no meal yet, on the earliest days it fits.
+        5. get_food_to_use_up — start with what has no meal yet, on the earliest days it fits. search_recipes
+           finds the saved recipes that have it as an ingredient.
         6. Plan DINNERS, and also LUNCHES (usually leftovers) and BREAKFASTS if the profile includes them. Without a
            profile, plan dinners and lunches only.
         7. Call search_recipes with favorites = true, and plan one or two of the family's favorites that they didn't just have, on

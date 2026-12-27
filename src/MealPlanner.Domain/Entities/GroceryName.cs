@@ -25,7 +25,7 @@ public static partial class GroceryName
         "frozen", "canned", "dried", "white", "red", "green", "yellow",
     ];
 
-    private static string Singular(string w)
+    internal static string Singular(string w)
     {
         if (w.EndsWith("ies") && w.Length > 4) return w[..^3] + "y";   // berries -> berry
         if (w.EndsWith("oes") && w.Length > 4) return w[..^2];          // tomatoes -> tomato

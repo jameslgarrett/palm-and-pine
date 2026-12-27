@@ -84,6 +84,13 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         }
         await page.EvaluateAsync("scrollTo(0, document.body.scrollHeight)");
         await SaveAsync(page, "use-up");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Find Recipes With This Food" }).ClickAsync();
+        await page.GetByText("Uses up Cucumber").WaitForAsync();
+        await SaveAsync(page, "recipes-use-up");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Clear", Exact = true }).ClickAsync();
+        await page.GetByLabel("Search by name or ingredient").FillAsync("chicken onion");
+        await page.GetByText("With onion").WaitForAsync();
+        await SaveAsync(page, "recipes-by-ingredient");
         await OpenGroceriesAsync(page);
         await page.GetByText("You have half at home").EvaluateAsync("note => note.scrollIntoView({ block: 'center' })");
         await SaveAsync(page, "groceries-at-home");
