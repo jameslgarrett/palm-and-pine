@@ -35,6 +35,9 @@ public abstract record PlanRequest(DateOnly WeekStart, HouseholdProfile? Profile
 
     /// <summary>The saved recipes somebody doesn't want again, with who that is. None of them is a favorite.</summary>
     public IReadOnlyList<Favorite> NotAgain { get; init; } = [];
+
+    /// <summary>Grams of carbs in one serving, by the names of the recipes that say it. Only when the household has a goal for them.</summary>
+    public IReadOnlyDictionary<string, int> Carbs { get; init; } = new Dictionary<string, int>();
 }
 
 /// <param name="Recipe">Its name. A meal with this name uses that recipe.</param>

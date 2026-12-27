@@ -1,4 +1,4 @@
-import type { Nutrition } from './api'
+import type { Nutrition, RecipeSummary, WeekNutrition } from './api'
 
 /** The parts in the order they are shown. The app never works them out: what nobody said is missing. */
 export const NUTRITION: { key: keyof Nutrition; label: string; unit: string; max: number }[] = [
@@ -15,3 +15,11 @@ export const known = (n: Nutrition) => NUTRITION.filter(({ key }) => n[key] != n
 export function nutritionText(n: Nutrition) {
   return `Per serving: ${known(n).map(({ key, label, unit }) => `${n[key]} ${unit && `${unit} `}${label.toLowerCase()}`).join(' · ')}`
 }
+
+export const grams = (n: number) => `${n}\u00a0g`
+
+/** " · 12 g carbs", after what else a recipe's line says. Nothing when nobody knows. */
+export const carbsToo = (r: RecipeSummary) => (r.nutrition?.carbs != null ? ` · ${grams(r.nutrition.carbs)}\u00a0carbs` : '')
+
+/** Whether to say something about every day of the week. In a week where no recipe says what is in it, that would only be noise. */
+export const eachDay = (week: WeekNutrition) => week.carbGoal !== null || week.days.some((d) => d.carbs.total !== null || d.calories.total !== null)

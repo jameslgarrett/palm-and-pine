@@ -9,6 +9,7 @@
 | Setting | What it does |
 | --- | --- |
 | **Low-Carb** | Plans low-carb meals |
+| **Carb Goal** | The most grams of carbs a day for one person. Claude aims for it, and [This Week](planning.md#carbs-and-calories) marks the days that are over it. Empty means no goal |
 | **Plan Lunches (Leftovers)** | Adds lunches, using leftovers where it can |
 | **Plan Breakfast** | Adds breakfasts. Off until you turn it on |
 | **Store Brand by Default** | Puts store brands on the grocery list |

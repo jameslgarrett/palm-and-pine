@@ -12,7 +12,7 @@ namespace MealPlanner.Mcp.Tools;
 [McpServerToolType]
 public static class PlanningTools
 {
-    [McpServerTool(Name = "get_profile"), Description("Get the household's planning profile: diet (low-carb), dislikes, appliances, household size (derived from member count), store-brand default, weekly sales-ad link.")]
+    [McpServerTool(Name = "get_profile"), Description("Get the household's planning profile: diet (low-carb, and carbGoal: the most grams of carbs per person that all meals of a day together should have, if they set one), dislikes, appliances, household size (derived from member count), store-brand default, weekly sales-ad link.")]
     public static async Task<object> GetProfile(AppDbContext db)
     {
         var p = await db.Profiles.AsNoTracking().FirstOrDefaultAsync();
@@ -25,6 +25,7 @@ public static class PlanningTools
             exists = true,
             householdSize = memberCount,
             p.LowCarb,
+            p.CarbGoal,
             p.IncludeBreakfast,
             p.IncludeLunch,
             p.StoreBrandByDefault,
@@ -98,7 +99,7 @@ public static class PlanningTools
             .Select(n => new { id = n.Id, n.RawCapture, captured = n.CreatedAt })
             .ToListAsync();
 
-    [McpServerTool(Name = "review_meal_plan"), Description("Review the weekly MEAL PLAN for a week: the planned meals per day/slot plus any household suggestions (proposed swaps). Each meal has its recipeId, for get_recipe. Use this for the 'review the plan' step — separate from the grocery list.")]
+    [McpServerTool(Name = "review_meal_plan"), Description("Review the weekly MEAL PLAN for a week: the planned meals per day/slot plus any household suggestions (proposed swaps). Each meal has its recipeId, for get_recipe. perPersonADay adds up what one serving of each of a day's meals has. Use this for the 'review the plan' step — separate from the grocery list.")]
     public static async Task<object> ReviewMealPlan(AppDbContext db,
         [Description("ISO date (yyyy-MM-dd) of the week start")] string weekStart)
     {
@@ -122,11 +123,18 @@ public static class PlanningTools
                 .OrderBy(e => e.Date).ThenBy(e => e.Slot.DayOrder())
                 .Select(e => new { date = e.Date.ToString("yyyy-MM-dd"), slot = e.Slot.ToString(), recipe = e.Recipe!.Name, recipeId = e.RecipeId, e.IsEasyNight })
                 .ToList(),
+            perPersonADay = PerPersonADay(plan.Entries),
             suggestions = plan.Suggestions.Where(s => s.Status != SuggestionStatus.Rejected)
                 .Select(s => new { type = s.Type.ToString(), s.Text, s.TargetEntryId, s.ProposedRecipeId })
                 .ToList(),
         };
     }
+
+    /// <summary>"notCounted" are the recipes whose nutrition nobody knows, so the day has more than the sums say.</summary>
+    internal static object PerPersonADay(IEnumerable<MealPlanEntry> meals) => DayNutrition.Of(meals).Select(day => new
+    {
+        date = day.Date.ToString("yyyy-MM-dd"), carbs = day.Carbs.Total, carbsNotCounted = day.Carbs.Missing, calories = day.Calories.Total, caloriesNotCounted = day.Calories.Missing,
+    }).ToList();
 
     [McpServerTool(Name = "review_grocery_list"), Description("Review the weekly GROCERY LIST for a plan: the built shopping list grouped by store, then by department in the order the household walks through that store. \"aisle\" is where the household found an item in that store. \"removed\" is what somebody took off the list. Use this for the 'review the list' step — separate from the meal plan. It is as it was when somebody last opened it in the app, so call build_shopping_list first if none exists or if the plan has changed since.")]
     public static async Task<object> ReviewGroceryList(AppDbContext db, [Description("Meal plan id (GUID)")] Guid planId)

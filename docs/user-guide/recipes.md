@@ -75,6 +75,7 @@ shows them above the ingredients. They are also on the printed recipe and in its
 - **Some sites send programs an empty page.** Then the app finds nothing there, though you see the numbers in your browser.
 - **For recipes you already have,** tap **Fill In Missing Details** on **Recipes**. Recipes in a new plan get theirs by themselves.
   What you typed in stays, and what you cleared stays away.
+- **This Week adds them up** for each day. See [carbs and calories for the week](planning.md#carbs-and-calories).
 
 ## Use your own photo
 

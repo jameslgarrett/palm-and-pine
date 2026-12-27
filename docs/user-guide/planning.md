@@ -114,6 +114,22 @@ mayonnaise for someone who can't have eggs.
 what is in a jar, and it says nothing about restrictions like "low sodium", which the names don't show. If it couldn't check at
 all, for example without a connection, the page says so.
 
+### Carbs and calories
+
+<img src="images/carbs-per-day.jpg" width="260" alt="Tuesday in This Week with a pizza for dinner and burrito bowls for lunch: 102 g carbs, 1,260 calories, 42 g over your goal for a day">
+
+Under each day, **This Week** says how many carbs and calories the planned meals have for one person: one serving of each. Above the
+days is what an average day comes to. The numbers are the ones that [the recipes say](recipes.md#nutrition-per-serving).
+
+- **Set a goal.** **Carb Goal** under [**Household**](household.md) is the most grams of carbs for one day. Claude aims for it when it plans
+  or tweaks a week, and knows the carbs of the recipes you have. A day over the goal is marked. You can still plan it.
+- **The app never guesses.** When a recipe doesn't say what it has, the day says **At least** and names that recipe under **Not known**.
+  Such a day doesn't count for the average. You can type the numbers in, in the recipe's form.
+- **It only knows the planned meals,** not snacks and drinks.
+
+When you choose or swap a meal, each recipe shows its carbs too. As long as no recipe of a week says anything and you have no goal,
+nothing is shown.
+
 ## Say how it was
 
 <img src="images/how-was-it.jpg" width="260" alt="Last week's Lentil Stew in This Week, with How was it? under it and Again chosen"> <img src="images/opinions.jpg" width="260" alt="The recipe of the Lentil Stew: under How Was It?, Alex chose Again and Robin chose Fine">

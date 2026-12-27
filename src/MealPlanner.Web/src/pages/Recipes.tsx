@@ -4,6 +4,7 @@ import { api, type EnrichResult } from '../api'
 import { FoodImage } from '../foodImage'
 import { fmtMins, TIME_OPTIONS, totalMins } from '../time'
 import { WhatTheySaid } from '../HowWasIt'
+import { carbsToo } from '../nutrition'
 import { Icon } from '../Icon'
 import { Chip, NoConnection, Note, Page, PopUp, SearchField } from '../ui'
 import { hostOf } from '../hostOf'
@@ -143,7 +144,7 @@ export default function Recipes() {
                 <FoodImage recipe={r} className="h-36" emojiClass="text-6xl" />
                 <div className="space-y-0.5 p-3 text-footnote text-secondary">
                   <div className="text-body font-semibold text-label">{r.name}</div>
-                  <div>{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}{r.nutrition?.carbs != null ? ` · ${r.nutrition.carbs}\u00a0g\u00a0carbs` : ''}</div>
+                  <div>{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}{carbsToo(r)}</div>
                   <WhyFound recipe={r} />
                   <div>{r.lastCooked ? `Cooked ${r.timesCooked}× · last ${parseIso(r.lastCooked).toLocaleDateString()}` : 'Not cooked yet'}</div>
                   {r.sourceUrl && <div className="truncate">{hostOf(r.sourceUrl)}</div>}

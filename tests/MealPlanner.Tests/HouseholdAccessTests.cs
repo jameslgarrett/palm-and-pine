@@ -287,6 +287,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("GET", "/api/stores", null),
         ("GET", $"/api/recipes/{d.Recipe}/pairings", null),
         ("GET", $"/api/plans/{d.Plan}", null),
+        ("GET", $"/api/plans/{d.Plan}/nutrition", null),
         ("GET", $"/api/plans/{d.Plan}/pdf", null),
         ("GET", $"/api/plans/{d.Plan}/menu-pdf", null),
         ("GET", $"/api/plans/{d.Plan}/shopping-list?rebuild=true", null),

@@ -93,7 +93,7 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
   or delete it, and give it a photo of your own, in its form or through Claude. The server only opens public web addresses,
   also after redirects.
 - **Nutrition per serving** — calories, carbs, fiber, protein and fat, when the recipe's page says them (schema.org) or somebody
-  types them in. Never estimated.
+  types them in. Never estimated. **This Week** adds them up per day, next to the household's carb goal.
 - **Leftovers** are plan *entries* that reuse a dinner's recipe (tagged "leftovers"), never separate recipes.
 - **The right amount** — each dinner is cooked and bought for the people who are home that day and for its leftovers. The
   grocery list and the cooking screen use the same number.

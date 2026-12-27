@@ -87,6 +87,25 @@ public sealed class WeekPlannerTests(EmptyDatabase database) : IClassFixture<Emp
     }
 
     [Fact]
+    public async Task With_a_carb_goal_it_is_told_the_carbs_of_their_recipes()
+    {
+        var mine = await database.SeedAsync(Scenario.PlannedWeek);
+        await using var db = await database.OpenAsync(mine);
+        (await db.Recipes.SingleAsync(r => r.Name == "Seeded Bean Chili", Ct)).Nutrition = new(Calories: 410, Carbs: 38);
+        (await db.Recipes.SingleAsync(r => r.Name == "Seeded Lemon Chicken", Ct)).Nutrition = new(Calories: 380);
+        await db.SaveChangesAsync(Ct);
+        var writer = new PretendWriter(_ => new([]));
+
+        await Planner(db, writer).GenerateDraftAsync(await HouseholdAsync(db), mine.WeekStart.AddDays(7), null, ct: Ct);
+        Assert.Empty(writer.Asked!.Carbs);   // nobody asked for it
+
+        (await db.Profiles.SingleAsync(Ct)).CarbGoal = 60;
+        await db.SaveChangesAsync(Ct);
+        await Planner(db, writer).GenerateDraftAsync(await HouseholdAsync(db), mine.WeekStart.AddDays(7), null, ct: Ct);
+        Assert.Equal(new() { ["Seeded Bean Chili"] = 38 }, writer.Asked.Carbs.ToDictionary());
+    }
+
+    [Fact]
     public async Task What_somebody_doesnt_want_again_is_not_offered()
     {
         var mine = await database.SeedAsync(Scenario.PlannedWeek);

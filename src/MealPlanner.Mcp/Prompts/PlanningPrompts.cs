@@ -12,7 +12,7 @@ public static class PlanningPrompts
         """
         You are planning next week's meals for this household. Use the MCP tools in this order:
 
-        1. get_profile — diet (low-carb or not), dislikes, household size, appliances, store-brand preference.
+        1. get_profile — diet (low-carb or not, and the most carbs a day if there is a carbGoal), dislikes, household size, appliances, store-brand preference.
         2. get_meeting_nights for the target week — those nights need easy crockpot or <=20-minute dinners.
         3. get_dinner_guests for the target week — those dinners are for more people, and must suit the guests too.
         4. get_recent_meals — avoid repeating anything from the last few weeks.
@@ -25,6 +25,7 @@ public static class PlanningPrompts
            to save it (ingredients with categories + steps + servings + source URL) so it's instant next time. Don't plan a
            recipe on a day when somebody in its notAgain is home, nor anything very much like it.
         8. Call save_plan with the week's entries (mark easy nights, and leftovers with the recipe of their dinner).
+           perPersonADay in the answer adds up the carbs of each day. If a day is over the carbGoal, offer another meal for it.
         9. Tell the user the plan is saved as a Draft and will go to household review.
 
         Keep it realistic: the diet in the profile, simple weeknight cooking, crockpot/microwave on meeting nights.

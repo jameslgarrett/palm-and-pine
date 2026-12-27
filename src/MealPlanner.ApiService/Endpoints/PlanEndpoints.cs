@@ -5,6 +5,7 @@ using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService.Shopping;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
+using MealPlanner.Domain.Meals;
 using MealPlanner.Domain.Seeding;
 using MealPlanner.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -73,6 +74,18 @@ public static class PlanEndpoints
                 ? Results.Ok(p) : Results.NotFound());
 
         // Printable weekly meal plan (PDF). Server sets the download filename via Content-Disposition.
+        // What the meals of each day come to for one person, with the household's goal.
+        api.MapGet("/plans/{id:guid}/nutrition", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, Guid id, CancellationToken ct) =>
+        {
+            if (!await db.MealPlans.AnyAsync(p => p.Id == id, ct)) return Results.NotFound();
+            var days = DayNutrition.Of(await db.MealPlanEntries.AsNoTracking().Include(e => e.Recipe).Where(e => e.MealPlanId == id).ToListAsync(ct));
+            return Results.Ok(new
+            {
+                carbGoal = await db.Profiles.Select(p => p.CarbGoal).FirstOrDefaultAsync(ct), days,
+                averageCalories = DayNutrition.Average(days, d => d.Calories), averageCarbs = DayNutrition.Average(days, d => d.Carbs),
+            });
+        });
+
         api.MapGet("/plans/{id:guid}/pdf", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, Guid id) =>
             await db.MealPlans.AsNoTracking().Include(p => p.Entries).ThenInclude(e => e.Recipe)
                 .FirstOrDefaultAsync(p => p.Id == id) is { } plan
