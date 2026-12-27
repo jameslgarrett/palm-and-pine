@@ -600,9 +600,10 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.WaitForTimeoutAsync(3000);
         await Save("dashboard-metrics");
 
+        // The rows come in any order, and with less room than this the menu of one in the middle opens half outside the window.
+        await page.SetViewportSizeAsync(1280, 860);
         await page.GotoAsync("/");
-        await page.GetByLabel("Actions for apiservice").ClickAsync();
-        await Visible(page.GetByRole(AriaRole.Menuitem, new() { Name = "Reset a Password" })).ClickAsync();
+        await ChooseAsync(page, "Reset a Password", "Makes a link");
         await page.Locator("fluent-text-input[required]").ClickAsync();
         await page.Keyboard.TypeAsync("admin@home.local");
         await page.WaitForTimeoutAsync(1000);
@@ -610,13 +611,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).Last.ClickAsync();   // the first one is in the message at the bottom
 
         // Last, because the dashboard counts it as a notification on every page after this.
-        await page.GetByLabel("Actions for apiservice").ClickAsync();
-        var seed = Visible(page.GetByRole(AriaRole.Menuitem, new() { Name = "Seed a Scenario" }));
-        await seed.HoverAsync();
-        await page.WaitForTimeoutAsync(1000);
-        await Save("dashboard-seed-menu");
-        await seed.ClickAsync();
-        await page.GetByText("Makes a new household").WaitForAsync();
+        await ChooseAsync(page, "Seed a Scenario", "Makes a new household", () => Save("dashboard-seed-menu"));
         await page.WaitForTimeoutAsync(1000);
         await Save("dashboard-seed");
         await page.GetByRole(AriaRole.Button, new() { Name = "Seed a Scenario" }).Last.ClickAsync();
@@ -628,6 +623,37 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.WaitForTimeoutAsync(1000);
         await Save("dashboard-seed-response");
         await CaptureSeededAsync(browser, seeded);
+    }
+
+    /// <summary>
+    /// Chooses a command of the API in the dashboard, and waits until the dashboard asks for what the command needs. Now and then
+    /// the dashboard doesn't ask, so then it is chosen again.
+    /// </summary>
+    private static async Task ChooseAsync(IPage page, string command, string question, Func<Task>? whileItIsPointedAt = null)
+    {
+        var dialog = page.Locator("fluent-dialog").GetByText(question).First;
+        for (var tries = 1; ; tries++)
+        {
+            if (!await dialog.IsVisibleAsync())   // after loading the page again it may be there by itself
+            {
+                await page.GetByLabel("Actions for apiservice").ClickAsync();
+                var item = Visible(page.GetByRole(AriaRole.Menuitem, new() { Name = command }));
+                await item.HoverAsync();
+                await page.WaitForTimeoutAsync(1000);
+                if (whileItIsPointedAt is not null) await whileItIsPointedAt();
+                await item.ClickAsync();
+            }
+            try
+            {
+                await dialog.WaitForAsync(new() { Timeout = 10_000 });
+                return;
+            }
+            catch (TimeoutException) when (tries < 3)
+            {
+                await page.GotoAsync("/");
+                await page.WaitForTimeoutAsync(2000);
+            }
+        }
     }
 
     /// <summary>What the person in the dashboard's answer sees, and a week that becomes final.</summary>
