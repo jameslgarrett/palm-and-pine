@@ -3,6 +3,7 @@ import { did } from '../analytics'
 import { api, setActiveTenant, type Invitation } from '../api'
 import { useAuth } from '../useAuth'
 import { Segmented } from '../ui'
+import { useTitle } from '../useTitle'
 import { SignInForm } from './Login'
 
 /** Where an invitation link leads: sign in or make an account, see what the invitation is for, and join. */
@@ -90,6 +91,7 @@ function OpenInvitation() {
 
 /** A page for someone who followed a link, and may have no account: one column under the app's picture. */
 export function Screen({ title, children }: { title: string; children: ReactNode }) {
+  useTitle(title)
   return (
     <main className="flex min-h-svh items-center justify-center p-5">
       <div className="w-full max-w-sm space-y-6 short:space-y-3">

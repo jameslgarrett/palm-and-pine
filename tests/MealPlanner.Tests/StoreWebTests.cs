@@ -61,17 +61,17 @@ public sealed class StoreWebTests(MealPlannerApp app)
         await page.GotoAsync("/stores");
         await page.GetByText("Order of Departments").ClickAsync();
         var walk = page.GetByRole(AriaRole.List, new() { Name = "Departments at Walmart" }).GetByRole(AriaRole.Listitem);
-        await Assertions.Expect(walk).ToHaveTextAsync(["1Produce", "2Bread & Bakery", "3Meat & Deli", "4Pantry", "5Spices & Seasonings", "6Snacks", "7Beverages", "8Household", "9Other", "10Refrigerated", "11Frozen"]);
+        await Assertions.Expect(walk).ToHaveTextAsync(["1 Produce", "2 Bread & Bakery", "3 Meat & Deli", "4 Pantry", "5 Spices & Seasonings", "6 Snacks", "7 Beverages", "8 Household", "9 Other", "10 Refrigerated", "11 Frozen"]);
 
         // From the end to the start with two taps, and one from the start to the middle.
-        await page.GetByRole(AriaRole.Button, new() { Name = "Move Refrigerated", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "10 Refrigerated: move it", Exact = true }).ClickAsync();
         await Assertions.Expect(page.GetByText("Now tap the place where Refrigerated should be.")).ToBeVisibleAsync();
         await walk.Nth(4).EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
         await Browser.SaveStepAsync(page, "departments-1-moving");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Put Refrigerated at number 1, where Produce is" }).ClickAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Move Produce", Exact = true }).ClickAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Put Produce at number 4, where Meat & Deli is" }).ClickAsync();
-        await Assertions.Expect(walk).ToHaveTextAsync(["1Refrigerated", "2Bread & Bakery", "3Meat & Deli", "4Produce", "5Pantry", "6Spices & Seasonings", "7Snacks", "8Beverages", "9Household", "10Other", "11Frozen"]);
+        await page.GetByRole(AriaRole.Button, new() { Name = "1 Produce: put Refrigerated here", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "2 Produce: move it", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "4 Meat & Deli: put Produce here", Exact = true }).ClickAsync();
+        await Assertions.Expect(walk).ToHaveTextAsync(["1 Refrigerated", "2 Bread & Bakery", "3 Meat & Deli", "4 Produce", "5 Pantry", "6 Spices & Seasonings", "7 Snacks", "8 Beverages", "9 Household", "10 Other", "11 Frozen"]);
         await page.GetByRole(AriaRole.Button, new() { Name = "Save Stores" }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Status)).ToContainTextAsync("Saved");
         await Browser.SaveWholePageAsync(page, "departments-2-saved");
@@ -83,7 +83,7 @@ public sealed class StoreWebTests(MealPlannerApp app)
         await page.GotoAsync("/stores");
         await page.GetByText("Order of Departments").ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Use the Usual Order" }).ClickAsync();
-        await Assertions.Expect(walk.First).ToHaveTextAsync("1Produce");
+        await Assertions.Expect(walk.First).ToHaveTextAsync("1 Produce");
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Use the Usual Order" })).ToHaveCountAsync(0);
     }
 

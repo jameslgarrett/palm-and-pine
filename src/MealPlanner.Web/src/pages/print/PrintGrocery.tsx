@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { partsOf } from '../../aisles'
 import { api, type Plan, type ShoppingList } from '../../api'
+import { Paper, PaperNote } from './Paper'
 import { useAutoPrint } from './printUtils'
 
 const Box = () => <span className="inline-block w-4 h-4 border-2 border-stone-500 rounded-[3px] mr-2 align-text-bottom shrink-0" />
@@ -32,13 +33,12 @@ export default function PrintGrocery() {
 
   useAutoPrint(!!plan && !!list && !error)
 
-  if (error) return <div data-paper className="p-8 text-stone-600">{error}</div>
-  if (!plan || !list) return <div data-paper className="p-8 text-stone-400">Preparing print view…</div>
+  if (error || !plan || !list) return <PaperNote title="Grocery List">{error || 'Preparing print view…'}</PaperNote>
 
   const have = list.grouped.flatMap((s) => s.categories.flatMap((c) => c.items.filter((i) => i.alreadyHave).map((i) => i.name)))
 
   return (
-    <div data-paper className="mx-auto max-w-3xl p-8 text-stone-900 print:p-0">
+    <Paper title="Grocery List">
       <header className="mb-4">
         <h1 className="text-3xl font-bold">Grocery List</h1>
         <div className="text-stone-500">Week of {plan.weekStart}</div>
@@ -60,7 +60,7 @@ export default function PrintGrocery() {
                         <Box />
                         <span>
                           {it.name}{it.amount ? <span className="text-stone-500"> · {it.amount}</span> : null}
-                          {!it.storeBrand && <span className="text-[10px] text-stone-400"> (name-brand)</span>}
+                          {!it.storeBrand && <span className="text-[10px] text-stone-500"> (name-brand)</span>}
                           {it.atHome && <span className="text-stone-500"> ({it.atHome} at home)</span>}
                         </span>
                       </li>
@@ -74,10 +74,10 @@ export default function PrintGrocery() {
       </div>
 
       {have.length > 0 && (
-        <div className="mt-4 pt-3 border-t border-stone-200 text-sm text-stone-400">
+        <div className="mt-4 pt-3 border-t border-stone-200 text-sm text-stone-500">
           <span className="font-medium">Already have (skip):</span> {have.join(', ')}
         </div>
       )}
-    </div>
+    </Paper>
   )
 }

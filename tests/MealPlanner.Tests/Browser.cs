@@ -57,18 +57,24 @@ public static class Browser
         Assert.InRange(box!.Y + box.Height, 0, bar!.Y);
     }
 
-    /// <summary>Saves a picture of a test step to tmp/screenshots/tests, where CLAUDE.md asks for them.</summary>
-    public static async Task SaveStepAsync(IPage page, string name) =>
+    /// <summary>Saves a picture of a test step to tmp/screenshots/tests, where CLAUDE.md asks for them, and checks that everybody can use the page.</summary>
+    public static async Task SaveStepAsync(IPage page, string name)
+    {
         await page.ScreenshotAsync(new() { Path = Path.Combine(RepositoryRoot, "tmp", "screenshots", "tests", $"{name}.png") });
+        await Accessibility.CheckAsync(page, name);
+    }
 
     /// <summary>The same, of everything on the page, also what has to be scrolled to.</summary>
-    public static async Task SaveWholePageAsync(IPage page, string name) =>
+    public static async Task SaveWholePageAsync(IPage page, string name)
+    {
         await page.ScreenshotAsync(new()
         {
             Path = Path.Combine(RepositoryRoot, "tmp", "screenshots", "tests", $"{name}.png"),
             FullPage = true,
             Style = "nav[aria-label='Main'] { visibility: hidden }",   // it would lie across the middle of the picture
         });
+        await Accessibility.CheckAsync(page, name);
+    }
 
     public static string RepositoryRoot { get; } = FindRepositoryRoot();
 

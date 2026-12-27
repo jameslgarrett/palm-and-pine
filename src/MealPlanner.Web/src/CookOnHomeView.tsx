@@ -22,7 +22,7 @@ export function CookOnHomeView({ recipeId, name }: { recipeId: string; name: str
       <div className="space-y-3 pb-4 text-subhead text-secondary">
         {failed && <p role="alert" className="text-red">Could not load the kitchen link.</p>}
         {link && !link.token && (
-          <p>First, turn on the kitchen link in <Link to="/settings" className="text-tint underline">Household settings</Link>.</p>
+          <p>First, turn on the kitchen link in <Link to="/settings" className="link">Household settings</Link>.</p>
         )}
         {link?.token && (
           <>

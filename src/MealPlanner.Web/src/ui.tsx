@@ -1,11 +1,13 @@
-import { useEffect, type ReactNode } from 'react'
+import { useCallback, useId, useState, type ReactNode } from 'react'
 import { Icon } from './Icon'
 import ProfileMenu, { AccountNotice } from './pages/ProfileMenu'
+import { useTitle } from './useTitle'
 
 // Shared building blocks, modeled on standard iOS controls. Colors and materials are in index.css.
 
 /** A screen: large title, optional actions, and the account button. */
 export function Page({ title, subtitle, actions, children }: { title: string; subtitle?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+  useTitle(title)
   return (
     <div className="space-y-5 pt-4 wide:pt-20 short:space-y-3 short:pt-2">
       <header className="flex items-start justify-between gap-3">
@@ -118,27 +120,34 @@ export function Chip({ on, onClick, children }: { on: boolean; onClick: () => vo
   )
 }
 
-/** Sheet from the bottom on phones, centered on larger and on short screens. */
+/**
+ * Sheet from the bottom on phones, centered on larger and on short screens. It is the browser's own dialog: nothing behind it can be
+ * reached by Tab or a screen reader, and when it closes, the button that opened it has the focus again.
+ */
 export function Sheet({ title, onClose, closeLabel = 'Close', closeOnBackdrop = true, children }: {
   title: ReactNode; onClose: () => void; closeLabel?: string; closeOnBackdrop?: boolean; children: ReactNode
 }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  const [open, setOpen] = useState(false)
+  const titleId = useId()
+  const show = useCallback((dialog: HTMLDialogElement) => {
+    dialog.showModal()
+    setOpen(true)   // the content comes after that, because `autoFocus` works only on what can be seen
+    return () => dialog.close()
+  }, [])
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center sm:p-4 short:items-center short:p-2 print:hidden"
-      onClick={closeOnBackdrop ? onClose : undefined}>
-      <div role="dialog" aria-modal="true" aria-labelledby="sheet-title" onClick={(e) => e.stopPropagation()}
-        className="raised flex max-h-[90svh] w-full max-w-lg flex-col overflow-hidden rounded-t-[2rem] bg-canvas shadow-2xl sm:rounded-[2rem] short:overflow-y-auto short:rounded-[1.75rem]">
+    <dialog ref={show} aria-labelledby={titleId}
+      onClick={(e) => { e.stopPropagation(); if (closeOnBackdrop && e.target === e.currentTarget) onClose() }}
+      onCancel={(e) => { e.preventDefault(); onClose() }}   // Android's Back
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}
+      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-end justify-center bg-black/40 text-label backdrop:bg-transparent open:flex sm:items-center sm:p-4 short:items-center short:p-2 print:hidden">
+      <div className="raised flex max-h-[90svh] w-full max-w-lg flex-col overflow-hidden rounded-t-[2rem] bg-canvas shadow-2xl sm:rounded-[2rem] short:overflow-y-auto short:rounded-[1.75rem]">
         <div className="flex items-center justify-between gap-3 bg-canvas py-3 pr-3 pl-5 short:sticky short:top-0 short:z-10 short:py-1.5">
-          <h2 id="sheet-title" className="font-semibold">{title}</h2>
+          <h2 id={titleId} className="font-semibold">{title}</h2>
           <button type="button" onClick={onClose} aria-label={closeLabel} className="icon-btn bg-fill"><Icon name="x" /></button>
         </div>
-        {children}
+        {open && children}
       </div>
-    </div>
+    </dialog>
   )
 }

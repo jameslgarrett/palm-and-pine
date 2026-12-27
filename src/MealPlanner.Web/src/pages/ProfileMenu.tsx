@@ -9,7 +9,7 @@ const row = 'flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2 t
 /** Photo or initials, like a contact picture. */
 export function Avatar({ photo, initials, className = 'size-9 text-footnote' }: { photo?: string; initials: string; className?: string }) {
   return (
-    <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-b from-[#8e95a3] to-[#636975] font-semibold text-white ${className}`}>
+    <span aria-hidden className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-b from-[#8e95a3] to-[#636975] font-semibold text-white ${className}`}>
       {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : initials}
     </span>
   )
@@ -32,7 +32,7 @@ export function AccountNotice() {
   return (
     <div role="alert" className="card flex items-center justify-between gap-3 p-4 print:hidden">
       <p className="text-subhead"><span className="block font-semibold">Couldn’t Load Your Account</span>You are still signed in.
-        {hasList && <> Your <Link to="/groceries" className="text-tint">grocery list</Link> is on this device.</>}</p>
+        {hasList && <> Your <Link to="/groceries" className="link">grocery list</Link> is on this device.</>}</p>
       <button type="button" onClick={tryAgain} disabled={busy} className="btn shrink-0 bg-fill px-4 text-tint">{busy ? 'Trying…' : 'Try Again'}</button>
     </div>
   )
@@ -44,8 +44,8 @@ export default function ProfileMenu() {
   const close = () => setOpen(false)
 
   return (
-    <div className="relative print:hidden">
-      <button type="button" onClick={() => setOpen((o) => !o)} title={auth.email} aria-label="Account menu" aria-expanded={open} className="icon-btn">
+    <div className="relative print:hidden" onKeyDown={(e) => { if (e.key === 'Escape') close() }}>
+      <button type="button" onClick={() => setOpen((o) => !o)} title={auth.email} aria-label={auth.photo ? 'Account menu' : `${auth.initials} Account menu`} aria-expanded={open} className="icon-btn">
         <Avatar photo={auth.photo} initials={auth.initials} />
       </button>
 

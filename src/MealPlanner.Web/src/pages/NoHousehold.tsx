@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useAuth } from '../useAuth'
+import { useTitle } from '../useTitle'
 
 /** For a signed-in account that belongs to no household. Without one there is nothing to show, and nothing to save to. */
 export default function NoHousehold() {
   const { email, retry, signOut } = useAuth()
   const [busy, setBusy] = useState(false)
+  useTitle('You’re Not in a Household')
 
   async function checkAgain() {
     setBusy(true)

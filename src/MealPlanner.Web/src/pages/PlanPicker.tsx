@@ -77,9 +77,9 @@ export default function PlanPicker() {
             const has = SLOTS.some((s) => chosen[`${d}|${s}`])
             const on = activeDay === d
             return (
-              <button key={d} type="button" onClick={() => setActiveDay(d)} aria-pressed={on} aria-label={`${DOW[i]}${has ? ', has a meal' : ''}`}
+              <button key={d} type="button" onClick={() => setActiveDay(d)} aria-pressed={on} aria-label={`${DOW[i]} ${parseIso(d).getDate()}${has ? ', has a meal' : ''}`}
                 className={`flex min-h-14 flex-col items-center justify-center rounded-2xl ${on ? 'bg-tint-fill text-white' : 'bg-card'}`}>
-                <span className="text-footnote font-medium">{DOW[i]}</span>
+                <span className="text-footnote font-medium">{DOW[i]}</span>{' '}
                 <span className="font-semibold">{parseIso(d).getDate()}</span>
                 <span className={`size-1.5 rounded-full ${has ? (on ? 'bg-white' : 'bg-tint-fill') : ''}`} />
               </button>

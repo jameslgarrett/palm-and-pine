@@ -16,11 +16,12 @@ import { Icon } from '../Icon'
 import { nutritionText } from '../nutrition'
 import { PerServing } from '../PerServing'
 import { ifRefused } from '../offline'
-import { Group, NoConnection, Note, Page, Segmented } from '../ui'
+import { Group, NoConnection, Note, Page, Placeholder, Segmented } from '../ui'
+import { useTitle } from '../useTitle'
 import { zoneLabel } from '../zones'
 import { hostOf } from '../hostOf'
 
-const AMOUNTS: Record<number, string> = { 0.5: 'Half amounts', 1: 'Normal amounts', 2: 'Double amounts' }
+const AMOUNTS: Record<number, string> = { 0.5: 'half amounts', 1: 'normal amounts', 2: 'double amounts' }
 
 export default function CookMode() {
   const { id } = useParams()
@@ -35,6 +36,7 @@ export default function CookMode() {
   const [chosenScale, setScale] = useState<number | null>(null)
   const [jsonLd, setJsonLd] = useState('')
   const { timers, start, stop } = useTimers()
+  useTitle(r?.name ?? 'Recipe')
 
   useEffect(() => {
     if (!id) return
@@ -51,7 +53,8 @@ export default function CookMode() {
       <NoConnection onTryAgain={() => { setProblem(null); setTries((n) => n + 1) }}>Without one, only your grocery list works.</NoConnection>
     </Page>
   )
-  if (!r) return <Note>{problem ? 'This recipe could not be opened. It may have been deleted.' : 'Loading…'}</Note>
+  if (problem) return <Placeholder title="Recipe">This recipe could not be opened. It may have been deleted.</Placeholder>
+  if (!r) return <Note>Loading…</Note>
 
   const steps = [...r.steps].sort((a, b) => a.order - b.order)
   const byCategory = r.ingredients.reduce<Record<string, Ingredient[]>>((acc, i) => {
@@ -171,7 +174,7 @@ export default function CookMode() {
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-title font-bold">Ingredients</h2>
           <Segmented label="Amounts" value={scale} onChange={setScale}
-            options={scales.map((s) => ({ value: s, label: timesLabel(s), name: AMOUNTS[s] ?? `${s} times the amounts` }))} />
+            options={scales.map((s) => ({ value: s, label: timesLabel(s), name: `${timesLabel(s)}, ${AMOUNTS[s] ?? `${s} times the amounts`}` }))} />
         </div>
         {batch && <p className="text-subhead">{batch.about}.</p>}
         {batch && <NotForAtThisMeal warnings={batch.warnings} />}

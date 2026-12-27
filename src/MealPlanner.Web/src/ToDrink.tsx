@@ -110,11 +110,11 @@ function PairDrinkSheet({ recipeId, recipeName, mealId, kept, onKept, onClose }:
               {found.alcoholFreeOnly && (
                 <p>
                   Nobody at this table has <span className="font-semibold text-label">21+</span> ticked, so these are drinks without alcohol.
-                  Tick it for the adults under <Link to="/settings" className="text-tint">Household</Link> to see wine, beer and cocktails.
+                  Tick it for the adults under <Link to="/settings" className="link">Household</Link> to see wine, beer and cocktails.
                 </p>
               )}
               {found.barIsEmpty && (
-                <p>Your home bar is empty. <Link to="/bar" className="text-tint">List what you have</Link>, and the suggestions start from it.</p>
+                <p>Your home bar is empty. <Link to="/bar" className="link">List what you have</Link>, and the suggestions start from it.</p>
               )}
             </div>
             {groups.length === 0 && <p className="py-6 text-center text-secondary">{ask.seen.length > 0 ? 'Nothing else comes to mind.' : 'No suggestions this time.'}</p>}

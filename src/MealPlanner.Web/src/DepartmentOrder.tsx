@@ -30,9 +30,9 @@ export function DepartmentOrder({ store, departments, onChange }: { store: strin
           {departments.map((d, i) => (
             <li key={d}>
               <button type="button" onClick={() => tap(d)} aria-pressed={moving === d}
-                aria-label={!moving ? `Move ${zoneLabel(d)}` : moving === d ? `Leave ${zoneLabel(d)} here` : `Put ${zoneLabel(moving)} at number ${i + 1}, where ${zoneLabel(d)} is`}
+                aria-label={`${i + 1} ${zoneLabel(d)}: ${!moving ? 'move it' : moving === d ? 'leave it here' : `put ${zoneLabel(moving)} here`}`}
                 className={`flex min-h-11 w-full items-center gap-3 px-3 text-left ${moving === d ? 'bg-tint-fill font-semibold text-white' : ''}`}>
-                <span className={`w-6 text-right tabular-nums ${moving === d ? '' : 'text-secondary'}`}>{i + 1}</span>
+                <span className={`w-6 text-right tabular-nums ${moving === d ? '' : 'text-secondary'}`}>{i + 1}</span>{' '}
                 <span className="flex-1">{zoneLabel(d)}</span>
                 <Icon name="upDown" className={`size-4 ${moving === d ? '' : 'text-secondary'}`} />
               </button>

@@ -200,13 +200,13 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
             DefaultRequestHeaders = { Authorization = signedIn.DefaultRequestHeaders.Authorization },
         };
 
-    private sealed record HouseholdData(Guid Recipe, Guid Plan, Guid Entry, Guid Line, Guid Member, Guid Guest, Guid Food, Guid Bottle, Guid Pairing)
+    internal sealed record HouseholdData(Guid Recipe, Guid Plan, Guid Entry, Guid Line, Guid Member, Guid Guest, Guid Food, Guid Bottle, Guid Pairing)
     {
         public const string Week = "2033-01-03";
     }
 
     /// <summary>One of everything a household keeps, with "Private" in each name.</summary>
-    private static async Task<HouseholdData> AddDataAsync(HttpClient client)
+    internal static async Task<HouseholdData> AddDataAsync(HttpClient client)
     {
         var recipe = await RecipeEditingTests.AddAsync(client, RecipeEditingTests.Recipe("Private Stew"));
         await RecipePhotoTests.SaveAsync(client, recipe, [0xFF, 0xD8, 0xFF, 1]);
