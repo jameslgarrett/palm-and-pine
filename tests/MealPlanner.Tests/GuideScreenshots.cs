@@ -41,7 +41,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await signedOut.GetByRole(AriaRole.Heading, new() { Name = "You’re Not in a Household" }).WaitForAsync();
         await SaveAsync(signedOut, "no-household");
 
-        var page = await Browser.SignInAsync(browser, app);
+        var page = await Browser.SignInAsync(browser, app, withServiceWorker: true);   // for its notifications
         page.Dialog += (_, dialog) => _ = dialog.AcceptAsync();
 
         await page.GetByRole(AriaRole.Heading, new() { Name = "This Week" }).WaitForAsync();

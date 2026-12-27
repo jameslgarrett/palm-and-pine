@@ -103,6 +103,14 @@ signal.Becomes(PhoneSignal.Reception.Weak);   // what is asked for goes out, and
 
 Aspire goes on running all of the app meanwhile, so the other person in the test still has a connection.
 
+A [service worker](../../src/MealPlanner.Web/public/sw.js) opens the app without a signal. At the moment when it takes over a page,
+Playwright misses some of that page's requests, so an answer that a test holds back or blocks could arrive after all. Tests run
+without it, except those that are about it:
+
+```csharp
+var page = await Browser.SignInAsync(browser, app, email, password, withServiceWorker: true);
+```
+
 ## What is covered
 
 These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations and database queries have quicker ones in

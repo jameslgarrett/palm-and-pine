@@ -261,6 +261,26 @@ public sealed class WebTests(MealPlannerApp app)
         Assert.Equal("demo", await StoredAsync(page, "activeTenant"));
     }
 
+    /// <summary>With it, what a test blocks could get through now and then. See Browser.NewPageAsync.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_service_worker_only_runs_in_tests_that_ask_for_it(bool asked)
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, withServiceWorker: asked);
+
+        var runs = await page.EvaluateAsync<bool>("""
+            asked => Promise.race([
+              navigator.serviceWorker.ready.then(() => true),
+              new Promise((resolve) => setTimeout(() => resolve(false), asked ? 20_000 : 2_000)),
+            ])
+            """, asked);
+
+        Assert.Equal(asked, runs);
+    }
+
     [Theory]
     [InlineData(null)] // no connection
     [InlineData(503)]
