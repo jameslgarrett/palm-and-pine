@@ -208,6 +208,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await CaptureDrinksAsync(page);
         await CaptureStoresAsync(page);
         await CaptureRegularItemsAsync(page);
+        await CaptureSpendingAsync(page);
 
         await OpenAsync(page, "/me", "Your Profile");
         await Assertions.Expect(page.GetByLabel("Likes", new() { Exact = true })).ToHaveValueAsync("Salmon, Thai food");   // what the card under Family Members says
@@ -256,6 +257,21 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
             await sheet.WaitForAsync(new() { State = WaitForSelectorState.Detached });
             await Assertions.Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("", new() { Timeout = 10_000 });
         }
+    }
+
+    /// <summary>Half a year of made-up purchases, the latest ones this month.</summary>
+    private async Task CaptureSpendingAsync(IPage page)
+    {
+        using var demo = await app.SignInAsync("demo");
+        var today = await SpendingTests.TodayAsync(demo);
+        var month = new DateOnly(today.Year, today.Month, 1);
+        (string Store, decimal[] Paid)[] stores = [("Walmart", [184.35m, 412.80m, 398.15m, 441.60m, 376.25m, 405.10m]), ("Sam's Club", [0, 96.40m, 131.75m, 0, 118.20m, 87.95m]), ("Farm Stand", [22.50m, 41, 38.75m, 52.25m, 0, 0])];
+        foreach (var (store, paid) in stores)
+            for (var back = 0; back < paid.Length; back++)
+                if (paid[back] > 0) await SpendingTests.AddAsync(demo, store, paid[back], month.AddMonths(-back));
+        await OpenAsync(page, "/spending", "What You Spend");
+        await page.GetByRole(AriaRole.Group, new() { Name = "Spending by month" }).WaitForAsync();
+        await SaveAsync(page, "spending");
     }
 
     /// <summary>They are removed at the end, so the grocery list in every other picture is only for the week's meals.</summary>

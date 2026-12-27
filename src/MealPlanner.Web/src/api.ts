@@ -297,6 +297,10 @@ export type ShoppingList = { listId: string; readAt: number; together: boolean; 
 // A store the household buys from. `categories`: what it buys there, which is everything else for the first one.
 /** `departments` are all there are, in the order the household walks past them in this store. */
 export type Store = { name: string; categories: string[]; onlyInBulk: boolean; departments: string[] }
+/** What was spent on groceries. The latest month is last. `month` is its first day, and `total` is null when nobody said what it cost. */
+export type Spending = { stores: string[]; months: SpendingMonth[] }
+export type SpendingMonth = { month: string; total: number; byStore: { store: string; total: number }[]; purchases: Purchase[] }
+export type Purchase = { id: string; date: string; store: string; total: number | null; items: number }
 /** What the household buys again and again. `nextWeek` is the Monday of the next week whose list has it. */
 export type RegularItem = { id: string; name: string; amount: string | null; store: string | null; everyWeeks: number; nextWeek: string }
 export type OrderDecision = { itemName: string; store: string; choseStoreBrand: boolean; price?: number | null; reason: string }
@@ -455,6 +459,10 @@ export const api = {
   saveRegularItem: async ({ id, ...item }: RegularItem) => explained<void>(await send(`/api/regular-items/${id}`,
     { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) })),
   removeRegularItem: (id: string) => http(`/regular-items/${id}`, { method: 'DELETE' }),
+  spending: () => http<Spending>('/spending'),
+  addPurchase: async (purchase: { store: string; total: number; date: string }) => explained<void>(await send('/api/spending',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(purchase) })),
+  removePurchase: (id: string) => http(`/spending/${id}`, { method: 'DELETE' }),
   addToBar: async (text: string) => explained<{ added: number; alreadyThere: number }>(await send('/api/bar',
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })),
   moveBarItem: (id: string, shelf: BarShelf) => http(`/bar/${id}`, { method: 'PUT', body: JSON.stringify({ shelf }) }),

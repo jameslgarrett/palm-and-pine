@@ -21,7 +21,8 @@
 
 Tap **Save Settings** when you're done. If they can't be saved, for example without a connection, the page says so under the
 button and keeps what you typed. The same goes for [family members](#family-members) and their away days. Where you buy your groceries, and what you buy every week, have their own pages: see [your
-stores](groceries.md#your-stores) and [regular items](groceries.md#regular-items).
+stores](groceries.md#your-stores) and [regular items](groceries.md#regular-items). **What You Spend** next to them shows [your
+spending](groceries.md#what-you-spend) by month and store.
 
 ## Busy evenings
 

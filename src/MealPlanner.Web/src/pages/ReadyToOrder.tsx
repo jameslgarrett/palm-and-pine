@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { api, type OrderRun, type Plan, type ShoppingItem, type ShoppingList } from '../api'
 import { Spinner } from '../Spinner'
 import { daysUntil, weekRange } from '../dates'
@@ -186,6 +186,7 @@ export default function ReadyToOrder() {
           </ul>
         </Group>
       )}
+      <Link to="/spending" className="card flex min-h-12 items-center justify-between px-4">What You Spend<Icon name="right" className="size-4 text-secondary" /></Link>
     </Page>
   )
 }

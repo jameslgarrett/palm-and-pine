@@ -25,6 +25,11 @@
   --color-orange: #b93000;
   --color-red: #d70015;
   --color-pink: #d30f45;
+  /* The stores in a chart, in this order: next to each other they stay apart for color-blind people too. */
+  --color-chart-1: #257de0;
+  --color-chart-2: #f47230;
+  --color-chart-3: #00b894;
+  --color-chart-4: #f2a600;
 
   /* iOS text styles */
   --text-large-title: 2.125rem;
@@ -62,6 +67,10 @@
     --color-orange: #ffb340;
     --color-red: #ff6961;
     --color-pink: #ff6482;
+    --color-chart-1: #338ced;
+    --color-chart-2: #e76624;
+    --color-chart-3: #00a888;
+    --color-chart-4: #d28e05;
   }
   /* Sheets and menus are a step lighter, so their edges show against black. */
   .raised { --color-canvas: #1c1c1e; --color-card: #2c2c2e; }

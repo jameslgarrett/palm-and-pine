@@ -264,3 +264,21 @@ looking at.
 **No order is placed and nothing is bought.** Live checkout is switched off, so you get the decisions and still do the
 shopping. That is why **Start Ordering** doesn't check anything off. To fill a real cart with Claude's help and place the
 order yourself, use [Claude Desktop](claude-desktop.md).
+
+## What you spend
+
+<img src="images/spending.jpg" width="260" alt="What You Spend: this month's total, a column for each of the last six months made up of its stores, and the amount for each store">
+
+**What You Spend** (`/spending`) adds up your groceries by month and store. It is under **Household**, and at the end of **Order**.
+
+- **After a trip to the store,** type what you paid under **Add What You Paid**, choose the store and tap **Add**. The day is today
+  unless you change it. For a store that isn't one of [yours](#your-stores), choose **Another store** and type its name.
+- **When you order with [Claude Desktop](claude-desktop.md),** it records the order, with its total, once you tell it that the order is
+  placed.
+- **Tap a month** to see what each store got and every purchase in it. **12 Months** shows a whole year.
+
+To correct a purchase, remove it with its **×** and add it again. An order for which nobody said the total is in the list as **No
+total** and doesn't count, unless every item in it has a price.
+
+The page only knows what you or Claude put in. It isn't connected to a bank or a store. Everyone in your household who can sign in
+sees it. Amounts are in dollars.
