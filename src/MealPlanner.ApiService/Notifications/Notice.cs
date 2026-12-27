@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
+using MealPlanner.Domain.Meals;
 
 namespace MealPlanner.ApiService.Notifications;
 
@@ -7,6 +9,10 @@ namespace MealPlanner.ApiService.Notifications;
 /// <param name="Topic">A newer notice about the same thing takes the place of the older one.</param>
 public sealed record Notice(string Title, string Body, string Page, string Topic)
 {
+    /// <summary>A phone that is off or has no signal until then gets nothing.</summary>
+    [JsonIgnore]
+    public TimeSpan WorthReadingFor { get; init; } = TimeSpan.FromDays(1);
+
     public static Notice Planned(DateOnly week) =>
         new($"The week of {Day(week)} is planned", "Have a look, and swap what you don’t like.", "/review", $"week-{week:yyyy-MM-dd}");
 
@@ -19,9 +25,26 @@ public sealed record Notice(string Title, string Body, string Page, string Topic
     public static Notice ReadyToReview(DateOnly week) =>
         new($"Review the week of {Day(week)}", "See what’s for dinner, and swap what you don’t like.", "/review", $"week-{week:yyyy-MM-dd}");
 
+    public static Notice Of(DinnerReminder reminder, DateTimeOffset now)
+    {
+        var (dinner, recipe) = (reminder.Dinner, reminder.Dinner.Recipe!);
+        var notice = reminder.StartBy is { } start
+            ? new Notice($"Start {(reminder.IsCrockpot ? "the crockpot" : "cooking")} by {Time(start)}{(start.Date > reminder.At.Date ? " tomorrow" : "")}",
+                $"{recipe.Name} takes {Duration(recipe.TotalMinutes)}, and dinner is at {Time(reminder.Until)}{(reminder.Until.Date > reminder.At.Date ? " tomorrow" : "")}.", Recipe(dinner), $"start-{dinner.Id}")
+            : new Notice($"Take out the {reminder.TakeOut} tonight", $"Tomorrow’s dinner is {recipe.Name}. Skip this if nothing is frozen.", Recipe(dinner), $"thaw-{dinner.Id}");
+        return notice with { WorthReadingFor = reminder.Until - now };
+    }
+
     public static Notice NoBackup(string problem) => new("There is no new backup", problem, "/admin", "backup");
 
     public static readonly Notice Test = new("Notifications work", "This device will tell you when there is something to look at.", "/me", "test");
+
+    private static string Recipe(Domain.Entities.MealPlanEntry meal) => $"/cook/{meal.RecipeId}?meal={meal.Id}";
+
+    private static string Time(DateTimeOffset at) => at.ToString("h:mm tt", CultureInfo.InvariantCulture);
+
+    /// <summary>As the app shows it: 6h 15m, 6h, 45 min.</summary>
+    private static string Duration(int minutes) => minutes < 60 ? $"{minutes} min" : minutes % 60 == 0 ? $"{minutes / 60}h" : $"{minutes / 60}h {minutes % 60}m";
 
     private static string Day(DateOnly date) => date.ToString("MMMM d", CultureInfo.InvariantCulture);
 }

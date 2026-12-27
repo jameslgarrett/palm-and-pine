@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MealPlanner.Domain.Seeding;
 using Microsoft.Playwright;
 using static MealPlanner.Tests.WebTests;
 
@@ -292,6 +293,51 @@ public sealed class AccountWebTests(MealPlannerApp app)
         await page.GotoAsync("/me");
         await Assertions.Expect(page.GetByText(advice)).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Turn On Notifications" })).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task Reminders_are_saved_as_they_are_chosen_and_count_back_from_the_households_dinner_time()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        ILocator start = page.GetByLabel("Start cooking"), early = page.GetByLabel("Remind me"),
+            meat = page.GetByRole(AriaRole.Switch, new() { Name = "Take Meat Out of the Freezer" }), evening = page.GetByLabel("Evening Before, At");
+
+        await page.GotoAsync("/settings");
+        await page.GetByLabel("Dinner Time").FillAsync("18:30");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save Settings" }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Status).Filter(new() { HasText = "Saved" })).ToBeVisibleAsync();
+        await CenterAsync(page.GetByLabel("Dinner Time"));
+        await Browser.SaveStepAsync(page, "reminders-1-dinner-time");
+
+        await page.GotoAsync("/me");
+        await Assertions.Expect(start).ToHaveValueAsync("Off");
+        await Assertions.Expect(page.GetByText("Dinner is at 6:30 PM.")).ToBeVisibleAsync();
+        await Assertions.Expect(early).ToHaveCountAsync(0);   // there is nothing to be early for
+        await Assertions.Expect(evening).ToHaveCountAsync(0);
+        await CenterAsync(start);
+        await Browser.SaveStepAsync(page, "reminders-2-off");
+
+        await start.SelectOptionAsync("Every Dinner");
+        await early.SelectOptionAsync("1 Hour Before");
+        await meat.CheckAsync();
+        var saved = page.WaitForResponseAsync(r => r.Url.EndsWith("/api/reminders") && r.Request.Method == "PUT" && r.Request.PostData!.Contains("20:45"));
+        await evening.FillAsync("20:45");
+        Assert.True((await saved).Ok);
+
+        await page.ReloadAsync();
+        await Assertions.Expect(start).ToHaveValueAsync("EveryDinner");
+        await Assertions.Expect(early).ToHaveValueAsync("60");
+        await Assertions.Expect(meat).ToBeCheckedAsync();
+        await Assertions.Expect(evening).ToHaveValueAsync("20:45");
+        await CenterAsync(early);
+        await Browser.SaveStepAsync(page, "reminders-3-chosen");
+
+        await page.RouteAsync("**/api/reminders", route => route.AbortAsync());
+        await start.SelectOptionAsync("Off");
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("That wasn’t saved.");
     }
 
     /// <summary>Has Chrome hand a message to our service worker, as it does with one from Google.</summary>

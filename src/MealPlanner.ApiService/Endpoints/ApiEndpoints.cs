@@ -30,7 +30,8 @@ public static class ApiEndpoints
     public sealed record PhotoDto(string? Photo);
     public sealed record ApplianceDto(string Name);
     public sealed record ProfileDto(bool LowCarb, bool IncludeLunch, bool IncludeBreakfast,
-        bool StoreBrandByDefault, string[] Dislikes, string[] Appliances, string? Notes, string? SalesAdUrl, string[] PantryStaples);
+        bool StoreBrandByDefault, string[] Dislikes, string[] Appliances, string? Notes, string? SalesAdUrl, string[] PantryStaples,
+        TimeOnly? DinnerTime = null);   // left out, it stays as it is
     /// <param name="IsOfDrinkingAge">21 or older, for their own card under Family Members. Left out, it stays as it is, and so do the notes.</param>
     public sealed record MeUpdateDto(string? FirstName, string? LastName, string? Email, bool? IsOfDrinkingAge = null, string? DrinkNotes = null);
     public sealed record DiningOutDto(string Date, bool DiningOut);
@@ -266,10 +267,10 @@ public static class ApiEndpoints
             if (p is not null)
                 return Results.Ok(new ProfileDto(p.LowCarb, p.IncludeLunch, p.IncludeBreakfast,
                     p.StoreBrandByDefault, [.. p.Dislikes], [.. p.AvailableAppliances], p.Notes, p.SalesAdUrl,
-                    p.PantryStaples.Count > 0 ? [.. p.PantryStaples] : ShoppingListConsolidator.DefaultPantry));
+                    p.PantryStaples.Count > 0 ? [.. p.PantryStaples] : ShoppingListConsolidator.DefaultPantry, p.DinnerTime));
 
             var catalog = await db.ApplianceCatalog.AsNoTracking().OrderBy(a => a.SortOrder).Select(a => a.Name).ToListAsync();
-            return Results.Ok(new ProfileDto(true, true, false, true, [], [.. catalog], null, null, ShoppingListConsolidator.DefaultPantry));
+            return Results.Ok(new ProfileDto(true, true, false, true, [], [.. catalog], null, null, ShoppingListConsolidator.DefaultPantry, HouseholdProfile.UsualDinnerTime));
         });
 
         // ---- Appliance catalog (admin-managed, global) ----
@@ -314,8 +315,9 @@ public static class ApiEndpoints
             p.Notes = dto.Notes;
             p.SalesAdUrl = string.IsNullOrWhiteSpace(dto.SalesAdUrl) ? null : dto.SalesAdUrl.Trim();
             p.PantryStaples = [.. dto.PantryStaples.Select(s => s.Trim()).Where(s => s.Length > 0)];
+            p.DinnerTime = dto.DinnerTime ?? p.DinnerTime;
             await db.SaveChangesAsync();
-            return Results.Ok(dto);
+            return Results.Ok(dto with { DinnerTime = p.DinnerTime });
         });
 
         api.MapGet("/staples", async (AppDbContext db) =>

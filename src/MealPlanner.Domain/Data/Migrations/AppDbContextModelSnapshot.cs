@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227004026_CorrectPlannedProteins";
+    public override string LastMigrationId => "20261227031226_DinnerReminders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -342,6 +342,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("OrderLeadDays")
                     .HasColumnType("integer");
 
+                b.Property<DateTimeOffset?>("RemindedUntil")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<int>("ReviewWindowHours")
                     .HasColumnType("integer");
 
@@ -477,8 +480,20 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text");
 
+                b.Property<int>("StartReminder")
+                    .HasColumnType("integer");
+
+                b.Property<int>("StartReminderMinutes")
+                    .HasColumnType("integer");
+
                 b.Property<Guid>("TenantId")
                     .HasColumnType("uuid");
+
+                b.Property<bool>("ThawReminder")
+                    .HasColumnType("boolean");
+
+                b.Property<TimeOnly>("ThawReminderTime")
+                    .HasColumnType("time without time zone");
 
                 b.Property<DateTimeOffset>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
@@ -500,6 +515,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<TimeOnly>("DinnerTime")
+                    .HasColumnType("time without time zone");
 
                 b.PrimitiveCollection<List<string>>("Dislikes")
                     .IsRequired()

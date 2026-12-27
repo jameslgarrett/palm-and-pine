@@ -47,6 +47,9 @@ public enum SuggestionType { AddItem = 0, ProposeReplacement = 1 }
 
 public enum SuggestionStatus { Pending = 0, Accepted = 1, Rejected = 2 }
 
+/// <summary>Which dinners somebody wants to be told to start.</summary>
+public enum StartReminder { Off = 0, SlowDinners = 1, EveryDinner = 2 }
+
 [System.Flags]
 public enum Appliances
 {
