@@ -45,7 +45,8 @@ public static class RecipeTools
                 id = r.Id, r.Name, r.SourceUrl, r.ImageUrl, ownPhoto = r.PhotoUrl != null, r.PrepMinutes, r.CookMinutes, r.IsLowCarb, nutritionPerServing = r.Nutrition, tags = r.Tags, r.favoriteOf, matchingIngredients = why.GetValueOrDefault(r.Id) ?? [],
                 timesCooked = cooked[r.Id].Count(), lastCooked = cooked[r.Id].Select(day => (DateOnly?)day).FirstOrDefault(),
             });
-        return (favorites ? found.OrderBy(r => r.lastCooked ?? DateOnly.MinValue) : found.OrderByDescending(r => r.lastCooked)).Take(50);
+        // What is called like that comes before what only has it inside, or it could be beyond the 50.
+        return (favorites ? found.OrderBy(r => r.lastCooked ?? DateOnly.MinValue) : found.OrderBy(r => r.matchingIngredients.Count > 0).ThenByDescending(r => r.lastCooked)).Take(50);
     }
 
     [McpServerTool(Name = "get_recipe"), Description("Get a saved recipe's full ingredients and steps by id. ownPhoto says whether the household gave it a photo of its own, which is shown instead of imageUrl.")]

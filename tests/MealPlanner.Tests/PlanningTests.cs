@@ -275,7 +275,7 @@ public sealed class PlanningTests(MealPlannerApp app)
 
         await using var claude = await McpTests.ConnectAsync(app, alex);
         var told = await McpTests.CallAsync(claude, "search_recipes", new() { ["query"] = "spinach" });
-        Assert.Equal(["Fried Fish: spinach", "Spinach Pie: "], told.EnumerateArray().Select(r => $"{r.GetProperty("name").GetString()}: {string.Join(", ", r.GetProperty("matchingIngredients").EnumerateArray())}").Order());
+        Assert.Equal(["Spinach Pie: ", "Fried Fish: spinach"], told.EnumerateArray().Select(r => $"{r.GetProperty("name").GetString()}: {string.Join(", ", r.GetProperty("matchingIngredients").EnumerateArray())}"));
 
         Task AddAsync(string name, params string[] ingredients) =>
             RecipeEditingTests.AddAsync(alex, new(name) { Ingredients = [.. ingredients.Select(i => new RecipeEditingTests.Ingredient(i, "1", "Produce"))], Steps = [new("Cook it.")] });
