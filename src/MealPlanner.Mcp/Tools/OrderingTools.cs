@@ -135,7 +135,7 @@ public static class OrderingTools
     public static async Task<object> RecordOrder(AppDbContext db,
         [Description("The store it was bought in, as build_shopping_list calls it")] string store,
         [Description("Purchased items: name, category, optional price")] PurchasedItemInput[] items,
-        [Description("Order total (optional)")] decimal? total = null,
+        [Description("What the whole order cost, with tax, fees and tip. The app adds it up by month and store under What You Spend, so ask the user if you don't know it")] decimal? total = null,
         [Description("Related plan id (optional)")] Guid? planId = null,
         [Description("Ids from get_needed_items that this order bought (optional). Needed when the product has another name than the needed item.")] Guid[]? neededItemIds = null)
     {

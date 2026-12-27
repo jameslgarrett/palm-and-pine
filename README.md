@@ -124,6 +124,7 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
   **pantry staples** you already own (salt, pepper, oils, common spices) are auto-marked "✓ have",
   and everything is **split by your own stores**: you say what you buy where, also only in bulk (≥3 lb). An item in the
   wrong place is **moved once**, and stays there on every list. One-click **copy as text** to paste into Notes.
+- **What you spend** — add what you paid in a store, and Claude Desktop records what it ordered: a chart by month and store.
 - **Ready to order** — check off what's on hand, then start the audited order run (logs store + brand + why).
 - **Apple HomeView** — an optional private kitchen link with tonight's recipe for Safari's step-by-step cooking view,
   a meal calendar feed, and a grocery list for Reminders. See `docs/homeview.md`.
