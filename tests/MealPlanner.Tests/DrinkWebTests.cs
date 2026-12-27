@@ -1,3 +1,4 @@
+using System.Globalization;
 using MealPlanner.Domain.Seeding;
 using Microsoft.Playwright;
 
@@ -135,6 +136,59 @@ public sealed class DrinkWebTests(MealPlannerApp app)
         await Assertions.Expect(toDrink).ToContainTextAsync("Negroni");
         await toDrink.GetByRole(AriaRole.Button, new() { Name = "Remove Negroni" }).ClickAsync();
         await Assertions.Expect(toDrink).Not.ToContainTextAsync("Negroni");
+        Assert.Empty(errors);
+    }
+
+    /// <summary>Under a drink that takes something the bar doesn't have, one tap puts that on the grocery list.</summary>
+    [Fact]
+    public async Task What_a_drink_still_takes_goes_on_the_grocery_list_with_one_tap()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        (await DrinkTests.StockAsync(alex, DrinkTests.Bar)).EnsureSuccessStatusCode();
+        await DrinkTests.SayAsync(alex, "Alex", ofAge: true);
+        var (recipe, meal) = await DrinkTests.DinnerAsync(alex, seeded.PlanId, 0);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        var errors = new List<string>();
+        page.PageError += (_, error) => errors.Add(error);
+        var sheet = page.GetByRole(AriaRole.Dialog);
+        var add = new LocatorGetByRoleOptions { Name = "Add to the Grocery List" };
+
+        // From the week's dinner: the Negroni takes a vermouth that the bar doesn't have.
+        await page.GotoAsync($"/cook/{recipe}?meal={meal}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).ClickAsync();
+        var negroni = Drink(Group(sheet, "One or Two Away"), "Negroni");
+        await Assertions.Expect(negroni).ToContainTextAsync("You need: Sweet vermouth");
+        await Assertions.Expect(Drink(sheet, "Gin and Tonic").GetByRole(AriaRole.Button, add)).ToHaveCountAsync(0);   // the bar has all of it
+        await Assertions.Expect(Drink(sheet, "Dry Riesling").GetByRole(AriaRole.Button, add)).ToBeVisibleAsync();    // a bottle that isn't there
+        await negroni.ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "drinks-18-add-to-the-grocery-list");
+        await negroni.GetByRole(AriaRole.Button, add).ClickAsync();
+        await Assertions.Expect(negroni.GetByRole(AriaRole.Status)).ToContainTextAsync($"On the grocery list for {seeded.WeekStart.ToString("MMM d", CultureInfo.InvariantCulture)}");
+        await Assertions.Expect(negroni.GetByRole(AriaRole.Button, add)).ToHaveCountAsync(0);
+        await Assertions.Expect(negroni.GetByRole(AriaRole.Button, new() { Name = "Add to the Recipe" })).ToBeEnabledAsync();   // that is another choice
+        await Browser.SaveStepAsync(page, "drinks-19-on-the-grocery-list");
+
+        // It is on that week's list, among the drinks, and nothing else of the Negroni is.
+        await page.GotoAsync("/groceries");
+        var bottle = page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Sweet vermouth" });
+        await Assertions.Expect(bottle).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Beverages", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Campari" })).ToHaveCountAsync(0);
+        await bottle.ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "drinks-20-the-bottle-among-the-groceries");
+
+        // From the recipe library nothing says which week, so it waits for the next list.
+        await page.GotoAsync($"/cook/{recipe}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Pair a Drink" }).ClickAsync();
+        var fizz = Drink(sheet, "Ginger Lime Fizz");
+        await fizz.GetByRole(AriaRole.Button, add).ClickAsync();
+        await Assertions.Expect(fizz.GetByRole(AriaRole.Status)).ToHaveTextAsync("On your next grocery list");
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await fizz.ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "drinks-21-on-your-next-list-dark");
         Assert.Empty(errors);
     }
 

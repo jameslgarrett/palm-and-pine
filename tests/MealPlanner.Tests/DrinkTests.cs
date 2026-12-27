@@ -276,6 +276,45 @@ public sealed class DrinkTests(MealPlannerApp app)
     }
 
     /// <summary>As with planning: the app says that it didn't work, and the reason is in Aspire's dashboard.</summary>
+    /// <summary>
+    /// "Add to the Grocery List" under a drink. For a planned meal it is that week's list, as if somebody typed each thing under
+    /// "Add a Last-Minute Item". Otherwise it waits for the next list, like anything the household ran out of.
+    /// </summary>
+    [Fact]
+    public async Task What_a_drink_still_takes_goes_on_a_grocery_list()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var (recipe, meal) = await DinnerAsync(alex, seeded.PlanId, 0);
+        var lemons = (await ApiTests.GroceriesAsync(alex, seeded.PlanId)).Keys.Single(name => name.Contains("emon"));   // the chicken takes them
+        await ApiTests.CheckOffAsync(alex, seeded.PlanId, lemons);
+
+        // For the dinner of a week that isn't over: on its list at once, each thing once, with the bottle among the drinks.
+        Assert.Equal((2, $"{seeded.WeekStart:yyyy-MM-dd}"), await ShopAsync(alex, meal, " sweet   vermouth ", lemons.ToUpperInvariant(), "SWEET VERMOUTH", " "));
+        foreach (var rebuild in new[] { false, true })
+        {
+            var list = await ApiTests.GroceriesAsync(alex, seeded.PlanId, rebuild);
+            Assert.Equal("Beverages", (await PlacesAsync(alex, seeded.PlanId))["Sweet vermouth"]);
+            Assert.False(list[lemons].GetProperty("alreadyHave").GetBoolean());   // the household said it has them, and the bar says it doesn't
+            Assert.Single(list.Keys, name => name.Contains("emon"));
+        }
+        Assert.Empty(await WaitingAsync(alex));
+
+        // For no meal: nothing says which week, so it waits. What waits already is not there twice.
+        Assert.Equal((2, null), await ShopAsync(alex, null, "Ginger beer", "Mint"));
+        Assert.Equal((1, null), await ShopAsync(alex, null, "ginger BEER", "Grenadine"));
+        Assert.Equal(["Ginger beer: Beverages", "Grenadine: Beverages", "Mint: Other"], await WaitingAsync(alex));
+        Assert.Equal("Beverages", (await PlacesAsync(alex, seeded.PlanId))["Ginger beer"]);   // the next list to be read takes them
+
+        // A week that is over keeps the list it was shopped with, so a drink for one of its dinners waits too.
+        var (_, longAgo) = await DinnerAsync(alex, await ApiTests.CreatePlanAsync(alex, new DateOnly(2020, 1, 6), (0, recipe)), 0);
+        Assert.Equal((1, null), await ShopAsync(alex, longAgo, "Campari"));
+        Assert.Contains("Campari: Beverages", await WaitingAsync(alex));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await alex.PostAsJsonAsync("/api/bar/shopping", new { names = new[] { " ", "" }, mealId = meal }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await alex.PostAsJsonAsync("/api/bar/shopping", new { mealId = meal }, Ct)).StatusCode);
+    }
+
     [Fact]
     public async Task When_Claude_fails_the_app_says_so_and_the_trace_says_why()
     {
@@ -322,6 +361,13 @@ public sealed class DrinkTests(MealPlannerApp app)
         Assert.True(found.GetProperty("barIsEmpty").GetBoolean());
         Assert.Empty(Names(found, "fromYourBar"));
         Assert.Single((await them.GetFromJsonAsync<JsonElement>($"/api/recipes/{theirRecipe}/pairings", Ct)).EnumerateArray());
+
+        // Their dinner is no meal of mine, so what I ask for waits for my own next list and never reaches theirs.
+        var (_, theirMeal) = await DinnerAsync(them, theirs.PlanId, 0);
+        Assert.Equal((1, null), await ShopAsync(me, theirMeal, "Private Rum"));
+        Assert.Equal(["Private Rum: Beverages"], await WaitingAsync(me));
+        Assert.Empty(await WaitingAsync(them));
+        Assert.DoesNotContain("Private Rum", (await ApiTests.GroceriesAsync(them, theirs.PlanId, rebuild: true)).Keys);
     }
 
     // ---- Helpers ----
@@ -364,6 +410,25 @@ public sealed class DrinkTests(MealPlannerApp app)
             dietaryRestrictions = who.GetProperty("dietaryRestrictions"), isOfDrinkingAge = ofAge, drinkNotes = notes,
         }, Ct)).EnsureSuccessStatusCode();
     }
+
+    /// <summary>What "Add to the Grocery List" under a suggested drink sends: how many were added, and the week whose list has them.</summary>
+    private static async Task<(int Added, string? Week)> ShopAsync(HttpClient member, Guid? meal, params string[] names)
+    {
+        var answer = await ReadAsync(await member.PostAsJsonAsync("/api/bar/shopping", new { names, mealId = meal }, Ct));
+        return (answer.GetProperty("added").GetInt32(), answer.GetProperty("weekStart").GetString());
+    }
+
+    /// <summary>What waits for the next grocery list, as "Ginger beer: Beverages".</summary>
+    private static async Task<string[]> WaitingAsync(HttpClient member) =>
+        [.. (await member.GetFromJsonAsync<JsonElement>("/api/needed-items", Ct)).EnumerateArray()
+            .Select(n => $"{n.GetProperty("name").GetString()}: {n.GetProperty("category").GetString()}").Order(StringComparer.Ordinal)];
+
+    /// <summary>The part of the store that each thing on a plan's grocery list is in.</summary>
+    private static async Task<Dictionary<string, string?>> PlacesAsync(HttpClient member, Guid plan) =>
+        (await member.GetFromJsonAsync<JsonElement>($"/api/plans/{plan}/shopping-list", Ct)).GetProperty("grouped").EnumerateArray()
+            .SelectMany(store => store.GetProperty("categories").EnumerateArray())
+            .SelectMany(part => part.GetProperty("items").EnumerateArray().Select(item => (Name: item.GetProperty("name").GetString()!, Part: part.GetProperty("category").GetString())))
+            .ToDictionary(item => item.Name, item => item.Part);
 
     private static async Task<JsonElement> MemberAsync(HttpClient member) =>
         (await member.GetFromJsonAsync<JsonElement>("/api/members", Ct)).EnumerateArray().Single();

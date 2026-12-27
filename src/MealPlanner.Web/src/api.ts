@@ -429,6 +429,10 @@ export const api = {
   keepPairing: (recipeId: string, d: SuggestedDrink) => http<{ id: string }>(`/recipes/${recipeId}/pairings`,
     { method: 'POST', body: JSON.stringify({ kind: d.kind, name: d.name, why: d.why, ingredients: d.ingredients.map((i) => i.name), method: d.method }) }),
   removePairing: (id: string) => http(`/pairings/${id}`, { method: 'DELETE' }),
+  // What a drink still takes, for a grocery list. `weekStart`: the week whose list has them now, which is the planned meal's.
+  // Null: they wait for the next list, because there is no such meal or its week is over.
+  shopForDrink: (names: string[], mealId: string | null) => http<{ added: number; weekStart: string | null }>('/bar/shopping',
+    { method: 'POST', body: JSON.stringify({ names, mealId }) }),
   addAway: (id: string, date: string) => http(`/members/${id}/away`, { method: 'POST', body: JSON.stringify({ date }) }),
   removeAway: (id: string, date: string) => http(`/members/${id}/away/${date}`, { method: 'DELETE' }),
   // `drinks`: what is on their own card under Family Members. Null without a household, where nobody has a card.

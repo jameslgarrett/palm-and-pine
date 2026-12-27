@@ -56,7 +56,10 @@ public static partial class ItemCategories
             "(?:garlic|onion|chili|chile|curry|mustard|ginger|mushroom) powder", "ground (?:ginger|mustard|clove|sage|fennel|rosemary)",
             "(?:celery|fennel|mustard|sesame|poppy|caraway|cumin|coriander) seed")),
         (ItemCategory.Snacks, Words("cracker", "chip", "pretzel", "popcorn", "jerky", "pork rind", "(?:granola|protein|snack) bar", "cookie", "candy")),
-        (ItemCategory.Beverages, Words("water", "juice", "soda", "seltzer", "coffee", "coffee bean", "tea", "tea bag", "wine", "beer", "ginger ale", "cider", "lemonade", "kombucha")),
+        (ItemCategory.Beverages, Words("water", "juice", "soda", "seltzer", "coffee", "coffee bean", "tea", "tea bag", "wine", "beer", "ginger ale", "cider", "lemonade", "kombucha",
+            // What a drink takes, so that a bottle for the home bar is with the drinks. Only words that mean nothing else in a kitchen.
+            "gin", "vodka", "rum", "whiskey", "whisky", "bourbon", "tequila", "mezcal", "brandy", "cognac", "vermouth", "liqueur", "triple sec",
+            "campari", "aperol", "bitters", "tonic", "cola", "prosecco", "champagne")),
         (ItemCategory.ToiletriesHousehold, Words("paper towel", "toilet paper", "napkin", "tissue", "(?:trash|garbage|storage|sandwich|freezer) bag",
             "detergent", "soap", "sponge", "shampoo", "toothpaste", "\\w*foil", "plastic wrap", "(?:parchment|wax) paper", "paper plate", "diaper", "wipe")),
     ];

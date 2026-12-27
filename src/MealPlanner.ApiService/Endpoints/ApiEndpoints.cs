@@ -171,6 +171,33 @@ public static class ApiEndpoints
         return (list.Id, lines);
     }
 
+    /// <summary>
+    /// Keeps what people say about a plan. An item to add goes with the plan's week, and straight onto the grocery list that is
+    /// there, as "Add a Last-Minute Item" does: only now is it known that somebody wants it although it may be checked off.
+    /// </summary>
+    internal static async Task SuggestAsync(AppDbContext db, ShoppingListUpdates updates, Guid planId, IReadOnlyCollection<PlanSuggestion> suggestions)
+    {
+        db.PlanSuggestions.AddRange(suggestions);
+        await BuildingList.WaitAsync();   // or a list that is updated right now would get the item a second time
+        try
+        {
+            var items = suggestions.Where(s => s.Type == SuggestionType.AddItem).ToList();
+            if (items.Count > 0)
+            {
+                var storeBrand = (await db.Profiles.AsNoTracking().FirstOrDefaultAsync())?.StoreBrandByDefault ?? true;
+                var list = await db.ShoppingLists.Include(l => l.Lines).Where(l => l.MealPlanId == planId)
+                    .OrderByDescending(l => l.GeneratedAt).FirstOrDefaultAsync();
+                var stores = list is null ? null : await db.StoreMapAsync();
+                foreach (var item in items)
+                    if (list is not null && ShoppingListConsolidator.AddRequested(list.Lines, item.Text!, stores!, storeBrand) is { } line)
+                        db.ShoppingListLines.Add(line);
+            }
+            await db.SaveChangesAsync();
+        }
+        finally { BuildingList.Release(); }
+        updates.Changed(planId);
+    }
+
     public static IEndpointRouteBuilder MapMealPlannerApi(this IEndpointRouteBuilder app)
     {
         // The signed-in person's own account, which works without a household. Everything else belongs to one.
@@ -830,23 +857,7 @@ public static class ApiEndpoints
                 MemberId = dto.MemberId,
             };
             if (s.Type == SuggestionType.AddItem && string.IsNullOrWhiteSpace(s.Text)) return Results.BadRequest("Name the item.");
-            db.PlanSuggestions.Add(s);
-            await BuildingList.WaitAsync();   // or a list that is updated right now would get the item a second time
-            try
-            {
-                if (s.Type == SuggestionType.AddItem)
-                {
-                    var storeBrand = (await db.Profiles.AsNoTracking().FirstOrDefaultAsync())?.StoreBrandByDefault ?? true;
-                    // Straight onto the list that is there: only now is it known that somebody wants it although it may be checked off.
-                    var list = await db.ShoppingLists.Include(l => l.Lines).Where(l => l.MealPlanId == id)
-                        .OrderByDescending(l => l.GeneratedAt).FirstOrDefaultAsync();
-                    if (list is not null && ShoppingListConsolidator.AddRequested(list.Lines, s.Text!, await db.StoreMapAsync(), storeBrand) is { } line)
-                        db.ShoppingListLines.Add(line);
-                }
-                await db.SaveChangesAsync();
-            }
-            finally { BuildingList.Release(); }
-            updates.Changed(id);
+            await SuggestAsync(db, updates, id, [s]);
             return Results.Ok(new { s.Id });
         });
 

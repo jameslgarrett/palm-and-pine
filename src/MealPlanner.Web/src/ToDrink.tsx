@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, HttpError, type DrinkPairing, type DrinkSuggestions, type SuggestedDrink } from './api'
+import { weekRange } from './dates'
 import { KINDS, listed } from './drinks'
 import { Icon } from './Icon'
 import { Spinner } from './Spinner'
@@ -123,7 +124,7 @@ function PairDrinkSheet({ recipeId, recipeName, mealId, kept, onKept, onClose }:
                   <p className="text-footnote text-secondary">{about}</p>
                 </div>
                 {drinks.map((d) => (
-                  <Drink key={d.name} drink={d} kept={isKept(d)} busy={keeping === d.name} onKeep={() => keep(d)} />
+                  <Drink key={d.name} drink={d} mealId={mealId} kept={isKept(d)} busy={keeping === d.name} onKeep={() => keep(d)} />
                 ))}
               </section>
             ))}
@@ -135,9 +136,17 @@ function PairDrinkSheet({ recipeId, recipeName, mealId, kept, onKept, onClose }:
   )
 }
 
-function Drink({ drink: d, kept, busy, onKeep }: { drink: SuggestedDrink; kept: boolean; busy: boolean; onKeep: () => void }) {
+function Drink({ drink: d, mealId, kept, busy, onKeep }: { drink: SuggestedDrink; mealId: string | null; kept: boolean; busy: boolean; onKeep: () => void }) {
   const have = d.ingredients.filter((i) => i.onHand)
   const need = d.ingredients.filter((i) => !i.onHand)
+  // What the bar doesn't have, on its way to a grocery list. `week`: the one whose list has it, or null for the next list.
+  const [toBuy, setToBuy] = useState<{ week: string | null } | 'sending' | 'failed' | null>(null)
+
+  async function shop() {
+    setToBuy('sending')
+    try { setToBuy({ week: (await api.shopForDrink(need.map((i) => i.name), mealId)).weekStart }) }
+    catch { setToBuy('failed') }
+  }
   const bottle = (d.kind === 'Wine' || d.kind === 'Beer') && d.ingredients.length === 1   // it is what it takes, under whatever name
   return (
     <article aria-label={d.name} className="card space-y-2 p-4">
@@ -164,6 +173,18 @@ function Drink({ drink: d, kept, busy, onKeep }: { drink: SuggestedDrink; kept: 
           )}
         </dl>
       )}
+      {need.length > 0 && (toBuy && typeof toBuy === 'object' ? (
+        <p role="status" className="flex items-center gap-1 text-subhead text-secondary">
+          <Icon name="check" className="size-4 shrink-0" />{toBuy.week ? `On the grocery list for ${weekRange(toBuy.week)}` : 'On your next grocery list'}
+        </p>
+      ) : (
+        <>
+          <button type="button" onClick={shop} disabled={toBuy === 'sending'} className="tap flex items-center gap-1 text-subhead font-medium text-tint disabled:text-secondary">
+            {toBuy === 'sending' ? <><Spinner />Adding…</> : <><Icon name="cart" className="size-4" />Add to the Grocery List</>}
+          </button>
+          {toBuy === 'failed' && <p role="alert" className="text-subhead text-red">That was not added. Please try again.</p>}
+        </>
+      ))}
       {d.method && <p className="text-subhead">{d.method}</p>}
       <button type="button" onClick={onKeep} disabled={kept || busy} className="btn w-full bg-fill text-tint disabled:text-secondary">
         {kept ? <><Icon name="check" className="size-4" />Added to the Recipe</> : busy ? <><Spinner />Adding…</> : 'Add to the Recipe'}
