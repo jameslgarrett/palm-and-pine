@@ -301,6 +301,7 @@ export type Store = { name: string; categories: string[]; onlyInBulk: boolean; d
 export type Spending = { stores: string[]; months: SpendingMonth[] }
 export type SpendingMonth = { month: string; total: number; byStore: { store: string; total: number }[]; purchases: Purchase[] }
 export type Purchase = { id: string; date: string; store: string; total: number | null; items: number }
+export type PurchasedItem = { id: string; name: string; amount: string | null; price: number | null }
 /** What the household buys again and again. `nextWeek` is the Monday of the next week whose list has it. */
 export type RegularItem = { id: string; name: string; amount: string | null; store: string | null; everyWeeks: number; nextWeek: string }
 export type OrderDecision = { itemName: string; store: string; choseStoreBrand: boolean; price?: number | null; reason: string }
@@ -462,6 +463,7 @@ export const api = {
   spending: () => http<Spending>('/spending'),
   addPurchase: async (purchase: { store: string; total: number; date: string }) => explained<void>(await send('/api/spending',
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(purchase) })),
+  purchasedItems: (id: string) => http<PurchasedItem[]>(`/spending/${id}`),
   removePurchase: (id: string) => http(`/spending/${id}`, { method: 'DELETE' }),
   addToBar: async (text: string) => explained<{ added: number; alreadyThere: number }>(await send('/api/bar',
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })),

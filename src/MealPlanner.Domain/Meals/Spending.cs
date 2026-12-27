@@ -16,10 +16,27 @@ public sealed record StoreSpending(string Store, decimal Total);
 /// <param name="Months">The latest one is last. A month without any purchase is there too.</param>
 public sealed record Spending(IReadOnlyList<string> Stores, IReadOnlyList<SpendingMonth> Months)
 {
+    /// <summary>How far back it goes, this month included.</summary>
+    public const int MostMonths = 12;
+    private const decimal MostAtOnce = 100_000;
+
+    /// <summary>Why a purchase can't be right, in words for the person who enters it. Null when it can.</summary>
+    /// <param name="total">Null when nobody knows it.</param>
+    public static string? WhyNot(decimal? total, DateOnly date, DateOnly today) =>
+        total is <= 0 or >= MostAtOnce ? "Enter what you paid."
+        : date > today ? "That day is still to come."
+        : date < new DateOnly(today.Year, today.Month, 1).AddMonths(1 - MostMonths) ? $"What You Spend goes back {MostMonths} months."
+        : null;
+
+    /// <summary>A time for something that was bought on that day. Noon stays on that day when the clocks change.</summary>
+    public static DateTimeOffset NoonOf(DateOnly date, TimeZoneInfo zone) => new DateTimeOffset(date.ToDateTime(new(12, 0)), zone.GetUtcOffset(date.ToDateTime(new(12, 0)))).ToUniversalTime();
+
+    public static DateOnly DayOf(OrderRecord order, TimeZoneInfo zone) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(order.PlacedAt, zone).DateTime);
+
     public static Spending Of(IEnumerable<OrderRecord> orders, StoreMap stores, DateOnly today, TimeZoneInfo zone, int months)
     {
         var thisMonth = new DateOnly(today.Year, today.Month, 1);
-        var purchases = orders.Select(o => new Purchase(o.Id, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(o.PlacedAt, zone).DateTime), o.Store, Cost(o), o.Items.Count))
+        var purchases = orders.Select(o => new Purchase(o.Id, DayOf(o, zone), o.Store, Cost(o), o.Items.Count))
             .OrderByDescending(p => p.Date).ThenBy(p => p.Store, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id).ToLookup(p => new DateOnly(p.Date.Year, p.Date.Month, 1));
         var shown = Enumerable.Range(1 - months, months).Select(thisMonth.AddMonths).ToList();
         var own = stores.Stores.Select(s => s.Name).ToList();

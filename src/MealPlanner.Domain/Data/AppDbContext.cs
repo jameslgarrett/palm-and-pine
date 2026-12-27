@@ -219,6 +219,14 @@ public sealed class AppDbContext : DbContext
         new(await GroceryStores.AsNoTracking().OrderBy(s => s.SortOrder).ToListAsync(ct), await ItemPlaces.AsNoTracking().ToListAsync(ct),
             await ItemAisles.AsNoTracking().ToListAsync(ct));
 
+    /// <summary>What the household spent, up to and with this month.</summary>
+    public async Task<Spending> SpendingAsync(DateOnly today, TimeZoneInfo zone, int months, CancellationToken ct = default)
+    {
+        var since = new DateTimeOffset(today.AddMonths(-months).ToDateTime(default), TimeSpan.Zero);   // a little more than is shown
+        var orders = await OrderRecords.AsNoTracking().Include(o => o.Items).Where(o => o.PlacedAt >= since).ToListAsync(ct);
+        return Spending.Of(orders, await StoreMapAsync(ct), today, zone, months);
+    }
+
     /// <summary>Remembers where somebody found these items, for every list from now on. Without an aisle an item is forgotten.</summary>
     /// <param name="found">With the household's own name for the store, and the aisle as <see cref="Aisles.Read"/> gives it.</param>
     public async Task SaveAislesAsync(IReadOnlyCollection<(string Store, string Item, string? Aisle)> found, CancellationToken ct = default)

@@ -273,9 +273,11 @@ order yourself, use [Claude Desktop](claude-desktop.md).
 
 - **After a trip to the store,** type what you paid under **Add What You Paid**, choose the store and tap **Add**. The day is today
   unless you change it. For a store that isn't one of [yours](#your-stores), choose **Another store** and type its name.
-- **When you order with [Claude Desktop](claude-desktop.md),** it records the order, with its total, once you tell it that the order is
+- **Or show [Claude Desktop](claude-desktop.md#a-receipt) the receipt.** It reads the store, the day, the total and what you bought.
+- **When you order with Claude Desktop,** it records the order, with its total, once you tell it that the order is
   placed.
-- **Tap a month** to see what each store got and every purchase in it. **12 Months** shows a whole year.
+- **Tap a month** to see what each store got and every purchase in it. A purchase with a number of items, such as
+  **12 items**, opens with a tap and lists them with their prices. **12 Months** shows a whole year.
 
 To correct a purchase, remove it with its **×** and add it again. An order for which nobody said the total is in the list as **No
 total** and doesn't count, unless every item in it has a price.

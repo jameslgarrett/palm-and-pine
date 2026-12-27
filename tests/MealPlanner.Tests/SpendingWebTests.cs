@@ -61,7 +61,21 @@ public sealed class SpendingWebTests(MealPlannerApp app)
         await Assertions.Expect(bars).ToHaveCountAsync(12);
         await Browser.SaveStepAsync(page, "spending-4-year");
 
+        // What Claude Desktop read from a receipt can be opened.
+        await using (var claude = await McpTests.ConnectAsync(app, alex))
+            await McpTests.CallAsync(claude, "record_order", new()
+            {
+                ["store"] = "Corner Shop", ["total"] = 9.48m, ["date"] = $"{thisMonth:yyyy-MM-dd}",
+                ["items"] = new object[] { new { name = "Sourdough bread", category = "Bread", price = 5.49m }, new { name = "Lemons", category = "Produce", price = 3.99m, amount = "4" } },
+            });
+        await page.ReloadAsync();
         await bars.Last.ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Corner Shop.*2 items") }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.List, new() { NameRegex = new("^Bought at Corner Shop") }).GetByRole(AriaRole.Listitem)).ToHaveTextAsync(["Lemons · 4$3.99", "Sourdough bread$5.49"]);
+        await Browser.SaveWholePageAsync(page, "spending-5-receipt");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new(@"^Remove \$9\.48 at Corner Shop") }).ClickAsync();
+        await Assertions.Expect(status).ToHaveTextAsync("Removed.");
+
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new(@"^Remove \$1,084\.20 at Walmart") }).ClickAsync();
         await Assertions.Expect(status).ToHaveTextAsync("Removed.");
         await Assertions.Expect(page.GetByText("Nothing spent")).ToBeVisibleAsync();

@@ -31,6 +31,11 @@ Do this on the computer that runs both the app and Claude Desktop. It needs Node
   table that evening, and the drinks you already [kept with the recipe](recipes.md#pair-a-drink). It can only read these. To
   change the bar, keep a drink with a recipe or put a bottle on the grocery list, use the app.
 
+- "Here is the receipt from today", with a photo. Claude adds it to [what you spend](groceries.md#what-you-spend). See
+  [a receipt](#a-receipt).
+
+- "What did we spend on groceries last month?" Claude adds up the purchases that you, others in your household or Claude put in.
+
 - "Here are the aisle signs of our store", with a photo, or "The rice is in aisle 7 and the milk along the back wall." See
   [the aisles of a store](#the-aisles-of-a-store).
 
@@ -52,6 +57,19 @@ You can also just say it: "Olives moved to aisle 9", "All the produce is at the 
 - **The photo stays in your chat.** Only the items and their aisles are saved in the app.
 - **It is there for every later list,** for your whole household. An open list shows it within 15 seconds.
 - **The store has to be in the app.** Claude can't add one. Do that under [your stores](groceries.md#your-stores).
+
+## A receipt
+
+After a trip to the store, take a photo of the receipt, drop it into the chat and say "Add this receipt". Claude passes on:
+
+- **The store, the day and the total,** which is what counts in [What You Spend](groceries.md#what-you-spend). An old receipt counts in its own month,
+  up to 12 months back. Claude is told to ask you when it can't read one of them, and never to guess.
+- **What you bought, with the prices.** Tap the purchase in the app to see it. What was on your grocery list
+  [from a shortcut](groceries.md#by-voice-or-camera) under the same name comes off the list, unless somebody asked for it after that day.
+
+**A receipt counts once.** When a purchase in that store, on that day and for that amount is there already, for example because
+you typed it in the app, Claude asks before it adds another one. **The photo stays in your chat.** To correct something, remove the
+purchase in the app and show Claude the receipt again.
 
 ## A photo for a recipe
 
@@ -90,6 +108,7 @@ How the photo gets to the app depends on what Claude can do where you use it.
 | Plans | `save_plan`, `review_meal_plan` |
 | Where things are | `get_aisles`, `save_aisles` |
 | Groceries and orders | `get_needed_items`, `get_pending_camera_items`, `build_shopping_list`, `review_grocery_list`, `record_order` |
+| What you spend | `record_order`, `get_spending` |
 
 `get_meeting_nights` answers with the [busy evenings](household.md#busy-evenings) of a week. Without a connected calendar, Claude asks
 you about them. `get_dinner_guests` answers with the [guests](household.md#guests) who come for dinner that week, and what each of
