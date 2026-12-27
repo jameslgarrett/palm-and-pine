@@ -91,6 +91,29 @@ found in "coconut milk". If a meal uses something and the list doesn't notice, r
 The [grocery list](groceries.md) follows every change by itself. If a change can't be saved, the page says so at that day or
 under that button, and the week stays as it was.
 
+### When somebody can't eat a meal
+
+Claude plans around what people can't eat. When you choose a meal yourself, repeat a week, or invite a guest once the week is
+planned, the app compares each recipe with the people at that table, and tells you:
+
+<img src="images/not-for-a-guest.jpg" width="260" alt="Picking a dinner for Saturday: the recipes with meat or fish say that they are not for Sam, and which ingredient it is"> <img src="images/planned-not-for-a-guest.jpg" width="260" alt="Saturday on the plan, with its guest Sam and the warning that the salmon is not for Sam">
+
+- **Not for Sam: salmon** means that Sam can't eat the salmon in it. You see it on every recipe you can choose, and on the
+  planned meal in **This Week** and **Meals**. You can still plan the meal. It's only a warning.
+- **Robin doesn't like: mushrooms** is about taste. It is there while you choose and in **Meals**.
+- **You avoid: cilantro** is something in the **Dietary Restrictions & Dislikes** of your whole household.
+
+Tap the planned meal to see why. Its recipe says what that person's list says, such as "Vegetarian".
+
+It looks at who is home that day and, for dinner, at the [guests](household.md#guests) of that evening. The words are the ones
+in their **Dietary Restrictions** and **Dislikes**. "Shellfish" finds shrimp, "vegetarian" finds chicken broth, and "nuts"
+doesn't mind nutmeg or butternut squash. For a restriction it also warns about what usually has that food inside, such as
+mayonnaise for someone who can't have eggs.
+
+**With an allergy, always read the recipe and the labels too.** The app only knows the names of the ingredients. It can't tell
+what is in a jar, and it says nothing about restrictions like "low sodium", which the names don't show. If it couldn't check at
+all, for example without a connection, the page says so.
+
 ## Review it with the family
 
 <img src="images/meals.jpg" width="260" alt="Meals: each day with who is home and a Swap button per meal"> <img src="images/swap-meal.jpg" width="260" alt="Choosing a replacement recipe for a meal">

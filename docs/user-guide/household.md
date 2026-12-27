@@ -54,7 +54,8 @@ changes. If a calendar can't be read, planning goes on without it, and the reaso
 
 <img src="images/family-members.jpg" width="260" alt="A family member with likes, dislikes and dietary restrictions, 21+ ticked, drink notes and away days">
 
-Give each person their likes, dislikes and dietary restrictions. They count only on days that person is home. Add an **Away
+Give each person their likes, dislikes and dietary restrictions. They count only on days that person is home. The app also
+[warns you about a meal](planning.md#when-somebody-cant-eat-a-meal) that somebody can't eat. Add an **Away
 Day** for each date someone is gone. **Meals** then shows who is away, planning leaves out their preferences, and
 the [grocery list](groceries.md#how-much-is-bought) buys less.
 
@@ -122,14 +123,15 @@ On those evenings, dinner is for everyone at the table:
 
 - Claude plans it for that many people, and to what your guests like, dislike and can't eat, as well as to your own
   household's preferences. [Claude Desktop](claude-desktop.md#the-tools-behind-it) knows about them too.
+- When you choose the dinner yourself, each recipe [says who can't eat it](planning.md#when-somebody-cant-eat-a-meal).
 - **This Week** names the guests on that day, and above **Plan This Week for Me** before the week is planned.
 - The [grocery list](groceries.md#how-much-is-bought) buys for them, and the recipe [shows the same amounts](recipes.md#cook-it).
   Guests eat the dinner only: its leftovers are counted for the people who live there.
 - When you [pair a drink](recipes.md#pair-a-drink) with that dinner, it is for them too: a guest's **21+** and **Drink Notes**
   count like a family member's.
 
-A week that is already planned keeps its meals when you add or remove a guest. Only the amounts change. To have the dinner
-chosen for them, ask under **Tweak This Plan** or plan the week again.
+A week that is already planned keeps its meals when you add or remove a guest. Only the amounts change, and a dinner that your
+guest can't eat gets a warning. To have the dinner chosen for them, ask under **Tweak This Plan** or plan the week again.
 
 ### Let a guest say what they eat
 

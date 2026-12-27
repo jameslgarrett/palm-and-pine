@@ -148,6 +148,11 @@ public sealed class AppDbContext : DbContext
         return table;
     }
 
+    /// <summary>Who eats on these days, and what each of them doesn't eat.</summary>
+    public async Task<WhoEats> WhoEatsAsync(DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        new(await Profiles.AsNoTracking().FirstOrDefaultAsync(ct),
+            await Members.AsNoTracking().Include(m => m.AwayDays).OrderBy(m => m.Name).ThenBy(m => m.Id).ToListAsync(ct), await DinnerGuestsAsync(from, to, ct: ct));
+
     /// <summary>The drinks the household keeps with each of these recipes, in the order it chose them.</summary>
     public async Task<ILookup<Guid, DrinkPairing>> DrinksWithAsync(IEnumerable<Guid> recipeIds, CancellationToken ct = default)
     {

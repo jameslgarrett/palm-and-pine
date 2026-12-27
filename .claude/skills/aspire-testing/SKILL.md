@@ -60,8 +60,8 @@ If the rule is a calculation or a single query, put the test in `tests/MealPlann
 Postgres alone, without the volume that holds a household's plans: keep it that way. Everything else needs the whole app:
 
 1. Put it in the class for its area: `AppHostTests` (resources and wiring), `ApiTests`, `RecipeEditingTests`, `NutritionTests`, `RecipePhotoTests`,
-   `KitchenLinkTests`, `PlanningTests`, `CookingTests`, `CalendarTests`, `NotificationTests`, `McpTests`, `InvitationTests`, `GuestTests`, `DrinkTests`, `PasswordTests`, `ShoppingTests`, `StoreListTests`, `AisleTests`, `BackupTests`, or `WebTests`,
-   `AccountWebTests`, `GuestWebTests`, `DrinkWebTests`, `ShoppingWebTests`, `StoreWebTests`, `AisleWebTests`, `NutritionWebTests`, `CookingWebTests`, `PlanningWebTests`, `LateAnswerWebTests` and `BackupWebTests` (a real browser). Take `MealPlannerApp app` in the constructor; one running copy serves every test.
+   `KitchenLinkTests`, `PlanningTests`, `CookingTests`, `CalendarTests`, `NotificationTests`, `McpTests`, `InvitationTests`, `GuestTests`, `DrinkTests`, `PasswordTests`, `ShoppingTests`, `StoreListTests`, `RegularItemTests`, `FoodWarningTests`, `AisleTests`, `BackupTests`, or `WebTests`,
+   `AccountWebTests`, `GuestWebTests`, `DrinkWebTests`, `ShoppingWebTests`, `StoreWebTests`, `RegularItemWebTests`, `FoodWarningWebTests`, `AisleWebTests`, `NutritionWebTests`, `CookingWebTests`, `PlanningWebTests`, `LateAnswerWebTests` and `BackupWebTests` (a real browser). Take `MealPlannerApp app` in the constructor; one running copy serves every test.
 2. Get clients from the fixture, never from a fixed address:
    ```csharp
    using var client = await app.SignInAsync("demo");                    // signed in, in one household

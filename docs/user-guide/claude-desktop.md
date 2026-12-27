@@ -81,6 +81,9 @@ says whether **21+** is ticked and what their **Drink Notes** are, and it tells 
 when nobody at the table has **21+** ticked. Here it is Claude that keeps to this and that works out what you are missing. In
 [Pair a Drink](recipes.md#pair-a-drink) the app checks both itself.
 
+`save_plan` answers with the meals that somebody [can't eat or doesn't like](planning.md#when-somebody-cant-eat-a-meal), as the
+app shows them, so Claude can tell you and offer another one.
+
 `get_recipe` also gives the drinks kept with a recipe, and `review_meal_plan` says which recipe each meal is, so Claude can
 look them up for a planned dinner.
 
