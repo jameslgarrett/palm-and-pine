@@ -17,9 +17,6 @@ export default function Settings() {
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
 
-  async function loadCatalog() {
-    setCatalog(await api.appliances())
-  }
   useEffect(() => {
     let left = false   // an answer that comes late must not undo what somebody changed meanwhile
     api.getProfile().then((prof) => {
@@ -29,7 +26,7 @@ export default function Settings() {
       setPantry((prof.pantryStaples ?? []).join(', '))
     })
     api.members().then((m) => setMemberCount(m.length)).catch(() => {})
-    loadCatalog()
+    api.appliances().then(setCatalog).catch(() => {})
     return () => { left = true }
   }, [])
 

@@ -255,7 +255,7 @@ public sealed class AccountWebTests(MealPlannerApp app)
         await using var browser = await Browser.LaunchAsync(playwright);
         using var phone = new PretendPhone(app.RecipeSite, "chrome") { Site = "https://localhost" };
         var email = await app.RegisterMemberAsync("demo", "home");
-        var page = await Browser.SignInAsync(browser, app, email, MealPlannerApp.NewAccountPassword);
+        var page = await Browser.SignInAsync(browser, app, email, MealPlannerApp.NewAccountPassword, withServiceWorker: true);
         await page.Context.GrantPermissionsAsync(["notifications"]);
         await PlayGoogleAsync(page, phone);
         await page.GotoAsync("/me");

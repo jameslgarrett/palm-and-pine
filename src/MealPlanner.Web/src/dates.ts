@@ -19,5 +19,9 @@ export function weekRange(week: string) { const mon = parseIso(week); return `${
 export function dayLabel(date: string) { return parseIso(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) }
 /** "Monday" */
 export function dayName(date: string) { return parseIso(date).toLocaleDateString(undefined, { weekday: 'long' }) }
+/** "Tue, Jan 5", of a time, on this device's clock. */
+export function shortDay(time: string) { return new Date(time).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) }
+export function today() { return iso(new Date()) }
+export function daysUntil(date: string) { return Math.round((parseIso(date).getTime() - Date.now()) / 86_400_000) }
 export function thisWeek() { return iso(mondayOf(new Date())) }
 export function nextWeek() { return iso(addDays(mondayOf(new Date()), 7)) }

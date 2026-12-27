@@ -409,7 +409,7 @@ public sealed class ShoppingWebTests(MealPlannerApp app)
 
     private static async Task<IPage> SignInAtAsync(IBrowser browser, string address, string email)
     {
-        var page = await Browser.NewPageAsync(browser, address);
+        var page = await Browser.NewPageAsync(browser, address, withServiceWorker: true);
         await page.GotoAsync("/");
         await Browser.SignInAsync(page, email, MealPlannerApp.NewAccountPassword);
         return page;

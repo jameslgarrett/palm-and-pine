@@ -1,19 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, HttpError, type Calendars } from './api'
 import { dayLabel } from './dates'
 import { Spinner } from './Spinner'
 import { Group } from './ui'
+import { useAnswer } from './useAnswer'
 
 // Household settings card: the calendars that tell planning which evenings have little time for cooking.
 export default function CalendarSettings() {
-  const [saved, setSaved] = useState<Calendars | null>(null)   // null while they are read, which can take some seconds
+  const [saved, show] = useAnswer<Calendars | null>(null)   // null while they are read, which can take some seconds
   const [name, setName] = useState('')
   const [address, setAddress] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const load = () => api.calendars().then(setSaved).catch(() => setError('Could not load the calendars.'))
-  useEffect(() => { load() }, [])
+  const load = useCallback(() => show(api.calendars()).catch(() => setError('Could not load the calendars.')), [show])
+  useEffect(() => { load() }, [load])
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true); setError('')

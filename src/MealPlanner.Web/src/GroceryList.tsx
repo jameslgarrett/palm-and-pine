@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import type { Shopper, ShoppingItem, ShoppingList } from './api'
-import { useAuth } from './auth'
+import { useAuth } from './useAuth'
 import { Icon } from './Icon'
 import type { ListPlan } from './keptGroceries'
 import { itemsIn, useGroceries } from './liveGroceries'

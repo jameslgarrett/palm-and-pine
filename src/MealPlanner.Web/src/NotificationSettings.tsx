@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { api, HttpError } from './api'
-import { useAuth } from './auth'
+import { useAuth } from './useAuth'
 import { deviceId } from './notificationDevice'
 import { notificationState, turnOffNotifications, turnOnNotifications, type NotificationState } from './notifications'
 import { Spinner } from './Spinner'
 import { Group } from './ui'
+import { useAnswer } from './useAnswer'
 
 const WHY_NOT: Partial<Record<NotificationState, string>> = {
   insecure: 'Notifications need an address that starts with https://. Open Palm & Pine at that address to turn them on.',
@@ -16,16 +17,16 @@ const WHY_NOT: Partial<Record<NotificationState, string>> = {
 // Profile card: whether this phone or browser is told about things while the app is closed.
 export default function NotificationSettings() {
   const { isAdmin } = useAuth()
-  const [state, setState] = useState<NotificationState>()
+  const [state, show] = useAnswer<NotificationState | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
 
-  useEffect(() => { notificationState().then(setState).catch(() => setError('Could not check this device. Reload this page to try again.')) }, [])
+  useEffect(() => { show(notificationState()).catch(() => setError('Could not check this device. Reload this page to try again.')) }, [show])
 
-  async function run(action: () => Promise<NotificationState | void>, done = '') {
+  async function run(action: () => Promise<unknown>, done = '') {
     setBusy(true); setNote(''); setError('')
-    try { const now = await action(); if (now) setState(now); setNote(done) }
+    try { await action(); setNote(done) }
     catch (e) { setError(e instanceof HttpError && e.status === 502 ? e.message : 'That didn’t work. Please try again.') }
     finally { setBusy(false) }
   }
@@ -39,13 +40,13 @@ export default function NotificationSettings() {
       </p>
       {state && WHY_NOT[state] && <p className="px-4 py-3">{WHY_NOT[state]}</p>}
       {state === 'off' && (
-        <div className="p-4"><button type="button" onClick={() => run(turnOnNotifications)} disabled={busy} className="btn w-full bg-tint-fill text-white">{busy && <Spinner />}Turn On Notifications</button></div>
+        <div className="p-4"><button type="button" onClick={() => run(() => show(turnOnNotifications()))} disabled={busy} className="btn w-full bg-tint-fill text-white">{busy && <Spinner />}Turn On Notifications</button></div>
       )}
       {state === 'on' && (
         <>
           <div className="flex min-h-13 items-center justify-between px-4"><span>This Device</span><span className="text-secondary">On</span></div>
           <button type="button" onClick={test} disabled={busy} className="block min-h-12 w-full px-4 text-left text-tint">Send a Test</button>
-          <button type="button" onClick={() => run(turnOffNotifications)} disabled={busy} className="block min-h-12 w-full px-4 text-left text-red">Turn Off</button>
+          <button type="button" onClick={() => run(() => show(turnOffNotifications()))} disabled={busy} className="block min-h-12 w-full px-4 text-left text-red">Turn Off</button>
         </>
       )}
       {note && <p role="status" className="px-4 py-3 text-subhead text-green">{note}</p>}

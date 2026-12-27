@@ -25,7 +25,7 @@ public static class ShoppingEndpoints
         // The list as the plan is now, or started over.
         group.MapGet("", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, SharedShoppingList list, ShoppingListUpdates updates, HttpContext ctx, Guid id, bool? rebuild) =>
         {
-            if (await ApiEndpoints.GetOrBuildShoppingListAsync(db, id, rebuild == true) is null) return Results.NotFound();
+            if (await WeekShoppingList.GetOrBuildAsync(db, id, rebuild == true) is null) return Results.NotFound();
             if (rebuild == true) updates.Changed(id);
             return Results.Ok(await list.ReadAsync(id, UserId(ctx)));
         });
@@ -34,7 +34,7 @@ public static class ShoppingEndpoints
         // sign-in it was asked with.
         group.MapGet("/live", async (AppDbContext db, SharedShoppingList list, IHostApplicationLifetime app, HttpContext ctx, Guid id) =>
         {
-            if (await ApiEndpoints.GetOrBuildShoppingListAsync(db, id, rebuild: false) is null) return Results.NotFound();
+            if (await WeekShoppingList.GetOrBuildAsync(db, id, rebuild: false) is null) return Results.NotFound();
             var signIn = ctx.Features.Get<IAuthenticateResultFeature>()?.AuthenticateResult?.Properties;
             return TypedResults.ServerSentEvents(list.WatchAsync(id, UserId(ctx), signIn?.ExpiresUtc ?? DateTimeOffset.UtcNow.AddHours(1), app.ApplicationStopping));
         });
@@ -45,13 +45,13 @@ public static class ShoppingEndpoints
 
         // Groceries: this person got it, or it has to be bought after all.
         group.MapPut("/got", async (AppDbContext db, SharedShoppingList list, HttpContext ctx, Guid id, GotDto dto) =>
-            await list.SetHaveAsync(id, dto.LineId, dto.Got, (await ApiEndpoints.CurrentMemberAsync(ctx, db))!.Id)
+            await list.SetHaveAsync(id, dto.LineId, dto.Got, (await MemberEndpoints.CurrentMemberAsync(ctx, db))!.Id)
                 ? Results.Ok(await list.ReadAsync(id, UserId(ctx))) : Results.NotFound());
 
         // Groceries: this person will get these, or won't after all.
         group.MapPut("/claims", async (AppDbContext db, SharedShoppingList list, HttpContext ctx, Guid id, ClaimDto dto) =>
         {
-            var me = (await ApiEndpoints.CurrentMemberAsync(ctx, db))!.Id;
+            var me = (await MemberEndpoints.CurrentMemberAsync(ctx, db))!.Id;
             var lineIds = dto.LineIds ?? [];
             return await (dto.Claimed ? list.ClaimAsync(id, lineIds, me, dto.TakeOver) : list.ReleaseAsync(id, lineIds, me))
                 ? Results.Ok(await list.ReadAsync(id, UserId(ctx))) : Results.NotFound();
@@ -59,7 +59,7 @@ public static class ShoppingEndpoints
 
         // Groceries: nobody has to buy it this week, or somebody has to after all.
         group.MapPut("/removed", async (AppDbContext db, SharedShoppingList list, HttpContext ctx, Guid id, RemovedDto dto) =>
-            await list.SetRemovedAsync(id, dto.LineId, dto.Removed, (await ApiEndpoints.CurrentMemberAsync(ctx, db))!.Id)
+            await list.SetRemovedAsync(id, dto.LineId, dto.Removed, (await MemberEndpoints.CurrentMemberAsync(ctx, db))!.Id)
                 ? Results.Ok(await list.ReadAsync(id, UserId(ctx))) : Results.NotFound());
 
         // Groceries: from now on it is in this part of the store, or in this store.

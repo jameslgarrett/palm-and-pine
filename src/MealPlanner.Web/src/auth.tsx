@@ -1,27 +1,8 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { smallPhoto } from './photoFile'
 import { api, getActiveTenant, setActiveTenant as storeActive, type Tenant } from './api'
 import { isLoggedIn, rememberPerson, signInEvents, signOut } from './signIn'
-
-type AuthState = {
-  authed: boolean
-  email?: string
-  name?: string
-  initials: string
-  photo?: string
-  isAdmin: boolean
-  tenants: Tenant[]
-  active: string
-  loadFailed: boolean
-  refresh: () => Promise<boolean>
-  retry: () => Promise<void>
-  switchTenant: (subdomain: string) => void
-  uploadPhoto: (file: File) => Promise<void>
-  signOut: () => void
-}
-
-const Ctx = createContext<AuthState | null>(null)
-export const useAuth = () => useContext(Ctx)!
+import { AuthContext } from './useAuth'
 
 function fileToDataUrl(file: Blob) {
   return new Promise<string>((resolve, reject) => {
@@ -44,7 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState(getActiveTenant())
   const [loadFailed, setLoadFailed] = useState(false)
 
-  /** Loads the account. Answers whether that worked. */
+  /** Goes by the sign-in as it is now, and loads the account. Answers whether that worked. */
   async function refresh() {
     if (!isLoggedIn()) {
       setAuthed(false); setTenants([]); setEmail(undefined); setPhoto(undefined); setIsAdmin(false); setActive('')
@@ -53,6 +34,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setAuthed(true)
     setActive(getActiveTenant())
+    return load()
+  }
+
+  async function load() {
     try {
       const t = await api.myTenants()
       if (!isLoggedIn()) return false // signed out while this loaded, so there is nothing to remember
@@ -102,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signInEvents.addEventListener('ended', ended)
     signInEvents.addEventListener('unreachable', unreachable)
     window.addEventListener('storage', inAnotherTab)
-    refresh()
+    if (isLoggedIn()) load()   // otherwise there is nothing to load
     return () => {
       signInEvents.removeEventListener('ended', ended)
       signInEvents.removeEventListener('unreachable', unreachable)
@@ -125,8 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const initials = (((first?.[0] ?? '') + (last?.[0] ?? '')) || (email ?? '?').slice(0, 2)).toUpperCase()
 
   return (
-    <Ctx.Provider value={{ authed, email, name, initials, photo, isAdmin, tenants, active, loadFailed, refresh, retry, switchTenant, uploadPhoto, signOut }}>
+    <AuthContext.Provider value={{ authed, email, name, initials, photo, isAdmin, tenants, active, loadFailed, refresh, retry, switchTenant, uploadPhoto, signOut }}>
       {children}
-    </Ctx.Provider>
+    </AuthContext.Provider>
   )
 }

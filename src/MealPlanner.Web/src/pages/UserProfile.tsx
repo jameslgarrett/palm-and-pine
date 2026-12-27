@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useAuth } from '../auth'
+import { useAuth } from '../useAuth'
 import { api, type Drinks, type Preferences } from '../api'
 import { DrinkFields, WordsField } from '../preferences'
 import { csv, parseCsv } from '../words'

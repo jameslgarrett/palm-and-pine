@@ -1,24 +1,25 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, type ApplianceItem } from '../api'
 import { Backups } from '../Backups'
 import { Icon } from '../Icon'
 import { PasswordLinks } from '../PasswordLinks'
 import { Group, Page, Placeholder } from '../ui'
+import { useAnswer } from '../useAnswer'
 
 // Master-admin area — platform-wide catalogs, role-gated (not the per-household settings page).
 export default function Admin() {
   const [allowed, setAllowed] = useState<boolean | null>(null)
-  const [catalog, setCatalog] = useState<ApplianceItem[]>([])
+  const [catalog, show] = useAnswer<ApplianceItem[]>([])
   const [newApp, setNewApp] = useState('')
   const [err, setErr] = useState('')
 
-  async function loadCatalog() { setCatalog(await api.appliances()) }
+  const loadCatalog = useCallback(() => show(api.appliances()), [show])
 
   useEffect(() => {
     api.me()
       .then((m) => { setAllowed(m.isAdmin); if (m.isAdmin) loadCatalog() })
       .catch(() => setAllowed(false))
-  }, [])
+  }, [loadCatalog])
 
   if (allowed === null) return <Placeholder title="Master Admin">Loading…</Placeholder>
   if (!allowed) return <Placeholder title="Master Admin">You don’t have access to this area.</Placeholder>

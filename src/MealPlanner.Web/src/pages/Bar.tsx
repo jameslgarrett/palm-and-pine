@@ -1,22 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, HttpError, type BarItem, type BarShelf } from '../api'
 import { SHELVES } from '../drinks'
 import { Icon } from '../Icon'
 import { Group, Note, Page } from '../ui'
+import { useAnswer } from '../useAnswer'
 
 /** Everything the household has to pour or to mix with. Drinks for a recipe are suggested from it. */
 export default function Bar() {
-  const [items, setItems] = useState<BarItem[] | null>(null)
+  const [items, show] = useAnswer<BarItem[] | null>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
 
-  async function load() {
-    setItems(await api.bar())
-  }
-  useEffect(() => { api.bar().then(setItems).catch(() => setError('Could not load your bar. Reload this page to try again.')) }, [])
+  const load = useCallback(() => show(api.bar()), [show])
+  useEffect(() => { load().catch(() => setError('Could not load your bar. Reload this page to try again.')) }, [load])
 
   async function run(action: () => Promise<string | void>) {
     setBusy(true); setMsg(''); setError('')

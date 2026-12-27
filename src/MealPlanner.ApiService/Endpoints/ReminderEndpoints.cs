@@ -18,7 +18,7 @@ public static class ReminderEndpoints
     {
         var mine = app.MapGroup("/api/reminders").RequireHousehold();
 
-        mine.MapGet("", async (HttpContext ctx, AppDbContext db, CancellationToken ct) => await ApiEndpoints.CurrentMemberAsync(ctx, db) is { } me
+        mine.MapGet("", async (HttpContext ctx, AppDbContext db, CancellationToken ct) => await MemberEndpoints.CurrentMemberAsync(ctx, db) is { } me
             ? Results.Ok(new
             {
                 start = me.StartReminder, minutesEarly = me.StartReminderMinutes, takeOut = me.ThawReminder, takeOutTime = me.ThawReminderTime,
@@ -30,7 +30,7 @@ public static class ReminderEndpoints
         {
             if (!Enum.IsDefined(wish.Start) || wish.MinutesEarly is < 0 or > MostMinutesEarly)
                 return Results.Problem("There is no such reminder.", statusCode: StatusCodes.Status400BadRequest);
-            if (await ApiEndpoints.CurrentMemberAsync(ctx, db) is not { } me) return Results.NotFound();
+            if (await MemberEndpoints.CurrentMemberAsync(ctx, db) is not { } me) return Results.NotFound();
             (me.StartReminder, me.StartReminderMinutes, me.ThawReminder, me.ThawReminderTime) = (wish.Start, wish.MinutesEarly, wish.TakeOut, wish.TakeOutTime);
             await db.SaveChangesAsync(ct);
             return Results.NoContent();

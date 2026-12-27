@@ -3,19 +3,20 @@ import { api, type ClaudeKey } from './api'
 import { claudeDesktopConfig, worksFromAnywhere } from './claudeDesktop'
 import { copyText } from './clipboard'
 import { Group } from './ui'
+import { useAnswer } from './useAnswer'
 
 // Household settings card: the signed-in person's own key for Claude Desktop. The key is only shown right after it is made.
 export default function ClaudeDesktopSettings() {
-  const [mine, setMine] = useState<ClaudeKey | null>(null)
+  const [mine, show] = useAnswer<ClaudeKey | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState('')
 
-  useEffect(() => { api.claudeKey().then(setMine).catch(() => setError('Could not load your Claude Desktop key.')) }, [])
+  useEffect(() => { show(api.claudeKey()).catch(() => setError('Could not load your Claude Desktop key.')) }, [show])
 
   async function run(action: () => Promise<ClaudeKey>) {
     setBusy(true); setError(''); setCopied('')
-    try { setMine(await action()) } catch { setError('That didn’t work. Please try again.') } finally { setBusy(false) }
+    try { await show(action()) } catch { setError('That didn’t work. Please try again.') } finally { setBusy(false) }
   }
   const make = () => run(api.createClaudeKey)
   const replace = () => {

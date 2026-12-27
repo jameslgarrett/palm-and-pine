@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, HttpError, type GuestInvitation as Invitation } from '../api'
-import { useAuth } from '../auth'
+import { useAuth } from '../useAuth'
 import { dayLabel } from '../dates'
 import { DrinkFields, PreferencesSummary, WordsField } from '../preferences'
 import { csv, parseCsv } from '../words'

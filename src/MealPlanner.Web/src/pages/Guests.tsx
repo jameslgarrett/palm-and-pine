@@ -1,27 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, type Guest, type InvitationLink } from '../api'
-import { dayLabel } from '../dates'
+import { dayLabel, shortDay } from '../dates'
 import { Icon } from '../Icon'
 import { LinkToSend } from '../LinkActions'
 import { DrinkFields, PreferencesSummary, WordsField } from '../preferences'
 import { csv, parseCsv } from '../words'
 import { Note, Page } from '../ui'
+import { useAnswer } from '../useAnswer'
 import { Avatar } from './ProfileMenu'
-
-/** "Tue, Jan 5", on this device's clock. */
-const day = (time: string) => new Date(time).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 
 /** The people this household has over for dinner: the evenings they come, what they eat, and the link each one gets. */
 export default function Guests() {
-  const [guests, setGuests] = useState<Guest[] | null>(null)
+  const [guests, show] = useAnswer<Guest[] | null>(null)
   const [newName, setNewName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function load() {
-    setGuests(await api.guests())
-  }
+  const load = useCallback(() => show(api.guests()), [show])
   useEffect(() => {
     const again = () => { load().catch(() => setError('Could not load your guests. Reload this page to try again.')) }
     again()
@@ -29,7 +25,7 @@ export default function Guests() {
     const back = () => { if (document.visibilityState === 'visible') again() }
     document.addEventListener('visibilitychange', back)
     return () => document.removeEventListener('visibilitychange', back)
-  }, [])
+  }, [load])
 
   async function add() {
     if (!newName.trim()) return
@@ -62,7 +58,7 @@ export default function Guests() {
 function status(g: Guest) {
   return g.ownProfile ? 'Brings their own profile'
     : g.connected ? 'Connected their account'
-    : g.invitedUntil ? `Their link works until ${day(g.invitedUntil)}`
+    : g.invitedUntil ? `Their link works until ${shortDay(g.invitedUntil)}`
     : 'No link yet'
 }
 

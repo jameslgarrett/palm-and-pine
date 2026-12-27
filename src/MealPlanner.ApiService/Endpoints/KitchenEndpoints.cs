@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using MealPlanner.ApiService.Kitchen;
+using MealPlanner.ApiService.Shopping;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
@@ -102,7 +103,7 @@ public static partial class KitchenEndpoints
             if (await ResolveAsync(token, db, tenant, ct) is null) return Results.NotFound();
             var planId = await db.MealPlans.AsNoTracking().Where(p => p.Status != PlanStatus.Archived)
                 .OrderByDescending(p => p.WeekStart).ThenByDescending(p => p.CreatedAt).Select(p => (Guid?)p.Id).FirstOrDefaultAsync(ct);
-            var list = planId is { } pid ? await ApiEndpoints.GetOrBuildShoppingListAsync(db, pid, rebuild: false) : null;
+            var list = planId is { } pid ? await WeekShoppingList.GetOrBuildAsync(db, pid, rebuild: false) : null;
             var atHome = await db.AtHomeAsync(planId ?? Guid.Empty, KitchenClock.Today(cfg[KitchenClock.Setting]), ct);
             var lines = (list?.lines ?? []).Where(l => !l.AlreadyHave).OrderBy(l => l.Category).ThenBy(l => l.Name).Select(l =>
                 string.Join(", ", new[] { l.Amount, atHome(l.Name) is { } some ? $"{some} at home" : null }.Where(about => !string.IsNullOrWhiteSpace(about))) is { Length: > 0 } about

@@ -128,7 +128,13 @@ app.MapGet("/", () => "MealPlanner API");
 app.MapGet("/whoami", (ITenantContext tenant) => new { tenantId = tenant.TenantId });
 
 // Everything under /api needs a signed-in user, in development mode too: the web app is open to the home network.
-app.MapMealPlannerApi();
+app.MapAccount();
+app.MapHousehold();
+app.MapMembers();
+app.MapRecipes();
+app.MapPlans();
+app.MapOrders();
+app.MapNeededItems();
 
 // The week's grocery list, shared by everyone who is shopping for it.
 app.MapShopping();

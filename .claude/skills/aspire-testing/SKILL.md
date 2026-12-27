@@ -61,7 +61,7 @@ Postgres alone, without the volume that holds a household's plans: keep it that 
 
 1. Put it in the class for its area: `AppHostTests` (resources and wiring), `ApiTests`, `RecipeEditingTests`, `NutritionTests`, `RecipePhotoTests`,
    `KitchenLinkTests`, `PlanningTests`, `CookingTests`, `CalendarTests`, `NotificationTests`, `McpTests`, `InvitationTests`, `GuestTests`, `DrinkTests`, `PasswordTests`, `ShoppingTests`, `StoreListTests`, `BackupTests`, or `WebTests`,
-   `AccountWebTests`, `GuestWebTests`, `DrinkWebTests`, `ShoppingWebTests`, `StoreWebTests`, `NutritionWebTests`, `CookingWebTests`, `PlanningWebTests` and `BackupWebTests` (a real browser). Take `MealPlannerApp app` in the constructor; one running copy serves every test.
+   `AccountWebTests`, `GuestWebTests`, `DrinkWebTests`, `ShoppingWebTests`, `StoreWebTests`, `NutritionWebTests`, `CookingWebTests`, `PlanningWebTests`, `LateAnswerWebTests` and `BackupWebTests` (a real browser). Take `MealPlannerApp app` in the constructor; one running copy serves every test.
 2. Get clients from the fixture, never from a fixed address:
    ```csharp
    using var client = await app.SignInAsync("demo");                    // signed in, in one household
@@ -72,7 +72,10 @@ Postgres alone, without the volume that holds a household's plans: keep it that 
 3. Tests share one database and run one at a time, so make your own data and don't count on totals. Use a week far in the
    future for plans, and delete a plan you create for the current week.
 4. Name the test as a sentence about what the person gets: `A_dining_out_day_has_no_meals`.
-5. Break the code on purpose once and see the test fail. A test that can't fail proves nothing.
+5. Open pages with `Browser.NewPageAsync` or `Browser.SignInAsync`. They keep the service worker (`sw.js`) from running, because Playwright
+   misses some requests at the moment when it takes over a page, and then what `RouteAsync` blocks gets through now and then. Only
+   a test about notifications or about opening the app without reception passes `withServiceWorker: true`.
+6. Break the code on purpose once and see the test fail. A test that can't fail proves nothing.
 
 Services run as separate processes. You can't replace a class inside one; change it from outside with
 `WithEnvironment(...)` in the fixture, the way planning gets its stand-in.

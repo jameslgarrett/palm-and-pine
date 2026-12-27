@@ -156,7 +156,7 @@ dotnet test --project tests/MealPlanner.Tests --filter-class MealPlanner.Tests.S
 
 ## Which scenario fits an endpoint?
 
-An endpoint says so itself, in [`ApiEndpoints.cs`](../../src/MealPlanner.ApiService/Endpoints/ApiEndpoints.cs):
+An endpoint says so itself, in [`PlanEndpoints.cs`](../../src/MealPlanner.ApiService/Endpoints/PlanEndpoints.cs):
 
 ```csharp
 api.MapPost("/plans/{id:guid}/finalize", [SeedWith(Scenario.PlannedWeek)] async (AppDbContext db, Guid id) =>

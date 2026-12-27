@@ -8,8 +8,11 @@ public static class Browser
     public static async Task<IBrowser> LaunchAsync(IPlaywright playwright) =>
         await playwright.Chromium.LaunchAsync(new() { Channel = "chrome" });
 
-    /// <summary>A new page that is not signed in. The size defaults to an iPhone's.</summary>
-    public static async Task<IPage> NewPageAsync(IBrowser browser, string baseUrl, int width = 393, int height = 852)
+    /// <summary>
+    /// A new page that is not signed in. The size defaults to an iPhone's. Only tests about sw.js let it run: at the moment when it
+    /// takes over a page, Playwright misses some of the page's requests, and then what a test blocks or holds back gets through.
+    /// </summary>
+    public static async Task<IPage> NewPageAsync(IBrowser browser, string baseUrl, int width = 393, int height = 852, bool withServiceWorker = false)
     {
         var context = await browser.NewContextAsync(new()
         {
@@ -18,6 +21,7 @@ public static class Browser
             DeviceScaleFactor = 1.5f,
             ColorScheme = ColorScheme.Light,
             ReducedMotion = ReducedMotion.Reduce,
+            ServiceWorkers = withServiceWorker ? ServiceWorkerPolicy.Allow : ServiceWorkerPolicy.Block,
             TimezoneId = "UTC",        // the sample plan is for the current week in UTC
             IgnoreHTTPSErrors = true,  // only ever this computer's own development certificate
         });
@@ -25,9 +29,9 @@ public static class Browser
     }
 
     public static async Task<IPage> SignInAsync(IBrowser browser, MealPlannerApp app,
-        string email = MealPlannerApp.DemoEmail, string password = MealPlannerApp.DemoPassword)
+        string email = MealPlannerApp.DemoEmail, string password = MealPlannerApp.DemoPassword, bool withServiceWorker = false)
     {
-        var page = await NewPageAsync(browser, app.WebUrl);
+        var page = await NewPageAsync(browser, app.WebUrl, withServiceWorker: withServiceWorker);
         await page.GotoAsync("/");
         await SignInAsync(page, email, password);
         return page;
