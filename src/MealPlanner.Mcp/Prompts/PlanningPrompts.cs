@@ -47,8 +47,10 @@ public static class PlanningPrompts
         5. Use the Playwright MCP tools to build a cart from the remaining items, one store after another and only in stores that
            sell online (store-brand unless name-brand is clearly better). For the others, give the user the list to take along,
            sorted by aisle where the items have one.
-        6. STOP before checkout — the user does the final "Place Order", after anything the notes ask for first. Remind them of it here.
-        7. After they confirm, call record_order to log what was purchased. Pass the ids of the needed items that were
+        6. Call get_spending. If there is a monthlyBudget, say what is left of it this month and what the cart comes to, and if it
+           is too much, which items could wait or be cheaper.
+        7. STOP before checkout — the user does the final "Place Order", after anything the notes ask for first. Remind them of it here.
+        8. After they confirm, call record_order to log what was purchased. Pass the ids of the needed items that were
            bought as neededItemIds, or they come back on the next list.
         """;
 }

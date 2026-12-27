@@ -1,6 +1,7 @@
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Meals;
+using MealPlanner.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.ApiService.Endpoints;
@@ -10,6 +11,9 @@ public static class SpendingEndpoints
 {
     /// <param name="Date">The day it was bought, on the kitchen's clock.</param>
     public sealed record PurchaseDto(string? Store, decimal Total, DateOnly Date);
+
+    /// <param name="Budget">For a month. Null takes it away.</param>
+    public sealed record BudgetDto(decimal? Budget);
 
     public static IEndpointRouteBuilder MapSpending(this IEndpointRouteBuilder app)
     {
@@ -34,6 +38,16 @@ public static class SpendingEndpoints
                 Store = (await db.StoreMapAsync(ct)).Find(store) ?? store, Total = decimal.Round(dto.Total, 2, MidpointRounding.AwayFromZero),
                 PlacedAt = Spending.NoonOf(dto.Date, KitchenClock.Zone(cfg[KitchenClock.Setting])),
             });
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
+        group.MapPut("/budget", async (AppDbContext db, ITenantContext tenant, BudgetDto dto, CancellationToken ct) =>
+        {
+            if (dto.Budget is <= 0 or >= Spending.MostAtOnce) return Problem("Enter what you want to spend in a month.");
+            if (await db.Profiles.FirstOrDefaultAsync(ct) is not { } profile)
+                db.Profiles.Add(profile = new() { TenantId = tenant.TenantId!.Value, AvailableAppliances = await db.ApplianceCatalog.OrderBy(a => a.SortOrder).Select(a => a.Name).ToListAsync(ct) });   // as the page Household shows it until somebody saves it
+            profile.GroceryBudget = dto.Budget is { } budget ? decimal.Round(budget, 2, MidpointRounding.AwayFromZero) : null;
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         });

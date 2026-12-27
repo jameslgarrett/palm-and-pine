@@ -35,6 +35,41 @@ public sealed class SpendingTests(MealPlannerApp app)
         Assert.Equal((41.20m, "Walmart 41.20"), await MonthAsync(alex, today));
     }
 
+    [Fact]
+    public async Task A_budget_says_what_is_left_of_the_month()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var today = await TodayAsync(alex);
+        await AddAsync(alex, "Walmart", 120.50m, today);
+        await AddAsync(alex, "Walmart", 400, today.AddMonths(-1));   // of another month's budget
+        Assert.Equal((null, null), await BudgetAsync());
+
+        (await SaveAsync(600)).EnsureSuccessStatusCode();
+        Assert.Equal((600m, 479.50m), await BudgetAsync());
+        await AddAsync(alex, "Farmers Market", 500, today);
+        Assert.Equal((600m, -20.50m), await BudgetAsync());
+        foreach (var odd in new decimal[] { 0, -5, 100_000 }) Assert.Equal(HttpStatusCode.BadRequest, (await SaveAsync(odd)).StatusCode);
+
+        // Saving the household's other settings leaves it as it is, and Claude Desktop knows it.
+        var profile = await alex.GetFromJsonAsync<JsonElement>("/api/profile", Ct);
+        (await alex.PutAsJsonAsync("/api/profile", profile, Ct)).EnsureSuccessStatusCode();
+        await using (var claude = await McpTests.ConnectAsync(app, alex))
+        {
+            var known = await McpTests.CallAsync(claude, "get_spending", []);
+            Assert.Equal((600m, -20.50m), (known.GetProperty("monthlyBudget").GetDecimal(), known.GetProperty("leftThisMonth").GetDecimal()));
+        }
+        (await SaveAsync(null)).EnsureSuccessStatusCode();
+        Assert.Equal((null, null), await BudgetAsync());
+
+        Task<HttpResponseMessage> SaveAsync(decimal? budget) => alex.PutAsJsonAsync("/api/spending/budget", new { budget }, Ct);
+        async Task<(decimal?, decimal?)> BudgetAsync()
+        {
+            var spending = await alex.GetFromJsonAsync<JsonElement>("/api/spending", Ct);
+            return (spending.GetProperty("budget").Deserialize<decimal?>(), spending.GetProperty("left").Deserialize<decimal?>());
+        }
+    }
+
     /// <summary>Claude reads the photo of the receipt. What it passes on counts on the day of the receipt, and only once.</summary>
     [Fact]
     public async Task A_receipt_shown_to_Claude_counts_on_its_own_day_and_only_once()
@@ -67,7 +102,7 @@ public sealed class SpendingTests(MealPlannerApp app)
             .Select(i => $"{i.GetProperty("name").GetString()} {i.GetProperty("amount").GetString()} {i.GetProperty("price")}"));
         using var home = await app.SignInAsync("home");
         Assert.Equal(HttpStatusCode.NotFound, (await home.GetAsync($"/api/spending/{receipt}", Ct)).StatusCode);
-        var known = (await McpTests.CallAsync(claude, "get_spending", new() { ["months"] = 2 })).EnumerateArray().First();
+        var known = (await McpTests.CallAsync(claude, "get_spending", new() { ["months"] = 2 })).GetProperty("months").EnumerateArray().First();
         Assert.Equal(($"{day:yyyy-MM}", 43.40m, 3), (known.GetProperty("month").GetString(), known.GetProperty("total").GetDecimal(), known.GetProperty("purchases").GetArrayLength()));
 
         Task<JsonElement> RecordAsync(string date, decimal total, bool secondTime = false) =>

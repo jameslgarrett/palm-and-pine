@@ -81,6 +81,53 @@ public sealed class SpendingWebTests(MealPlannerApp app)
         await Assertions.Expect(page.GetByText("Nothing spent")).ToBeVisibleAsync();
     }
 
+    [Fact]
+    public async Task A_budget_shows_what_is_left_and_when_it_is_used_up()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var today = await SpendingTests.TodayAsync(alex);
+        var (thisMonth, lastMonth) = (new DateOnly(today.Year, today.Month, 1), new DateOnly(today.Year, today.Month, 1).AddMonths(-1));
+        foreach (var (store, back, total) in new[] { ("Walmart", 0, 342.18m), ("Sam's Club", 0, 96.40m), ("Walmart", 1, 418.75m), ("Sam's Club", 1, 160), ("Walmart", 2, 655.10m), ("Walmart", 3, 390) })
+            await SpendingTests.AddAsync(alex, store, total, thisMonth.AddMonths(-back));
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        await page.GotoAsync("/spending");
+        var (budget, save, status) = (page.GetByLabel("Budget for a month"), page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }), page.GetByRole(AriaRole.Status));
+        await Assertions.Expect(save).ToBeDisabledAsync();
+        await Assertions.Expect(page.GetByText("your budget of")).ToHaveCountAsync(0);
+
+        await budget.FillAsync("about 600");
+        await Assertions.Expect(save).ToBeDisabledAsync();
+        await budget.FillAsync("600");
+        await save.ClickAsync();
+        await Assertions.Expect(status).ToHaveTextAsync("Your budget is $600.00 a month.");
+        await Assertions.Expect(budget).ToHaveValueAsync("$600");
+        await Assertions.Expect(page.GetByText("$161.42 left of your budget of $600.00")).ToBeVisibleAsync();
+        await Browser.SaveWholePageAsync(page, "budget-1-left");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new($"^{Name(lastMonth, always: true)}: ") }).ClickAsync();
+        await Assertions.Expect(page.GetByText("$21.25 under your budget of $600.00")).ToBeVisibleAsync();
+
+        // Whoever orders sees it too.
+        await page.GotoAsync("/order");
+        await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { NameRegex = new("^What You Spend") })).ToContainTextAsync("$161.42 left of this month’s budget");
+        await SpendingTests.AddAsync(alex, "Walmart", 200, thisMonth);
+        await page.ReloadAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { NameRegex = new("^What You Spend") })).ToContainTextAsync("$38.58 over this month’s budget");
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new("^What You Spend") }).ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "budget-2-order");
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new("^What You Spend") }).ClickAsync();
+        await Assertions.Expect(page.GetByText("$38.58 over your budget of $600.00")).ToBeVisibleAsync();
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await Browser.SaveStepAsync(page, "budget-3-over-dark");
+
+        await budget.FillAsync("");
+        await save.ClickAsync();
+        await Assertions.Expect(status).ToHaveTextAsync("You have no budget now.");
+        await Assertions.Expect(page.GetByText("your budget of")).ToHaveCountAsync(0);
+    }
+
     /// <summary>"November", and "November 2026" once that is another year.</summary>
     private static string Name(DateOnly month, bool always = false) =>
         month.ToString(always || month.Year != DateTime.Now.Year ? "MMMM yyyy" : "MMMM", CultureInfo.InvariantCulture);

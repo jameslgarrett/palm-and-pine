@@ -267,7 +267,7 @@ order yourself, use [Claude Desktop](claude-desktop.md).
 
 ## What you spend
 
-<img src="images/spending.jpg" width="260" alt="What You Spend: this month's total, a column for each of the last six months made up of its stores, and the amount for each store">
+<img src="images/spending.jpg" width="260" alt="What You Spend: this month's total, what is left of the budget, and a column for each of the last six months made up of its stores, with a dashed line at the budget">
 
 **What You Spend** (`/spending`) adds up your groceries by month and store. It is under **Household**, and at the end of **Order**.
 
@@ -278,6 +278,11 @@ order yourself, use [Claude Desktop](claude-desktop.md).
   placed.
 - **Tap a month** to see what each store got and every purchase in it. A purchase with a number of items, such as
   **12 items**, opens with a tap and lists them with their prices. **12 Months** shows a whole year.
+
+**Set a budget.** Under **Monthly Budget**, type what you want to spend in a month at most, and tap **Save**. The page then says how much is
+left this month and how many days there are to go, or by how much you are over. The dashed line in the chart shows the budget in every
+month. **Order** says what is left too, and Claude Desktop compares it with the cart before you order. A change counts for all the
+months you see. Empty the field to have no budget.
 
 To correct a purchase, remove it with its **×** and add it again. An order for which nobody said the total is in the list as **No
 total** and doesn't count, unless every item in it has a price.

@@ -310,7 +310,8 @@ export type ShoppingList = { listId: string; readAt: number; together: boolean; 
 /** `departments` are all there are, in the order the household walks past them in this store. */
 export type Store = { name: string; categories: string[]; onlyInBulk: boolean; departments: string[] }
 /** What was spent on groceries. The latest month is last. `month` is its first day, and `total` is null when nobody said what it cost. */
-export type Spending = { stores: string[]; months: SpendingMonth[] }
+// `budget` is for a month, and `left` what is left of it this month: below zero when they spent more.
+export type Spending = { stores: string[]; months: SpendingMonth[]; budget: number | null; left: number | null }
 export type SpendingMonth = { month: string; total: number; byStore: { store: string; total: number }[]; purchases: Purchase[] }
 export type Purchase = { id: string; date: string; store: string; total: number | null; items: number }
 export type PurchasedItem = { id: string; name: string; amount: string | null; price: number | null }
@@ -480,6 +481,8 @@ export const api = {
   spending: () => http<Spending>('/spending'),
   addPurchase: async (purchase: { store: string; total: number; date: string }) => explained<void>(await send('/api/spending',
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(purchase) })),
+  saveBudget: async (budget: number | null) => explained<void>(await send('/api/spending/budget',
+    { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ budget }) })),
   purchasedItems: (id: string) => http<PurchasedItem[]>(`/spending/${id}`),
   removePurchase: (id: string) => http(`/spending/${id}`, { method: 'DELETE' }),
   addToBar: async (text: string) => explained<{ added: number; alreadyThere: number }>(await send('/api/bar',

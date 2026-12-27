@@ -333,6 +333,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
         ("POST", "/api/plans/manual", new { weekStart = "2033-01-10", entries = new[] { new { date = "2033-01-10", slot = "Dinner", recipeId = d.Recipe, isEasyNight = false } } }),
         ("PUT", "/api/profile", new { lowCarb = false, dislikes = new[] { "Changed" }, appliances = Array.Empty<string>(), pantryStaples = Array.Empty<string>() }),
         ("PUT", "/api/reminders", new { start = "EveryDinner", minutesEarly = 0, takeOut = true, takeOutTime = "20:00" }),
+        ("PUT", "/api/spending/budget", new { budget = 1 }),
         ("PUT", "/api/stores", new { stores = new[] { new { name = "Changed" } } }),
         ("PUT", $"/api/plans/{d.Plan}/shopping-list/moved", new { lineId = d.Line, category = "Produce", store = "Walmart" }),
         ("POST", "/api/kitchen-link", null),

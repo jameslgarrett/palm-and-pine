@@ -180,15 +180,19 @@ public static class OrderingTools
         return new { recorded = true, orderId = order.Id, store = st, date = $"{day:yyyy-MM-dd}", total, neededItemsBought = bought };
     }
 
-    [McpServerTool(Name = "get_spending"), Description("What the household spent on groceries, by month and store, with every purchase: orders and receipts recorded with record_order, and what people typed in the app. It only knows those, so don't take it for everything the household spent. A total of null means that nobody said what it cost.")]
+    [McpServerTool(Name = "get_spending"), Description("What the household spent on groceries, by month and store, with every purchase: orders and receipts recorded with record_order, and what people typed in the app. It only knows those, so don't take it for everything the household spent. A total of null means that nobody said what it cost. With a monthlyBudget, leftThisMonth is what is left of it, below zero when they spent more.")]
     public static async Task<object> GetSpending(AppDbContext db, IConfiguration cfg, [Description("How many months, this one included (1 to 12)")] int months = 3)
     {
         var spending = await db.SpendingAsync(KitchenClock.Today(cfg[KitchenClock.Setting]), KitchenClock.Zone(cfg[KitchenClock.Setting]), Math.Clamp(months, 1, Spending.MostMonths));
-        return spending.Months.Select(m => new
+        return new
         {
-            month = $"{m.Month:yyyy-MM}", m.Total, m.ByStore,
-            purchases = m.Purchases.Select(p => new { date = $"{p.Date:yyyy-MM-dd}", p.Store, p.Total, p.Items }),
-        });
+            monthlyBudget = spending.Budget, leftThisMonth = spending.Left,
+            months = spending.Months.Select(m => new
+            {
+                month = $"{m.Month:yyyy-MM}", m.Total, m.ByStore,
+                purchases = m.Purchases.Select(p => new { date = $"{p.Date:yyyy-MM-dd}", p.Store, p.Total, p.Items }),
+            }),
+        };
     }
 
     /// <summary>
