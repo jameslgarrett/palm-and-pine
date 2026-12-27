@@ -58,6 +58,17 @@ public sealed class AisleTests
     }
 
     [Fact]
+    public void A_place_that_is_called_like_a_department_has_everything_of_it()
+    {
+        var stores = Stores(("Asparagus", "Walmart", "produce"), ("Tomatoes", "Walmart", "A3"), ("Rice", "Walmart", "A10"));
+
+        Assert.Equal(new Aisle("produce", "produce", 2), stores.AisleOf(Line("Lettuce", "Walmart", Produce)));
+        Assert.Equal("A3", stores.AisleOf(Line("Tomatoes", "Walmart", Produce))!.Name);   // somebody said so
+        Assert.Null(stores.AisleOf(Line("Lettuce", "Sam's Club", Produce)));
+        Assert.Null(stores.AisleOf(Line("Beans", "Walmart", PantryDry)));
+    }
+
+    [Fact]
     public void The_pdf_is_in_the_order_of_the_aisles_when_that_was_asked_for()
     {
         var stores = Stores(("Rice", "Walmart", "A10"), ("Milk", "Walmart", "A2"), ("Feta", "Walmart", "A2"));

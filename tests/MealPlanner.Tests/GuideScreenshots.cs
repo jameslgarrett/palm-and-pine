@@ -234,7 +234,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
     /// <summary>The aisles are cleared at the end, so every other picture shows a list without them.</summary>
     private static async Task CaptureAislesAsync(IPage page)
     {
-        (string Item, string Aisle)[] aisles = [("Cauliflower rice", "A22"), ("Chicken breast", "Back wall"), ("Chicken thighs", "Back wall"), ("Kalamata olives", "A7"), ("Asparagus", "Produce"), ("Bell peppers", "Produce")];
+        (string Item, string Aisle)[] aisles = [("Cauliflower rice", "A22"), ("Chicken breast", "Back wall"), ("Chicken thighs", "Back wall"), ("Kalamata olives", "A7"), ("Asparagus", "Produce")];
         await page.EvaluateAsync("scrollTo(0, 0)");
         await page.GetByRole(AriaRole.Button, new() { Name = "By Aisle" }).ClickAsync();
         await SetAsync(clear: false, "set-aisles");

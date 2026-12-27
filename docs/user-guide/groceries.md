@@ -99,6 +99,8 @@ something else. When the store moves something, type the new aisle. To forget on
 
 - **The order:** aisle A2 comes before A10. After the numbers come places with a name, such as "Back wall" or "Bakery", from A to Z.
   What has no aisle yet is at the end, by department.
+- **A whole department at once:** type **Produce** for one vegetable, and everything else under Produce is there too, unless you
+  typed another aisle for it. This works for every department, spelled as in the list, such as **Meat & Deli**.
 - **Every store has its own aisles.** They stay with the store when it gets another name. Two branches of the same chain are laid
   out differently, so if you shop at both, add each of them in [your stores](#your-stores) with a name of its own, such as "Walmart North".
 - **Other stores:** the link is there for stores with Walmart, Sam's Club or Kroger in their name. For any other store, read the signs

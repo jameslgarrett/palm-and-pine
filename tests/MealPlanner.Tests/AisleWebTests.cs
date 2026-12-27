@@ -97,7 +97,16 @@ public sealed class AisleWebTests(MealPlannerApp app)
         await sheet.GetByRole(AriaRole.Button, new() { Name = "Save Aisles" }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("Aisle saved");
         await Assertions.Expect(Parts(page)).ToHaveTextAsync(["Aisle A2", "Aisle A10", "Cheese counter", "Meat & Deli", "Produce"]);
-        await AisleTests.SetAsync(trip, ("Milk", null), ("Rice", null), ("Feta", null));
+        await Assertions.Expect(page.GetByText("4 without an aisle, at the end")).ToBeVisibleAsync();
+
+        // All the vegetables with one word.
+        await page.GetByRole(AriaRole.Button, new() { Name = "Set aisles at Corner Shop" }).ClickAsync();
+        await sheet.GetByLabel("Aisle of Lettuce").FillAsync("Produce");
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Save Aisles" }).ClickAsync();
+        await Assertions.Expect(Parts(page)).ToHaveTextAsync(["Aisle A2", "Aisle A10", "Cheese counter", "Produce", "Meat & Deli"]);
+        await Assertions.Expect(page.GetByText("1 without an aisle, at the end")).ToBeVisibleAsync();
+        await Browser.SaveWholePageAsync(page, "aisles-8-whole-department");
+        await AisleTests.SetAsync(trip, ("Milk", null), ("Rice", null), ("Feta", null), ("Lettuce", null));
     }
 
     /// <summary>The headings under the only store: aisles, and departments for the rest.</summary>
