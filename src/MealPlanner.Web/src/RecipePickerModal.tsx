@@ -1,10 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { api, type RecipeSummary } from './api'
+import { useState, type ReactNode } from 'react'
 import { FoodImage } from './foodImage'
 import { fmtMins, TIME_OPTIONS, totalMins } from './time'
 import { Icon } from './Icon'
-import { Chip, Note, PopUp, SearchField, Sheet } from './ui'
+import { Chip, NoConnection, Note, PopUp, SearchField, Sheet } from './ui'
 import { SEARCH_RECIPES, UseUpChip, WhyFound } from './recipeSearch'
+import { useMyFavorites, useRecipeSearch } from './useRecipes'
 
 // Searchable / filterable recipe picker. Calls onPick(recipeId, name) when a recipe is chosen. `first` is above the recipes.
 export function RecipePickerModal({ title, first, onPick, onClose }: {
@@ -18,27 +18,10 @@ export function RecipePickerModal({ title, first, onPick, onClose }: {
   const [maxMinutes, setMaxMinutes] = useState(0)
   const [favsOnly, setFavsOnly] = useState(false)
   const [useUp, setUseUp] = useState(false)
-  const [proteins, setProteins] = useState<string[]>([])
-  const [myFavs, setMyFavs] = useState<Set<string>>(new Set())
-  const [items, setItems] = useState<RecipeSummary[]>([])
-  const [loaded, setLoaded] = useState(false)
-
-  useEffect(() => {
-    api.recipeProteins().then(setProteins).catch(() => {})
-    api.myFavorites().then((ids) => setMyFavs(new Set(ids))).catch(() => {})
-  }, [])
-
-  useEffect(() => {
-    let ignore = false   // set when the search changes, so that a late answer doesn't replace the new one's
-    const t = setTimeout(() => {
-      api.recipes({ query: q || undefined, protein: protein || undefined, maxMinutes: maxMinutes || undefined, useUp })
-        .catch(() => [])
-        .then((found) => { if (!ignore) { setItems(found); setLoaded(true) } })
-    }, 200)
-    return () => { ignore = true; clearTimeout(t) }
-  }, [q, protein, maxMinutes, useUp])
-
-  const shown = favsOnly ? items.filter((r) => myFavs.has(r.id)) : items
+  const { found, unreachable, proteins, tries, again } = useRecipeSearch({ query: q || undefined, protein: protein || undefined, maxMinutes: maxMinutes || undefined, useUp })
+  const { favorites, unknown } = useMyFavorites(tries)
+  const noAnswer = unreachable || (favsOnly && unknown)
+  const shown = noAnswer ? [] : (found ?? []).filter((r) => !favsOnly || favorites.has(r.id))
 
   return (
     <Sheet title={title} onClose={onClose}>
@@ -68,7 +51,8 @@ export function RecipePickerModal({ title, first, onPick, onClose }: {
             </div>
           </button>
         ))}
-        {shown.length === 0 && <div className="col-span-2"><Note>{loaded ? 'No recipes match.' : 'Loading…'}</Note></div>}
+        {noAnswer ? <div className="col-span-2"><NoConnection onTryAgain={again}>Without one, there are no recipes to choose from.</NoConnection></div>
+          : shown.length === 0 && <div className="col-span-2"><Note>{found ? 'No recipes match.' : 'Loading…'}</Note></div>}
       </div>
     </Sheet>
   )

@@ -1,17 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, type EnrichResult, type RecipeSummary } from '../api'
+import { api, type EnrichResult } from '../api'
 import { FoodImage } from '../foodImage'
 import { fmtMins, TIME_OPTIONS, totalMins } from '../time'
 import { Icon } from '../Icon'
-import { Chip, Note, Page, PopUp, SearchField } from '../ui'
-import { useAnswer } from '../useAnswer'
+import { Chip, NoConnection, Note, Page, PopUp, SearchField } from '../ui'
 import { hostOf } from '../hostOf'
 import { parseIso } from '../dates'
 import { AddRecipeSheet } from '../AddRecipeSheet'
 import { SEARCH_RECIPES, UseUpChip, WhyFound } from '../recipeSearch'
-
-const NO_FAVORITES: ReadonlySet<string> = new Set()
+import { useMyFavorites, useRecipeSearch } from '../useRecipes'
 
 export default function Recipes() {
   const [q, setQ] = useState('')
@@ -24,32 +22,16 @@ export default function Recipes() {
   const [sp] = useSearchParams()
   const [useUp, setUseUp] = useState(sp.has('useUp'))   // from Use Up First on This Week
   const [sort, setSort] = useState<'name' | 'quick' | 'carbs' | 'recent' | 'most'>('name')
-  const [proteins, setProteins] = useState<string[]>([])
-  const [myFavs, showFavs] = useAnswer(NO_FAVORITES)
-  const [all, setAll] = useState<RecipeSummary[] | null>(null)   // null while loading
-  const [reload, setReload] = useState(0)
+  const { found, unreachable, proteins, tries, again } = useRecipeSearch({
+    query: q || undefined, protein: protein || undefined,
+    maxMinutes: maxMinutes || undefined, cookedFrom: cookedFrom || undefined, cookedTo: cookedTo || undefined, useUp,
+  })
+  const { favorites: myFavs, unknown: heartsUnknown, load: loadFavs } = useMyFavorites(tries)
+  const noAnswer = unreachable || heartsUnknown
+  const all = noAnswer ? undefined : found
   const [adding, setAdding] = useState(false)
   const [filling, setFilling] = useState(false)
   const [fillMsg, setFillMsg] = useState('')
-
-  const loadFavs = useCallback(() => showFavs(api.myFavorites().then((ids) => new Set(ids))), [showFavs])
-  useEffect(() => {
-    api.recipeProteins().then(setProteins).catch(() => setProteins([]))
-    loadFavs().catch(() => {})
-  }, [loadFavs])
-
-  useEffect(() => {
-    let ignore = false   // set when the search changes, so that a late answer doesn't replace the new one's
-    const t = setTimeout(() => {
-      api.recipes({
-        query: q || undefined, protein: protein || undefined,
-        maxMinutes: maxMinutes || undefined, cookedFrom: cookedFrom || undefined, cookedTo: cookedTo || undefined, useUp,
-      })
-        .catch(() => [])
-        .then((found) => { if (!ignore) setAll(found) })
-    }, 200)
-    return () => { ignore = true; clearTimeout(t) }
-  }, [q, protein, maxMinutes, cookedFrom, cookedTo, useUp, reload])
 
   const filtered = (all ?? []).filter((r) => !favsOnly || myFavs.has(r.id))
   const items = [...filtered].sort((a, b) => {
@@ -86,7 +68,7 @@ export default function Recipes() {
       setFillMsg('Something went wrong before every recipe was checked. Please try again.')
     } finally {
       setFilling(false)
-      setReload((n) => n + 1)
+      again()
     }
   }
 
@@ -135,8 +117,9 @@ export default function Recipes() {
         )}
       </div>
 
+      {noAnswer && <NoConnection onTryAgain={again}>Without one, only your grocery list works.</NoConnection>}
       <div className="flex flex-wrap items-center justify-between gap-x-3 text-footnote text-secondary">
-        <span>{all ? plural(items.length, 'recipe') : 'Loading…'}</span>
+        <span>{all ? plural(items.length, 'recipe') : !noAnswer && 'Loading…'}</span>
         <span role="status">{fillMsg}</span>
         {(incomplete || filling) && (
           <button type="button" onClick={fillIn} disabled={filling} className="tap gap-1.5 text-subhead text-tint disabled:opacity-50"

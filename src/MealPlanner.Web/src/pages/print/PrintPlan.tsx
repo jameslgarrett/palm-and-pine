@@ -3,6 +3,7 @@ import { useParams } from 'react-router'
 import { api, type DrinkPairing, type Member, type Plan, type PlanEntry, type Recipe } from '../../api'
 import { bySlot } from '../../slots'
 import { totalMins, fmtMins } from '../../time'
+import { ifRefused } from '../../offline'
 import { DOW, weekDates, useAutoPrint } from './printUtils'
 import { RecipeBody } from './RecipeBody'
 
@@ -24,18 +25,19 @@ export default function PrintPlan() {
         const p = await api.plan(id)
         if (cancelled) return
         setPlan(p)
-        api.members().then((m) => !cancelled && setMembers(m)).catch(() => {})
         // Each distinct recipe used this week, fetched in full (ingredients + steps).
         const ids = [...new Set(p.entries.map((e) => e.recipeId))]
-        const [full, kept] = await Promise.all([
-          Promise.all(ids.map((rid) => api.recipe(rid).catch(() => null))),
+        const [everyone, full, kept] = await Promise.all([
+          api.members(),
+          Promise.all(ids.map((rid) => api.recipe(rid).catch(ifRefused))),
           Promise.all(ids.map((rid) => api.pairings(rid).catch(() => []))),   // the week prints without them too
         ])
         if (cancelled) return
+        setMembers(everyone)
         setDrinks(Object.fromEntries(ids.map((rid, n) => [rid, kept[n]])))
-        setRecipes(full.filter((r): r is Recipe => r !== null))
+        setRecipes(full.filter((r) => r !== undefined))
       } catch {
-        if (!cancelled) setError('Could not load this plan. Make sure you are signed in.')
+        if (!cancelled) setError('Could not load this plan. Check your connection and that you are signed in, and reload this page.')
       }
     })()
     return () => { cancelled = true }

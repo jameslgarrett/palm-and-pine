@@ -23,7 +23,7 @@ export default function PrintGrocery() {
         if (cancelled) return
         setPlan(p); setList(l)
       } catch {
-        if (!cancelled) setError('Could not load this grocery list. Make sure you are signed in.')
+        if (!cancelled) setError('Could not load this grocery list. Check your connection and that you are signed in, and reload this page.')
       }
     })()
     return () => { cancelled = true }

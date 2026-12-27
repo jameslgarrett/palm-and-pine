@@ -16,7 +16,7 @@ export default function PrintRecipe() {
     let cancelled = false
     api.recipe(id)
       .then((rec) => !cancelled && setR(rec))
-      .catch(() => !cancelled && setError('Could not load this recipe. Make sure you are signed in.'))
+      .catch(() => !cancelled && setError('Could not load this recipe. Check your connection and that you are signed in, and reload this page.'))
     api.pairings(id).catch(() => []).then((kept) => !cancelled && setDrinks(kept))   // the recipe prints without them too
     return () => { cancelled = true }
   }, [id])
