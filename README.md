@@ -97,7 +97,8 @@ marketing, with pretend visitors to learn on. [flagd](https://flagd.dev) adds A/
 - **Repeat a week** — plan an empty week like an earlier one, without AI. The amounts follow who is home this time.
 - **Use up what's left** — list what is in the fridge or freezer. The next plan starts with it, in time for its
   use-by date, and the grocery list says how much is at home.
-- **Find recipes by ingredient** — search names and ingredients at once, or see what uses up the food you have left.
+- **Find recipes by ingredient** — search names and ingredients at once, see what uses up the food you have left, or filter by
+  your own tags.
 - **Real recipes + images** — every meal is taken from a real recipe page; its source URL and
   `og:image` are saved. Recipes Claude finds but doesn't use are saved too (crawl time isn't wasted).
 - **Your own recipes** — save one from its link (the page's schema.org data fills in a form to check first), type one in, edit

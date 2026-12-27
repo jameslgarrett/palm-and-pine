@@ -10,7 +10,7 @@ import { Chip, NoConnection, Note, Page, PopUp, SearchField } from '../ui'
 import { hostOf } from '../hostOf'
 import { parseIso } from '../dates'
 import { AddRecipeSheet } from '../AddRecipeSheet'
-import { SEARCH_RECIPES, UseUpChip, WhyFound } from '../recipeSearch'
+import { SEARCH_RECIPES, TagFilter, UseUpChip, WhyFound } from '../recipeSearch'
 import { useMyFavorites, useRecipeSearch } from '../useRecipes'
 
 export default function Recipes() {
@@ -23,9 +23,10 @@ export default function Recipes() {
   const [favsOnly, setFavsOnly] = useState(false)
   const [sp] = useSearchParams()
   const [useUp, setUseUp] = useState(sp.has('useUp'))   // from Use Up First on This Week
+  const [tag, setTag] = useState(sp.get('tag') ?? '')   // from a tag on a recipe
   const [sort, setSort] = useState<'name' | 'quick' | 'carbs' | 'recent' | 'most'>('name')
-  const { found, unreachable, proteins, tries, again } = useRecipeSearch({
-    query: q || undefined, protein: protein || undefined,
+  const { found, unreachable, proteins, tags, tries, again } = useRecipeSearch({
+    query: q || undefined, protein: protein || undefined, tag: tag || undefined,
     maxMinutes: maxMinutes || undefined, cookedFrom: cookedFrom || undefined, cookedTo: cookedTo || undefined, useUp,
   })
   const { favorites: myFavs, unknown: heartsUnknown, load: loadFavs } = useMyFavorites(tries)
@@ -74,7 +75,7 @@ export default function Recipes() {
     }
   }
 
-  const filtersActive = protein || maxMinutes || cookedFrom || cookedTo || favsOnly || useUp
+  const filtersActive = protein || tag || maxMinutes || cookedFrom || cookedTo || favsOnly || useUp
 
   return (
     <Page title="Recipes" actions={
@@ -90,6 +91,7 @@ export default function Recipes() {
           <PopUp label="Total time" value={maxMinutes} onChange={(v) => setMaxMinutes(Number(v))} active={maxMinutes > 0}>
             {TIME_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </PopUp>
+          <TagFilter tags={tags} value={tag} onChange={setTag} />
           <Chip on={favsOnly} onClick={() => setFavsOnly((v) => !v)}><Icon name="heart" filled={favsOnly} className="size-4" />My Favorites</Chip>
           <UseUpChip on={useUp} onClick={() => setUseUp((v) => !v)} />
           <PopUp label="Sort by" value={sort} onChange={(v) => setSort(v as typeof sort)}>
@@ -103,7 +105,7 @@ export default function Recipes() {
             <Icon name="calendar" className="size-4" />Date Cooked
           </Chip>
           {filtersActive && (
-            <button type="button" onClick={() => { setProtein(''); setMaxMinutes(0); setCookedFrom(''); setCookedTo(''); setShowDates(false); setFavsOnly(false); setUseUp(false) }}
+            <button type="button" onClick={() => { setProtein(''); setTag(''); setMaxMinutes(0); setCookedFrom(''); setCookedTo(''); setShowDates(false); setFavsOnly(false); setUseUp(false) }}
               className="btn px-3 text-subhead text-tint">Clear</button>
           )}
         </div>

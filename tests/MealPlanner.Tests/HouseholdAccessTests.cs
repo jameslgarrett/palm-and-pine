@@ -260,6 +260,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
     [
         ("GET", "/api/recipes", null),
         ("GET", "/api/recipes/proteins", null),
+        ("GET", "/api/recipes/tags", null),
         ("GET", "/api/history", null),
         ("GET", "/api/members", null),
         ("GET", "/api/profile", null),

@@ -350,6 +350,33 @@ public sealed class PlanningTests(MealPlannerApp app)
         static string Words(string before, JsonElement names) => names.GetArrayLength() == 0 ? "" : before + string.Join(", ", names.EnumerateArray());
     }
 
+    [Fact]
+    public async Task Recipes_are_found_by_their_tags_however_those_are_written()
+    {
+        var (seeded, others) = (await app.SeedAsync(Scenario.PlannedWeek), await app.SeedAsync(Scenario.PlannedWeek));
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        using var them = await app.SignInAsync(others.Email, others.Password);
+        async Task AddAsync(HttpClient who, string name, params string[] tags) =>
+            await RecipeEditingTests.AddAsync(who, new(name) { Tags = tags, Steps = [new("Cook it.")] });
+        await AddAsync(alex, "Taco Soup", "Kid-Friendly", "freezer");
+        await AddAsync(alex, "Pancakes", "kid-friendly", "R&D: 50% off");
+        await AddAsync(alex, "Toast", "kid-friendly");
+        await AddAsync(them, "A Secret of Theirs", "secret");
+
+        var tags = await alex.GetFromJsonAsync<string[]>("/api/recipes/tags", Ct);
+        Assert.Equal(["freezer", "kid-friendly", "R&D: 50% off"], tags!.Where(t => !t.Contains("seed", StringComparison.OrdinalIgnoreCase)));
+        Assert.Equal(["Pancakes", "Taco Soup", "Toast"], await FindAsync("KID-friendly"));
+        Assert.Equal(["Pancakes"], await FindAsync("R&D: 50% off"));
+        Assert.Empty(await FindAsync("kid"));   // a tag is a whole one
+        Assert.Empty(await FindAsync("secret"));
+
+        await using var claude = await McpTests.ConnectAsync(app, alex);
+        var told = await McpTests.CallAsync(claude, "search_recipes", new() { ["tag"] = "KID-friendly" });
+        Assert.Equal(["Pancakes", "Taco Soup", "Toast"], told.EnumerateArray().Select(r => r.GetProperty("name").GetString()));
+
+        async Task<string?[]> FindAsync(string tag) => [.. (await alex.GetFromJsonAsync<JsonElement>($"/api/recipes?tag={Uri.EscapeDataString(tag)}", Ct)).EnumerateArray().Select(r => r.GetProperty("name").GetString())];
+    }
+
     /// <summary>The page for changing a day by hand: where a meal can go, what goes along, and one more meal.</summary>
     [Fact]
     public async Task A_dinner_moves_with_its_leftovers_and_the_grocery_list_follows()

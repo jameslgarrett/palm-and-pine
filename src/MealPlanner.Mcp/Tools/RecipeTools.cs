@@ -20,7 +20,7 @@ public static class RecipeTools
     {
         var q = db.Recipes.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(tag))
-            q = q.Where(r => r.Tags.Contains(tag));
+            q = q.WithTag(tag);
         if (favorites) q = q.Where(r => db.RecipeFavorites.Any(f => f.RecipeId == r.Id));
 
         var why = new Dictionary<Guid, IReadOnlyList<string>>();

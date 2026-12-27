@@ -7,7 +7,7 @@ import { Icon } from './Icon'
 import { NotChecked, NotFor } from './NotFor'
 import { useFoodWarnings } from './foodWarnings'
 import { Chip, NoConnection, Note, PopUp, SearchField, Sheet } from './ui'
-import { SEARCH_RECIPES, UseUpChip, WhyFound } from './recipeSearch'
+import { SEARCH_RECIPES, TagFilter, UseUpChip, WhyFound } from './recipeSearch'
 import { useMyFavorites, useRecipeSearch } from './useRecipes'
 
 // Searchable / filterable recipe picker. Calls onPick(recipeId, name) when a recipe is chosen. `first` is above the recipes. It says
@@ -21,10 +21,13 @@ export function RecipePickerModal({ title, meal, first, onPick, onClose }: {
 }) {
   const [q, setQ] = useState('')
   const [protein, setProtein] = useState('')
+  const [tag, setTag] = useState('')
   const [maxMinutes, setMaxMinutes] = useState(0)
   const [favsOnly, setFavsOnly] = useState(false)
   const [useUp, setUseUp] = useState(false)
-  const { found, unreachable, proteins, tries, again } = useRecipeSearch({ query: q || undefined, protein: protein || undefined, maxMinutes: maxMinutes || undefined, useUp })
+  const { found, unreachable, proteins, tags, tries, again } = useRecipeSearch({
+    query: q || undefined, protein: protein || undefined, tag: tag || undefined, maxMinutes: maxMinutes || undefined, useUp,
+  })
   const { notFor, unchecked } = useFoodWarnings(meal.date)
   const { favorites, unknown } = useMyFavorites(tries)
   const noAnswer = unreachable || (favsOnly && unknown)
@@ -42,6 +45,7 @@ export function RecipePickerModal({ title, meal, first, onPick, onClose }: {
           <PopUp label="Total time" value={maxMinutes} onChange={(v) => setMaxMinutes(Number(v))} active={maxMinutes > 0}>
             {TIME_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </PopUp>
+          <TagFilter tags={tags} value={tag} onChange={setTag} />
           <Chip on={favsOnly} onClick={() => setFavsOnly((v) => !v)}><Icon name="heart" filled={favsOnly} className="size-4" />Favorites</Chip>
           <UseUpChip on={useUp} onClick={() => setUseUp((v) => !v)} />
         </div>

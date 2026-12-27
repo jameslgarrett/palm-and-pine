@@ -12,7 +12,7 @@ import { bySlot, SLOTS, type Slot } from '../slots'
 import { NoConnection, Note, Page, PopUp, Problem, SearchField, Segmented } from '../ui'
 import { NotChecked, NotFor } from '../NotFor'
 import { useFoodWarnings } from '../foodWarnings'
-import { SEARCH_RECIPES, UseUpChip, WhyFound } from '../recipeSearch'
+import { SEARCH_RECIPES, TagFilter, UseUpChip, WhyFound } from '../recipeSearch'
 import { useRecipeSearch } from '../useRecipes'
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -24,12 +24,13 @@ export default function PlanPicker() {
 
   const [q, setQ] = useState('')
   const [protein, setProtein] = useState('')
+  const [tag, setTag] = useState('')
   const [maxMinutes, setMaxMinutes] = useState(0)
   const [favBy, setFavBy] = useState('')        // member id
   const [useUp, setUseUp] = useState(false)
   const [members, setMembers] = useState<Member[]>([])
-  const { found: items, unreachable, proteins, tries, again } = useRecipeSearch({
-    query: q || undefined, protein: protein || undefined, maxMinutes: maxMinutes || undefined, favoritedBy: favBy || undefined, useUp,
+  const { found: items, unreachable, proteins, tags, tries, again } = useRecipeSearch({
+    query: q || undefined, protein: protein || undefined, tag: tag || undefined, maxMinutes: maxMinutes || undefined, favoritedBy: favBy || undefined, useUp,
   })
 
   const [chosenDay, setActiveDay] = useState(days[0])
@@ -102,6 +103,7 @@ export default function PlanPicker() {
           <PopUp label="Total time" value={maxMinutes} onChange={(v) => setMaxMinutes(Number(v))} active={maxMinutes > 0}>
             {TIME_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </PopUp>
+          <TagFilter tags={tags} value={tag} onChange={setTag} />
           <PopUp label="Favorites" value={favBy} onChange={setFavBy} active={!!favBy}>
             <option value="">Anyone’s Favorites</option>
             {members.map((m) => <option key={m.id} value={m.id}>♥ {m.name}</option>)}

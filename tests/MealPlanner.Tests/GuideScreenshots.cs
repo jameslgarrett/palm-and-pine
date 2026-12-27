@@ -117,6 +117,10 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await OpenAsync(page, "/recipes", "Recipes");
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Favorite Sheet-Pan Salmon") }).ClickAsync();
         await SaveAsync(page, "recipes");
+        await page.GetByLabel("Tag", new() { Exact = true }).SelectOptionAsync("easy");
+        await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { NameRegex = new("Sheet-Pan Salmon") })).ToHaveCountAsync(0);
+        await SaveAsync(page, "recipes-tag");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Clear", Exact = true }).ClickAsync();
 
         await page.GetByRole(AriaRole.Link, new() { NameRegex = new("Sheet-Pan Salmon") }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Start Cooking" }).WaitForAsync();

@@ -338,6 +338,7 @@ export const api = {
     return http<RecipeSummary[]>(`/recipes?${p.toString()}`)
   },
   recipeProteins: () => http<string[]>('/recipes/proteins'),
+  recipeTags: () => http<string[]>('/recipes/tags'),
   myFavorites: () => http<string[]>('/recipes/favorites'),
   toggleFavorite: (id: string) => http<{ favorited: boolean }>(`/recipes/${id}/favorite`, { method: 'POST' }),
   // Fill in missing prep/cook times + photos from recipes' source pages. One batch per call; pass `next` back as `after`.

@@ -24,7 +24,7 @@ public static class RecipeEndpoints
         {
             // Leftovers are plan entries now, not library recipes — never show legacy "(Leftovers)" rows.
             var q = db.Recipes.AsNoTracking().Where(r => !EF.Functions.ILike(r.Name, "%(leftovers)%"));
-            if (!string.IsNullOrWhiteSpace(tag)) q = q.Where(r => r.Tags.Contains(tag));
+            if (!string.IsNullOrWhiteSpace(tag)) q = q.WithTag(tag);
             if (!string.IsNullOrWhiteSpace(protein)) q = q.Where(r => r.PrimaryProtein == protein);
             if (maxMinutes is { } mm and > 0) q = q.Where(r => r.PrepMinutes + r.CookMinutes > 0 && r.PrepMinutes + r.CookMinutes <= mm);
             var today = KitchenClock.Today(cfg[KitchenClock.Setting]);
@@ -152,6 +152,11 @@ public static class RecipeEndpoints
             Results.Ok(await db.Recipes.AsNoTracking()
                 .Where(r => r.PrimaryProtein != null && !EF.Functions.ILike(r.Name, "%(leftovers)%"))
                 .Select(r => r.PrimaryProtein!).Distinct().OrderBy(p => p).ToListAsync()));
+
+        // And the tags.
+        api.MapGet("/recipes/tags", async (AppDbContext db, CancellationToken ct) =>
+            Results.Ok(RecipeTags.Distinct(await db.Recipes.AsNoTracking()
+                .Where(r => !EF.Functions.ILike(r.Name, "%(leftovers)%")).SelectMany(r => r.Tags).ToListAsync(ct))));
 
         // Backfill real featured images, prep/cook times and nutrition from the source page for recipes missing one of them.
         // Also picks up recipes missing a cook-time split so a separate cook time can be filled in.
