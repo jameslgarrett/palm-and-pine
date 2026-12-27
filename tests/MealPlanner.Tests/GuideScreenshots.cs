@@ -48,6 +48,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByText("Crockpot Chicken Fajita Bowls").First.WaitForAsync();
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Mark as Dining Out, Fri") }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Plan This Day Instead") }).WaitForAsync();
+        await page.EvaluateAsync("scrollTo(0, 0)");   // the page stays at the day that changed
         await SaveAsync(page, "this-week");
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Account menu" }).ClickAsync();
