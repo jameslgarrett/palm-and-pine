@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useEffectEvent, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import type { Plan, Shopper, ShoppingItem, ShoppingList } from './api'
+import type { Shopper, ShoppingItem, ShoppingList } from './api'
+import { useAuth } from './auth'
 import { Icon } from './Icon'
+import type { ListPlan } from './keptGroceries'
 import { itemsIn, useGroceries } from './liveGroceries'
 import { MoveItem } from './MoveItem'
 import { Group, Note, Sheet } from './ui'
@@ -9,14 +11,19 @@ import { zoneLabel } from './zones'
 
 // A week's grocery list, to shop from with several people at once: say what you'll get, tick off what you got, and see what
 // the others do while they do it. Rows stay where they are when somebody gets something, so nobody taps the wrong one.
-export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: ShoppingList; onGone: () => void }) {
-  const { list, connected, unsent, news, gone, groceries } = useGroceries(plan.id, first)
+export function GroceryList({ plan, first, onGone }: { plan: ListPlan; first?: ShoppingList; onGone: () => void }) {
+  const { list, connected, seenAt, unsent, news, gone, groceries } = useGroceries(plan, first)
+  const { loadFailed, refresh: loadAccount } = useAuth()
   const [item, setItem] = useState('')
   const [others, setOthers] = useState<ShoppingItem>()   // what somebody else is getting, to take over
   const [editing, setEditing] = useState(false)          // each item has Move and Remove instead of who gets it
   const [moving, setMoving] = useState<{ item: ShoppingItem; category: string }>()
 
   useEffect(() => { if (gone) onGone() }, [gone, onGone])
+  // The app was opened without a connection, and now there is one.
+  const accountMissing = loadFailed && connected && !seenAt
+  const getAccount = useEffectEvent(loadAccount)
+  useEffect(() => { if (accountMissing) void getAccount() }, [accountMissing])
 
   async function refresh() {
     try { await groceries.load(true); groceries.say('List refreshed from the current plan') }
@@ -138,9 +145,9 @@ export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: Shopp
       )}
 
       <div className="pointer-events-none fixed inset-x-0 bottom-24 z-30 flex justify-center px-4 wide:bottom-6 short:bottom-3 print:hidden">
-        <p role="status" className={connected && !news ? '' : 'glass rounded-3xl px-5 py-3 text-center text-subhead font-medium'}>
-          {connected ? news : unsent === 0 ? 'No connection. What others get doesn’t show up yet.'
-            : `No connection. ${unsent} change${unsent === 1 ? '' : 's'} will be sent later.`}
+        <p role="status" className={connected && !news && !seenAt ? '' : 'glass rounded-3xl px-5 py-3 text-center text-subhead font-medium'}>
+          {connected ? news || (seenAt && `This is the list from ${clock(seenAt)}. Looking for changes…`) : unsent > 0 ? `No connection. ${unsent} change${unsent === 1 ? '' : 's'} will be sent later.`
+            : seenAt ? `No connection. This is the list from ${clock(seenAt)}.` : 'No connection. What others get doesn’t show up yet.'}
         </p>
       </div>
 
@@ -159,6 +166,13 @@ export function GroceryList({ plan, first, onGone }: { plan: Plan; first?: Shopp
       )}
     </>
   )
+}
+
+/** "2:32 PM", or "Tuesday 2:32 PM" when that was another day. */
+function clock(time: number) {
+  const then = new Date(time)
+  const day = then.toDateString() === new Date().toDateString() ? {} : { weekday: 'long' } as const
+  return then.toLocaleString(undefined, { ...day, hour: 'numeric', minute: '2-digit' })
 }
 
 const nameOf = (shopper: Shopper) => (shopper.you ? 'You' : shopper.name)
@@ -216,7 +230,7 @@ function whoGetsWhat(toBuy: ShoppingItem[]) {
 }
 
 /** Plain-text export — paste into Walmart search, Notes, or a text to whoever's shopping. */
-function asText(plan: Plan, list?: ShoppingList) {
+function asText(plan: ListPlan, list?: ShoppingList) {
   if (!list) return ''
   const lines: string[] = [`Grocery list — week of ${plan.weekStart}`, '']
   const have: string[] = []

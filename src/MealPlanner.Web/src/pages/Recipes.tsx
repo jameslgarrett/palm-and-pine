@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { api, type EnrichResult, type RecipeSummary } from '../api'
 import { FoodImage } from '../foodImage'
 import { fmtMins, TIME_OPTIONS, totalMins } from '../time'
@@ -8,6 +8,7 @@ import { Chip, Note, Page, PopUp, SearchField } from '../ui'
 import { hostOf } from '../hostOf'
 import { parseIso } from '../dates'
 import { AddRecipeSheet } from '../AddRecipeSheet'
+import { SEARCH_RECIPES, UseUpChip, WhyFound } from '../recipeSearch'
 
 export default function Recipes() {
   const [q, setQ] = useState('')
@@ -17,6 +18,8 @@ export default function Recipes() {
   const [cookedTo, setCookedTo] = useState('')
   const [showDates, setShowDates] = useState(false)
   const [favsOnly, setFavsOnly] = useState(false)
+  const [sp] = useSearchParams()
+  const [useUp, setUseUp] = useState(sp.has('useUp'))   // from Use Up First on This Week
   const [sort, setSort] = useState<'name' | 'quick' | 'carbs' | 'recent' | 'most'>('name')
   const [proteins, setProteins] = useState<string[]>([])
   const [myFavs, setMyFavs] = useState<Set<string>>(new Set())
@@ -36,13 +39,13 @@ export default function Recipes() {
     const t = setTimeout(() => {
       api.recipes({
         query: q || undefined, protein: protein || undefined,
-        maxMinutes: maxMinutes || undefined, cookedFrom: cookedFrom || undefined, cookedTo: cookedTo || undefined,
+        maxMinutes: maxMinutes || undefined, cookedFrom: cookedFrom || undefined, cookedTo: cookedTo || undefined, useUp,
       })
         .catch(() => [])
         .then((found) => { if (!ignore) setAll(found) })
     }, 200)
     return () => { ignore = true; clearTimeout(t) }
-  }, [q, protein, maxMinutes, cookedFrom, cookedTo, reload])
+  }, [q, protein, maxMinutes, cookedFrom, cookedTo, useUp, reload])
 
   const filtered = (all ?? []).filter((r) => !favsOnly || myFavs.has(r.id))
   const items = [...filtered].sort((a, b) => {
@@ -50,7 +53,8 @@ export default function Recipes() {
     if (sort === 'carbs') return (a.nutrition?.carbs ?? 9999) - (b.nutrition?.carbs ?? 9999)   // the ones nobody knows last
     if (sort === 'most') return b.timesCooked - a.timesCooked
     if (sort === 'recent') return (b.lastCooked ?? '').localeCompare(a.lastCooked ?? '')
-    return a.name.localeCompare(b.name)
+    // What uses up the most first, and what is called like that before what only has it inside.
+    return (b.usesUp?.length ?? 0) - (a.usesUp?.length ?? 0) || Number(!!a.with?.length) - Number(!!b.with?.length) || a.name.localeCompare(b.name)
   })
 
   async function toggleFav(id: string) {
@@ -84,14 +88,14 @@ export default function Recipes() {
     }
   }
 
-  const filtersActive = protein || maxMinutes || cookedFrom || cookedTo || favsOnly
+  const filtersActive = protein || maxMinutes || cookedFrom || cookedTo || favsOnly || useUp
 
   return (
     <Page title="Recipes" actions={
       <button type="button" onClick={() => setAdding(true)} aria-label="Add a recipe" title="Add a recipe" className="icon-btn bg-fill text-tint"><Icon name="plus" /></button>
     }>
       <div className="space-y-2">
-        <SearchField label="Search by name" value={q} onChange={setQ} />
+        <SearchField label={SEARCH_RECIPES} value={q} onChange={setQ} />
         <div className="flex flex-wrap items-center gap-2">
           <PopUp label="Protein" value={protein} onChange={setProtein} active={!!protein}>
             <option value="">All Proteins</option>
@@ -101,6 +105,7 @@ export default function Recipes() {
             {TIME_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </PopUp>
           <Chip on={favsOnly} onClick={() => setFavsOnly((v) => !v)}><Icon name="heart" filled={favsOnly} className="size-4" />My Favorites</Chip>
+          <UseUpChip on={useUp} onClick={() => setUseUp((v) => !v)} />
           <PopUp label="Sort by" value={sort} onChange={(v) => setSort(v as typeof sort)}>
             <option value="name">A–Z</option>
             <option value="quick">Quickest</option>
@@ -112,7 +117,7 @@ export default function Recipes() {
             <Icon name="calendar" className="size-4" />Date Cooked
           </Chip>
           {filtersActive && (
-            <button type="button" onClick={() => { setProtein(''); setMaxMinutes(0); setCookedFrom(''); setCookedTo(''); setShowDates(false); setFavsOnly(false) }}
+            <button type="button" onClick={() => { setProtein(''); setMaxMinutes(0); setCookedFrom(''); setCookedTo(''); setShowDates(false); setFavsOnly(false); setUseUp(false) }}
               className="btn px-3 text-subhead text-tint">Clear</button>
           )}
         </div>
@@ -153,6 +158,7 @@ export default function Recipes() {
                 <div className="space-y-0.5 p-3 text-footnote text-secondary">
                   <div className="text-body font-semibold text-label">{r.name}</div>
                   <div>{totalMins(r) > 0 ? fmtMins(totalMins(r)) : 'Quick'}{r.primaryProtein ? ` · ${r.primaryProtein}` : ''}{r.nutrition?.carbs != null ? ` · ${r.nutrition.carbs}\u00a0g\u00a0carbs` : ''}</div>
+                  <WhyFound recipe={r} />
                   <div>{r.lastCooked ? `Cooked ${r.timesCooked}× · last ${parseIso(r.lastCooked).toLocaleDateString()}` : 'Not cooked yet'}</div>
                   {r.sourceUrl && <div className="truncate">{hostOf(r.sourceUrl)}</div>}
                   {r.favoritedBy && r.favoritedBy.length > 0 && (

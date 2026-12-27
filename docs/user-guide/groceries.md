@@ -21,10 +21,10 @@
 **Copy** puts the list on the clipboard as text. The buttons at the top print it (`/print/grocery`) or download a PDF. To
 send it to Apple Reminders, see [kitchen display](kitchen-display.md).
 
-**The list follows the plan by itself.** Swap a meal, mark a day as dining out, tweak the week, edit a recipe or add an
-[away day](household.md), and the list changes too, also on the phone of someone who is already in the store. What you checked off stays checked off, even
-when no meal needs it any more. It only has to be bought again when the plan now needs more of it. Once a week is over, its
-list stays as it was.
+**The list follows the plan by itself.** Move, add or swap a meal, mark a day as dining out, tweak the week, edit a recipe or add
+an [away day](household.md), and the list changes too, also on the phone of someone who is already in the store. What you
+checked off stays checked off, even when no meal needs it any more. It only has to be bought again when the plan now needs more
+of it. Once a week is over, its list stays as it was.
 
 **Refresh** starts the list over, for example after you changed your [pantry staples](household.md). What is in the cart and
 still needed stays checked off, and what you [removed](#take-something-off-the-list) stays off. What you checked off in
@@ -104,12 +104,25 @@ You can check off any item, also one that nobody said they would get.
 
 ### Without reception
 
-You can go on checking things off. The page says **No connection** and how many changes will be sent later, and sends them by
-itself once there is reception. Until then you don't see what the others get. Keep the page open: closing or reloading it, or
-signing out, loses what wasn't sent yet.
+<img src="images/no-reception.jpg" width="260" alt="Groceries with two items checked off, and the message: No connection. 2 changes will be sent later">
 
-The list comes from the computer at home that runs the app. To open it in a store, set up
-[remote access](../remote-access.md) first.
+Many stores have none, or so little that nothing loads. You can go on checking things off, say what you'll get, and remove
+items. The page says **No connection** and how many changes will be sent later, and it sends them by itself once there is
+reception. Until then you don't see what the others get.
+
+**You can also close the app and open it again.** Your phone keeps a copy of the app and of the list, and what you checked off
+waits there. It is sent the next time you open the app with a connection, on any page.
+
+- **There is nothing to prepare.** The phone gets the latest list each time you open the app at home. Without a connection
+  the page says from when its list is.
+- **Only the grocery list works without a connection,** for up to four weeks that you looked at. Last-minute items can be added
+  once you are back online.
+- **It needs an address that starts with `https://`.** Browsers keep a copy of an app only there, so set up
+  [remote access](../remote-access.md) first. At the `.local` address of your home Wi-Fi, what you checked off is kept too, but
+  the app doesn't open without a connection.
+- **On an iPhone,** add the app to the Home Screen: open the `https://` address in Safari, tap **Share**, then **Add to Home
+  Screen**. Safari deletes what a web page kept after seven days without a visit, but not for apps on the Home Screen.
+- **Signing out** deletes the list from the phone, and what wasn't sent yet.
 
 ## Add something else
 

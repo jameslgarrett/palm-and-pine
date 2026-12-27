@@ -179,10 +179,11 @@ export type RecipeSummary = {
   favoritedBy?: string[]
   nutrition?: Nutrition | null
   pageReadAt?: string | null   // when the app looked for nutrition on the recipe's page
+  with?: string[]; usesUp?: string[]   // the ingredients that a search found, and the food under Use Up First that it needs
 }
 /** What one serving has, in kcal and grams. Null is what neither the recipe's page nor a person said. */
 export type Nutrition = { calories: number | null; carbs: number | null; fiber: number | null; protein: number | null; fat: number | null }
-export type RecipeFilters = { query?: string; tag?: string; protein?: string; maxMinutes?: number; cookedFrom?: string; cookedTo?: string; favoritedBy?: string }
+export type RecipeFilters = { query?: string; tag?: string; protein?: string; maxMinutes?: number; cookedFrom?: string; cookedTo?: string; favoritedBy?: string; useUp?: boolean }
 export type KitchenLink = { token: string | null; lanHost: string | null }
 // `key` is only there in the answer that made it.
 export type ClaudeKey = { madeAt: string | null; address: string; key?: string }
@@ -208,6 +209,12 @@ export type MealBatch = { times: number; about: string; isLeftover: boolean }
 export type RecipeMeal = { date: string; slot: string; isLeftover: boolean }
 export type PlanEntry = { id: string; date: string; slot: string; recipeId: string; recipe?: RecipeSummary; isEasyNight: boolean; isLeftover: boolean }
 export type Plan = { id: string; weekStart: string; status: string; entries: PlanEntry[]; diningOutDates: string[] }
+export type MealPlace = { date: string; slot: string; recipe: string | null }
+/** Where a planned meal can go. `trades`: what goes the other way. `follow` and `lost`: leftovers that go along, or have no place any more. */
+export type MealDays = {
+  leftovers: MealPlace[]
+  days: { date: string; diningOut: boolean; trades: MealPlace[]; follow: (MealPlace & { to: string })[]; lost: MealPlace[] }[]
+}
 /** Food to eat before more is bought. `meal` is the first one planned that needs it. */
 export type UseUpItem = {
   id: string; name: string; amount?: string | null
@@ -220,7 +227,9 @@ export type Profile = {
   lowCarb: boolean; includeLunch: boolean; includeBreakfast: boolean
   storeBrandByDefault: boolean; dislikes: string[]; appliances: string[]; notes?: string | null
   salesAdUrl?: string | null; pantryStaples: string[]
+  dinnerTime: string // "18:00:00", which reminders count back from
 }
+export type Reminders = { start: 'Off' | 'SlowDinners' | 'EveryDinner'; minutesEarly: number; takeOut: boolean; takeOutTime: string }
 // `isOfDrinkingAge`: 21 or older, so wine, beer and cocktails can be suggested for a table they sit at.
 export type Drinks = { isOfDrinkingAge: boolean; drinkNotes: string }
 export type Member = Drinks & {
@@ -285,7 +294,7 @@ export type OrderDecision = { itemName: string; store: string; choseStoreBrand: 
 export type OrderRun = { runId: string; status: string; startedAt: string; finishedAt?: string | null; summary?: string | null; decisions: OrderDecision[] }
 
 export const api = {
-  myTenants: () => http<Tenant[]>('/my-tenants'),
+  myTenants: () => http<Tenant[]>('/my-tenants', { signal: AbortSignal.timeout(10_000) }),   // with a weak signal, no answer comes at all
   currentPlan: () => http<Plan | undefined>('/plans/current'),
   planByWeek: (weekStart: string) => http<Plan | undefined>(`/plans/week/${weekStart}`),
   plan: (id: string) => http<Plan>(`/plans/${id}`),
@@ -298,6 +307,7 @@ export const api = {
     if (f.cookedFrom) p.set('cookedFrom', f.cookedFrom)
     if (f.cookedTo) p.set('cookedTo', f.cookedTo)
     if (f.favoritedBy) p.set('favoritedBy', f.favoritedBy)
+    if (f.useUp) p.set('useUp', 'true')
     return http<RecipeSummary[]>(`/recipes?${p.toString()}`)
   },
   recipeProteins: () => http<string[]>('/recipes/proteins'),
@@ -342,6 +352,8 @@ export const api = {
   claudeKey: () => http<ClaudeKey>('/claude-key'),
   createClaudeKey: () => http<ClaudeKey>('/claude-key', { method: 'POST' }),   // also replaces an existing key
   deleteClaudeKey: () => http('/claude-key', { method: 'DELETE' }),
+  reminders: () => http<Reminders & { dinnerTime: string }>('/reminders'),
+  saveReminders: (r: Reminders) => http<void>('/reminders', { method: 'PUT', body: JSON.stringify(r) }),
   notificationKey: () => http<{ publicKey: string }>('/notifications/key'),
   addNotificationDevice: (device: { address: string; publicKey: string; secret: string; site: string }) =>
     http<{ id: string }>('/notifications/devices', { method: 'POST', body: JSON.stringify(device) }),
@@ -359,6 +371,12 @@ export const api = {
     http(`/plans/${planId}/suggestions`, { method: 'POST', body: JSON.stringify(body) }),
   swapEntry: (planId: string, entryId: string, recipeId: string) =>
     http(`/plans/${planId}/entries/${entryId}/recipe`, { method: 'PUT', body: JSON.stringify({ recipeId }) }),
+  mealDays: (planId: string, entryId: string) => http<MealDays>(`/plans/${planId}/entries/${entryId}/days`),
+  moveMeal: (planId: string, entryId: string, date: string) =>
+    http(`/plans/${planId}/entries/${entryId}/day`, { method: 'PUT', body: JSON.stringify({ date }) }),
+  addMeal: (planId: string, meal: { date: string; slot: string; recipeId: string; isLeftover: boolean }) =>
+    http(`/plans/${planId}/entries`, { method: 'POST', body: JSON.stringify(meal) }),
+  removeMeal: (planId: string, entryId: string) => http(`/plans/${planId}/entries/${entryId}`, { method: 'DELETE' }),
   shoppingList: (planId: string, rebuild = false) => http<ShoppingList>(`/plans/${planId}/shopping-list${rebuild ? '?rebuild=true' : ''}`),
   // Server-rendered PDFs (QuestPDF). Each sets its own download filename via Content-Disposition.
   planPdf: (planId: string) => download(`/plans/${planId}/pdf`, 'meal-plan.pdf'),
@@ -436,9 +454,8 @@ export const api = {
     { method: 'POST', body: JSON.stringify({ names, mealId }) }),
   addAway: (id: string, date: string) => http(`/members/${id}/away`, { method: 'POST', body: JSON.stringify({ date }) }),
   removeAway: (id: string, date: string) => http(`/members/${id}/away/${date}`, { method: 'DELETE' }),
-  // `drinks`: what is on their own card under Family Members. Null without a household, where nobody has a card.
   // `drinks` and `food`: what the person's own card under Family Members says. Null: no household, so no card.
-  me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null; drinks: Drinks | null; food: Preferences | null }>('/me'),
+  me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null; drinks: Drinks | null; food: Preferences | null }>('/me', { signal: AbortSignal.timeout(10_000) }),
   updateMe: (firstName: string, lastName: string, email: string, drinks?: Drinks | null, food?: Preferences | null) =>
     http<{ firstName: string | null; lastName: string | null; email: string | null; drinks: Drinks | null; food: Preferences | null }>('/me',
       { method: 'PUT', body: JSON.stringify({ firstName, lastName, email, ...drinks, ...food }) }),

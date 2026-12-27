@@ -86,6 +86,7 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Repeat a week** — plan an empty week like an earlier one, without AI. The amounts follow who is home this time.
 - **Use up what's left** — list what is in the fridge or freezer. The next plan starts with it, and the grocery list says how
   much is at home.
+- **Find recipes by ingredient** — search names and ingredients at once, or see what uses up the food you have left.
 - **Real recipes + images** — every meal is taken from a real recipe page; its source URL and
   `og:image` are saved. Recipes Claude finds but doesn't use are saved too (crawl time isn't wasted).
 - **Your own recipes** — save one from its link (the page's schema.org data fills in a form to check first), type one in, edit
@@ -109,8 +110,8 @@ Aspire dashboard and in a terminal. **[Ready-made households for tests](docs/use
 - **Review** meals (per-day, who's away) and the **grocery list** (store → zone) as separate screens. The list follows every
   change of the plan by itself, and keeps what was checked off.
 - **Shop together** — tag what you'll get, tick off what you got, and see on every phone at once what the others do
-  (server-sent events, passed on by Redis). Ticks made without reception are sent later. What nobody wants this week can be
-  **removed**, and put back.
+  (server-sent events, passed on by Redis). What nobody wants this week can be **removed**, and put back. The app and the list
+  also open **without reception**, and ticks are sent later.
 - **Smart shopping list** — duplicate ingredients across the week are **consolidated into one
   line with summed quantities** (unit-aware: tsp/tbsp/cup convert and add up; lb/oz too).
   Items are **re-categorized into real store zones** (Produce, Meat, Dairy, Spices, Pantry…),
@@ -153,6 +154,10 @@ defaults). `signIn.ts` does that for every request and every tab.
 
 `Notifier.cs` sends web push messages, encrypted for the device and signed with a key that each copy of the app makes for itself
 (`NotificationKeys`). `public/sw.js` shows them. Devices belong to an account and are in `AppIdentityDbContext`.
+
+`DinnerReminders.cs` looks every minute for what came due since the last look (`Households.RemindedUntil`). What is due when is worked out
+in `DinnerReminder.cs` from the plan, the household's `DinnerTime` and what each member chose, and is saved nowhere, so it can't go
+stale. Set `Reminders:LookEverySeconds` to look more often.
 
 ## Key conventions / gotchas
 

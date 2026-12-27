@@ -25,7 +25,7 @@ public static partial class GroceryName
         "frozen", "canned", "dried", "white", "red", "green", "yellow",
     ];
 
-    private static string Singular(string w)
+    internal static string Singular(string w)
     {
         if (w.EndsWith("ies") && w.Length > 4) return w[..^3] + "y";   // berries -> berry
         if (w.EndsWith("oes") && w.Length > 4) return w[..^2];          // tomatoes -> tomato
@@ -44,6 +44,11 @@ public static partial class GroceryName
             if (Words(name[..comma]).Split(' ').Any(word => word.Length > 0 && !Adjectives.Contains(word))) return name[..comma].Trim();
         return name.Trim();
     }
+
+    /// <summary>What people call it: "Boneless, skinless chicken thighs" are "chicken thighs". But ground beef stays ground beef.</summary>
+    public static string InShort(string name) =>
+        string.Join(' ', Regex.Replace(WithoutDetails(name).ToLowerInvariant(), @"\(.*?\)|,", " ").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => w is "ground" || !Modifiers.Contains(w)));
 
     private static string Words(string text)
     {

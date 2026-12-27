@@ -20,7 +20,6 @@ namespace MealPlanner.ApiService.Notifications;
 public sealed class Notifier(IServiceScopeFactory scopes, PublicWebReader web, ILogger<Notifier> logger) : BackgroundService
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan WorthReadingFor = TimeSpan.FromDays(1);   // a phone that is off until then gets nothing
 
     // The service's own name, which ServiceDefaults already listens to.
     private static readonly ActivitySource Trace = new(typeof(Notifier).Assembly.GetName().Name!);
@@ -68,7 +67,7 @@ public sealed class Notifier(IServiceScopeFactory scopes, PublicWebReader web, I
                 .Select(m => m.IdentityUserId!).Distinct().ToListAsync(ct);
             // Somebody with two households may have the other one open.
             var name = await db.Households.IgnoreQueryFilters().Where(h => h.Id == household).Select(h => h.Subdomain).FirstOrDefaultAsync(ct);
-            notice = notice with { Page = $"{notice.Page}?household={Uri.EscapeDataString(name ?? "")}" };
+            notice = notice with { Page = $"{notice.Page}{(notice.Page.Contains('?') ? '&' : '?')}household={Uri.EscapeDataString(name ?? "")}" };
         }
         else people = await accounts.Users.Where(u => u.IsAdmin).Select(u => u.Id).ToListAsync(ct);
 
@@ -104,7 +103,7 @@ public sealed class Notifier(IServiceScopeFactory scopes, PublicWebReader web, I
             to.SetKey(PushEncryptionKeyName.Auth, device.Secret);
             // Its address is made up by whoever adds a device, so it goes the same guarded way as other addresses that people type.
             await new PushServiceClient(web.SecretClient) { AutoRetryAfter = false }.RequestPushMessageDeliveryAsync(to,
-                new PushMessage(JsonSerializer.Serialize(notice, JsonSerializerOptions.Web)) { TimeToLive = (int)WorthReadingFor.TotalSeconds, Urgency = PushMessageUrgency.High },
+                new PushMessage(JsonSerializer.Serialize(notice, JsonSerializerOptions.Web)) { TimeToLive = (int)notice.WorthReadingFor.TotalSeconds, Urgency = PushMessageUrgency.High },
                 signature, limit.Token);
             return null;
         }

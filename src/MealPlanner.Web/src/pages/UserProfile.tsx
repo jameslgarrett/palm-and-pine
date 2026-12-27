@@ -6,6 +6,7 @@ import { csv, parseCsv } from '../words'
 import { Spinner } from '../Spinner'
 import { Group, Page } from '../ui'
 import NotificationSettings from '../NotificationSettings'
+import ReminderSettings from '../ReminderSettings'
 import GuestOf from '../GuestOf'
 import ChangePassword from './ChangePassword'
 import { Avatar } from './ProfileMenu'
@@ -28,16 +29,14 @@ export default function UserProfile() {
   const [err, setErr] = useState('')
 
   useEffect(() => {
-    // Only the answer to the latest question counts. React asks twice while developing, and the second answer came after
-    // somebody had started typing, and put back what the first one said.
-    let latest = true
+    let left = false   // an answer that comes late must not undo what somebody changed meanwhile
     api.me().then((m) => {
-      if (!latest) return
+      if (left) return
       setFirstName(m.firstName ?? ''); setLastName(m.lastName ?? ''); setEmail(m.email ?? '')
       setDrinks(m.drinks); setFood(typed(m.food))
       setLoaded(true)
-    }).catch(() => { if (latest) setErr('Could not load your profile. Reload this page to try again.') })
-    return () => { latest = false }
+    }).catch(() => { if (!left) setErr('Could not load your profile. Reload this page to try again.') })
+    return () => { left = true }
   }, [])
 
   const initials = ((firstName[0] ?? '') + (lastName[0] ?? '') || (auth.email ?? '?').slice(0, 2)).toUpperCase()
@@ -106,6 +105,7 @@ export default function UserProfile() {
       <GuestOf />
 
       <NotificationSettings />
+      {drinks && <ReminderSettings />}
 
       <ChangePassword />
 

@@ -21,13 +21,16 @@ export default function Settings() {
     setCatalog(await api.appliances())
   }
   useEffect(() => {
+    let left = false   // an answer that comes late must not undo what somebody changed meanwhile
     api.getProfile().then((prof) => {
+      if (left) return
       setP(prof)
       setDislikes(prof.dislikes.join(', '))
       setPantry((prof.pantryStaples ?? []).join(', '))
     })
     api.members().then((m) => setMemberCount(m.length)).catch(() => {})
     loadCatalog()
+    return () => { left = true }
   }, [])
 
   if (!p) return <Placeholder title="Household">Loading…</Placeholder>
@@ -72,6 +75,13 @@ export default function Settings() {
             <input type="checkbox" role="switch" checked={p[k]} onChange={(e) => set(k, e.target.checked)} className="switch" />
           </label>
         ))}
+      </Group>
+
+      <Group footer={<>Dinner reminders count back from this time. Each person turns them on under <Link to="/me" className="text-tint">Your Profile</Link>.</>}>
+        <label className="flex min-h-13 items-center justify-between gap-3 px-4">
+          Dinner Time
+          <input type="time" value={p.dinnerTime.slice(0, 5)} onChange={(e) => e.target.value && set('dinnerTime', e.target.value)} className="min-h-11 bg-transparent text-right text-tint" />
+        </label>
       </Group>
 
       <Group title="Appliances We Have">

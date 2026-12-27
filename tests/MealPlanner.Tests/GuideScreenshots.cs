@@ -48,6 +48,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByText("Crockpot Chicken Fajita Bowls").First.WaitForAsync();
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Mark as Dining Out, Fri") }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Plan This Day Instead") }).WaitForAsync();
+        await page.EvaluateAsync("scrollTo(0, 0)");   // the page stays at the day that changed
         await SaveAsync(page, "this-week");
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Account menu" }).ClickAsync();
@@ -83,6 +84,13 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         }
         await page.EvaluateAsync("scrollTo(0, document.body.scrollHeight)");
         await SaveAsync(page, "use-up");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Find Recipes With This Food" }).ClickAsync();
+        await page.GetByText("Uses up Cucumber").WaitForAsync();
+        await SaveAsync(page, "recipes-use-up");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Clear", Exact = true }).ClickAsync();
+        await page.GetByLabel("Search by name or ingredient").FillAsync("chicken onion");
+        await page.GetByText("With onion").WaitForAsync();
+        await SaveAsync(page, "recipes-by-ingredient");
         await OpenGroceriesAsync(page);
         await page.GetByText("You have half at home").EvaluateAsync("note => note.scrollIntoView({ block: 'center' })");
         await SaveAsync(page, "groceries-at-home");
@@ -123,6 +131,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Stop the 12 min timer") }).ClickAsync();
 
         await CaptureRecipeFormAsync(page);
+        await CaptureChangedDayAsync(page);
 
         await OpenAsync(page, "/review", "Meals");
         await SaveAsync(page, "meals");
@@ -255,6 +264,15 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { Name = "Robin is getting Cucumber" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "I’ll Get It Instead" }).WaitForAsync();
         await SaveAsync(page, "take-over");
+
+        // Without reception. What waits is sent before the pictures after this.
+        await robinsPhone.Context.SetOfflineAsync(true);
+        foreach (var item in new[] { "Lemon", "Onion" }) await robinsPhone.GetByRole(AriaRole.Listitem).Filter(new() { HasText = item }).GetByRole(AriaRole.Checkbox).CheckAsync();
+        await robinsPhone.GetByText("2 changes will be sent later.").WaitForAsync();
+        await ScrollToAsync(robinsPhone.GetByText(" to buy · "));
+        await SaveAsync(robinsPhone, "no-reception");
+        await robinsPhone.Context.SetOfflineAsync(false);
+        await Assertions.Expect(robinsPhone.GetByText("No connection.")).ToHaveCountAsync(0, new() { Timeout = 15_000 });
 
         // Gone again, so the pictures after this show the sample household only.
         await robinsPhone.Context.CloseAsync();
@@ -470,6 +488,11 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByText("Sent. It should be here in a moment.").WaitForAsync();
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Notifications" }));
         await SaveAsync(page, "notifications");
+
+        await page.GetByLabel("Start cooking").SelectOptionAsync("Slow Dinners");
+        await page.GetByRole(AriaRole.Switch, new() { Name = "Take Meat Out of the Freezer" }).CheckAsync();
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Dinner Reminders" }));
+        await SaveAsync(page, "dinner-reminders");
     }
 
     /// <summary>The kitchen pages at the size of an Apple HomeView, opened without signing in.</summary>
@@ -497,6 +520,26 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Heading, new() { Name = "To Drink" }).EvaluateAsync("e => e.scrollIntoView({ block: 'start' })");
         await page.GetByText("Negroni").WaitForAsync();
         await SaveAsync(page, "kitchen-to-drink");
+    }
+
+    /// <summary>Changing a day by hand, with leftovers that go along. The week is as it was afterwards.</summary>
+    private async Task CaptureChangedDayAsync(IPage page)
+    {
+        using var owner = await app.SignInAsync();
+        var plan = await owner.GetFromJsonAsync<JsonElement>("/api/plans/current");
+        var dinner = plan.GetProperty("entries").EnumerateArray().Single(e => e.GetProperty("recipe").GetProperty("name").GetString()!.Contains("Salmon"));
+        var meals = $"/api/plans/{plan.GetProperty("id").GetString()}/entries";
+        var thursday = DateOnly.Parse(plan.GetProperty("weekStart").GetString()!).AddDays(3);
+        var added = await owner.PostAsJsonAsync(meals, new { date = $"{thursday:yyyy-MM-dd}", slot = "Lunch", recipeId = dinner.GetProperty("recipeId").GetString(), isLeftover = true });
+        added.EnsureSuccessStatusCode();
+
+        await OpenAsync(page, "/", "This Week");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Change Meals, Tue") }).ClickAsync();
+        await SaveAsync(page, "change-day");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Move dinner") }).ClickAsync();
+        await page.GetByText("Trades places with").First.WaitForAsync();
+        await SaveAsync(page, "move-meal");
+        (await owner.DeleteAsync($"{meals}/{(await added.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()}")).EnsureSuccessStatusCode();
     }
 
     /// <summary>The Aspire dashboard, showing what the pages above just made the services do.</summary>

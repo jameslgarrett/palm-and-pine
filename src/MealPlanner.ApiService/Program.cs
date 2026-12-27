@@ -83,6 +83,9 @@ builder.Services.AddHostedService<MealPlanner.ApiService.Planning.GenerationWork
 builder.Services.AddSingleton<Notifier>();
 builder.Services.AddHostedService(services => services.GetRequiredService<Notifier>());
 
+// Reminds people to start cooking, and of the meat in the freezer.
+builder.Services.AddHostedService<DinnerReminders>();
+
 // Backups of the whole database: to download, and every day to Backblaze B2 when somebody has set that up.
 builder.Services.Configure<BackblazeOptions>(builder.Configuration.GetSection("Backblaze"));
 builder.Services.AddSingleton(TimeProvider.System);
@@ -143,6 +146,7 @@ app.MapDrinks();
 
 // Adding, editing and deleting recipes.
 app.MapRepeatWeek();
+app.MapPlannedMeals();
 app.MapUseUp();
 app.MapRecipeEditing();
 app.MapRecipePhotos();
@@ -153,6 +157,7 @@ app.MapClaudeKey();
 
 // The devices that get notifications.
 app.MapNotifications();
+app.MapReminders();
 
 // Backups of everything, for the master admin.
 app.MapBackups();
