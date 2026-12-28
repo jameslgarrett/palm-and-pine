@@ -8,7 +8,8 @@ sending a photo.
 
 <img src="images/claude-desktop-key.jpg" width="260" alt="Household settings with a new key inside the settings for Claude Desktop, and buttons to copy, replace or turn it off">
 
-Do this on the computer that runs both the app and Claude Desktop. It needs Node, which the app needs too.
+Do this on the computer that runs both the app and Claude Desktop. It needs Node, which the app needs too. If the app is
+[on a server](server.md), any computer with Claude Desktop and Node will do: the settings then have the server's address.
 
 1. In **Household**, under **Claude Desktop**, tap **Make My Key**, then **Copy Settings**. The key is shown only this once.
 2. In Claude Desktop, open **Settings**, **Developer**, **Edit Config**. Paste the settings into that file and save it. If it

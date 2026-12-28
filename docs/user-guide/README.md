@@ -19,14 +19,15 @@ with one command.
 6. [Backups](backups.md): download one, restore one, and one a day in Backblaze B2
 7. [Kitchen display, calendar and Reminders](kitchen-display.md): Apple HomeView and iPhone
 8. [Claude Desktop](claude-desktop.md): plan and order by talking to Claude
+9. [On a server](server.md): put the app on the internet, always on, with Docker Compose from Aspire
 
 ## How it uses Aspire
 
-9. [A tour of the AppHost and dashboard](aspire-tour.md): what each line gives us, with pictures from this app
-10. [Testing, step by step](testing-walkthrough.md): from a unit test to a pretend Claude in your terminal, with code and pictures
-11. [Testing the whole app](aspire-testing.md): how the tests start the real thing, safely
-12. [Ready-made households for tests](seeding.md): start a test, or a try by hand, from the state you need
-13. [Counting how people use the app](analytics.md): funnels, goals, campaigns and A/B tests for beginners, with Umami and flagd
+10. [A tour of the AppHost and dashboard](aspire-tour.md): what each line gives us, with pictures from this app
+11. [Testing, step by step](testing-walkthrough.md): from a unit test to a pretend Claude in your terminal, with code and pictures
+12. [Testing the whole app](aspire-testing.md): how the tests start the real thing, safely
+13. [Ready-made households for tests](seeding.md): start a test, or a try by hand, from the state you need
+14. [Counting how people use the app](analytics.md): funnels, goals, campaigns and A/B tests for beginners, with Umami and flagd
 
 [Troubleshooting](troubleshooting.md) covers both halves.
 

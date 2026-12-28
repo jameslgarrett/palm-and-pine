@@ -17,7 +17,7 @@ aspire run --apphost src/MealPlanner.AppHost
 | `remote-address` | An optional parameter: the app's [address away from home](#settings-that-may-stay-empty), which a link you send starts with |
 | `apiservice` | The ASP.NET Core API behind the web app, including planning and PDFs |
 | `mcp` | The MCP server [Claude Desktop](claude-desktop.md) talks to |
-| `web` | The React app, served by Vite |
+| `web` | The React app, served by Vite. [On a server](#the-same-model-on-a-server) `apiservice` hands out its pages |
 | `umami`, `umamidb`, `umami-password` | Optional: [how people use the app](analytics.md), as funnels. Umami in a container, its own database on the same server, and its password |
 | `flagd` | Optional, together with Umami: which visitors see [which of two versions](analytics.md#two-versions) |
 | `tunnel` | Optional: [a way in from outside](#a-way-in-from-outside), for a phone in the store |
@@ -35,7 +35,7 @@ var cache = builder.AddRedis("cache");
 ```
 
 Aspire downloads the images, picks free ports and makes up a password. `WithDataVolume` keeps your plans between runs. The
-volume's name includes a code for this folder, so a second checkout gets its own database.
+volume's name includes a code for this folder, so a second checkout gets its own database. On a server the name is fixed.
 
 ### A password nobody has to think of
 
@@ -190,6 +190,23 @@ dashboard shows its address next to `tunnel-web-http`.
 - **The port check** is there because a tunnel has one host at a time. A second copy would cut off whoever uses the first.
 
 If the tunnel can't start, for example because its tool isn't installed, the rest of the app runs as usual.
+
+### The same model on a server
+
+```csharp
+builder.AddDockerComposeEnvironment("server")
+```
+
+With this line Aspire can write a Docker Compose file of everything above, for a server that is always on. `aspire run` starts nothing
+more because of it, and the dashboard doesn't show it. What only a server needs is next to the resource it is about:
+
+```csharp
+var cache = builder.AddRedis("cache")
+    .PublishAsDockerComposeService((_, service) => service.WithMemory("64M") …);
+```
+
+`builder.ExecutionContext.IsPublishMode` says which of the two is happening. A server gets one more parameter, `time-zone`, because its
+clock is usually set to UTC. [On a server](server.md#how-aspire-does-it) has the rest, with the script that sends it there.
 
 ### Commands of our own
 
