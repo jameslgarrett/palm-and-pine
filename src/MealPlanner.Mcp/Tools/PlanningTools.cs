@@ -74,13 +74,13 @@ public static class PlanningTools
             .ToListAsync();
     }
 
-    [McpServerTool(Name = "get_food_to_use_up"), Description("Food in the fridge or freezer that the household wants to use up first, and the planned meal that uses each. Without a meal it is still free: plan it into the earliest meal it fits, and give it exactly this name in the recipe's ingredients, because that is how the app finds out.")]
+    [McpServerTool(Name = "get_food_to_use_up"), Description("Food in the fridge or freezer that the household wants to use up first, and the planned meal that uses each. Without a meal it is still free: plan it into the earliest meal it fits, never after its useBy day when it has one, and give it exactly this name in the recipe's ingredients, because that is how the app finds out.")]
     public static async Task<object> GetFoodToUseUp(AppDbContext db, ITenantContext tenant, IConfiguration cfg)
     {
         var today = KitchenClock.Today(cfg[KitchenClock.Setting]);
         return (await db.FoodAtHomeAsync(tenant.TenantId ?? Guid.Empty, today)).Where(f => !f.IsGone(today)).Select(f => new
         {
-            f.Item.Name, f.Item.Amount,
+            f.Item.Name, f.Item.Amount, useBy = f.Item.UseBy?.ToString("yyyy-MM-dd"),
             meal = f.Meal is { } m ? new { date = m.Date.ToString("yyyy-MM-dd"), slot = m.Slot.ToString(), recipe = m.Recipe!.Name } : null,
         }).ToList();
     }

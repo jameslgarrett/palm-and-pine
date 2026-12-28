@@ -132,7 +132,7 @@ look them up for a planned dinner.
 `save_plan` and `review_meal_plan` add it up for [each day](planning.md#carbs-and-calories), and `get_profile` has your carb goal, so Claude
 can keep to it. `search_recipes` looks at names and [ingredients](recipes.md#find-a-recipe), and says which ingredient it found. It also says whose
 [favorite](recipes.md#find-a-recipe) a recipe is, and can list only the favorites, and who [would or wouldn't](planning.md#say-how-it-was) have it again.
-`get_food_to_use_up` is your list of [food to use up](planning.md#use-up-whats-left), with the meal that uses each.
+`get_food_to_use_up` is your list of [food to use up](planning.md#use-up-whats-left), with its use-by date and the meal that uses each.
 
 ## Who can use it
 

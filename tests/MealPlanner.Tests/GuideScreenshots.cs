@@ -80,10 +80,11 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
 
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Create Plan") }).ClickAsync();
         await page.GetByRole(AriaRole.Heading, new() { Name = "Next Week" }).WaitForAsync();
-        foreach (var (food, amount) in new[] { ("Cucumber", "half"), ("Spinach", "1 bag") })
+        foreach (var (food, amount, useBy) in new[] { ("Cucumber", "half", ""), ("Spinach", "1 bag", $"{nextWeek.AddDays(1):yyyy-MM-dd}") })
         {
             await page.GetByLabel("Food to use up").FillAsync(food);
             await page.GetByLabel("How much there is").FillAsync(amount);
+            await page.GetByLabel("Use by", new() { Exact = true }).FillAsync(useBy);
             await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
             await page.GetByRole(AriaRole.Button, new() { Name = $"Remove {food}" }).WaitForAsync();
         }

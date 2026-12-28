@@ -50,14 +50,19 @@ It doesn't look at your calendar. If an evening is busy now, [move or swap](#adj
 
 ### Use up what's left
 
-<img src="images/use-up.jpg" width="260" alt="Use Up First: half a cucumber with the day and meal that uses it, and a bag of spinach that isn't planned yet"> <img src="images/groceries-at-home.jpg" width="260" alt="Groceries: under the cucumber it says You have half at home">
+<img src="images/use-up.jpg" width="260" alt="Use Up First: a bag of spinach to use by Tuesday that isn't planned yet, and half a cucumber with the day and meal that uses it"> <img src="images/groceries-at-home.jpg" width="260" alt="Groceries: under the cucumber it says You have half at home">
 
-Under **Use Up First**, at the end of **This Week**, write what should be eaten before you buy more, and how much there is if you
-like. The list belongs to the household and stays until the food is used:
+Under **Use Up First**, at the end of **This Week**, write what should be eaten before you buy more. If you like, add how much there is,
+and its **Use By** date from the package. Leave the date out for what is in the freezer. The list belongs to the household and stays until the food is used:
 
 - **The next plan starts with it,** on the earliest days it fits. That also goes for a tweak and for a plan made with
   [Claude Desktop](claude-desktop.md). It isn't given to a second week.
+- **What has a date is cooked in time.** Claude plans the chicken for Tuesday if it won't last until Friday, and isn't told of food that is
+  bad before the week begins.
 - **Each item says which meal uses it,** or **Not planned yet**. Meals you pick, swap or repeat count too.
+  If the first meal that needs it comes after its date, it says so, such as "Too late: Leek Pie on Thursday". [Move that meal](#adjust-it) to an
+  earlier day, and the food is used after all. If the date was only a guess, add the food again with a later one.
+- **Once the date is over,** the item turns red and waits for you. Is it still good? Add it again with a new date. Otherwise, tap the cross.
 - **It leaves the list by itself** once the day of that meal is over. If you
   [didn't cook it after all](recipes.md#what-you-cooked), the food is back. Is something left over? Add it again. Tap the cross when it was eaten
   some other way.

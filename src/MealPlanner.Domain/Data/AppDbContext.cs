@@ -191,12 +191,13 @@ public sealed class AppDbContext : DbContext
     }
 
     /// <summary>
-    /// The food to use up, with the meal that needs each. It includes what is gone (see <see cref="FoodAtHome.IsGone"/>).
+    /// The food to use up, what goes bad soonest first, with the meal that needs each. It includes what is gone (see <see cref="FoodAtHome.IsGone"/>).
     /// </summary>
     /// <param name="planning">A week that is being planned: what its meals from today on use is free again.</param>
     public async Task<List<FoodAtHome>> FoodAtHomeAsync(Guid tenantId, DateOnly today, DateOnly? planning = null, CancellationToken ct = default)
     {
-        var items = await UseUpItems.IgnoreQueryFilters().AsNoTracking().Where(i => i.TenantId == tenantId).OrderBy(i => i.CreatedAt).ToListAsync(ct);
+        var items = await UseUpItems.IgnoreQueryFilters().AsNoTracking().Where(i => i.TenantId == tenantId)
+            .OrderBy(i => i.UseBy ?? DateOnly.MaxValue).ThenBy(i => i.CreatedAt).ToListAsync(ct);
         if (items.Count == 0) return [];
 
         var (since, plans) = (items.Min(i => i.Since), CurrentPlans);

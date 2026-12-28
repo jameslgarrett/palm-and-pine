@@ -188,7 +188,7 @@ public sealed class PlanningTests(MealPlannerApp app)
         await using var claude = await new McpTests(app).ConnectAsync(alex, []);
         var list = await McpTests.CallAsync(claude, "build_shopping_list", new() { ["planId"] = plan });
         Assert.Contains("\"atHome\":\"half\"", list.GetRawText());
-        Assert.Contains("\"name\":\"Cabbage\",\"amount\":\"half\",\"meal\":{", (await McpTests.CallAsync(claude, "get_food_to_use_up", [])).GetRawText());
+        Assert.Contains("\"name\":\"Cabbage\",\"amount\":\"half\",\"useBy\":null,\"meal\":{", (await McpTests.CallAsync(claude, "get_food_to_use_up", [])).GetRawText());
 
         var cabbage = (await alex.GetFromJsonAsync<JsonElement>("/api/use-up", Ct))[0].GetProperty("id").GetGuid();
         (await alex.DeleteAsync($"/api/use-up/{cabbage}", Ct)).EnsureSuccessStatusCode();
@@ -219,6 +219,50 @@ public sealed class PlanningTests(MealPlannerApp app)
         await ApiTests.CreatePlanAsync(alex, monday, (today.DayNumber - monday.DayNumber, soup));
         Assert.Equal([$"Cabbage: Soup on {today:yyyy-MM-dd}"], await FoodAsync(alex));
         Assert.Equal(["fresh cabbages (a bit): free"], await AddFoodAsync(alex, ("fresh cabbages", "a bit")));
+    }
+
+    /// <summary>The stand-in for Claude cooks the first food it is told of on Monday. The app doesn't tell it of what is bad by then.</summary>
+    [Fact]
+    public async Task Food_with_a_use_by_date_comes_first_and_only_meals_in_time_use_it()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var next = today.AddDays(7 - ((int)today.DayOfWeek + 6) % 7);
+        async Task AddUntilAsync(string name, DateOnly? useBy) => (await alex.PostAsJsonAsync("/api/use-up", new { name, amount = "2", useBy }, Ct)).EnsureSuccessStatusCode();
+        async Task<string[]> TooLateAsync() => [.. (await alex.GetFromJsonAsync<JsonElement>("/api/use-up", Ct)).EnumerateArray()
+            .Where(f => f.GetProperty("tooLate").ValueKind == JsonValueKind.Object).Select(f => $"{f.GetProperty("name")}: {f.GetProperty("tooLate").GetProperty("date")}")];
+
+        await AddUntilAsync("Rice", null);
+        await AddUntilAsync("Leeks", next.AddDays(2));
+        await AddUntilAsync("Cabbage", next);
+        await AddUntilAsync("Spinach", today);
+        Assert.Equal(["Spinach (2): free", "Cabbage (2): free", "Leeks (2): free", "Rice (2): free"], await FoodAsync(alex));
+
+        await ApiTests.PlanWithClaudeAsync(alex, next);
+        Assert.Equal(["Spinach (2): free", $"Cabbage (2): Stand-In Cabbage Stew on {next:yyyy-MM-dd}", "Leeks (2): free", "Rice (2): free"], await FoodAsync(alex));
+
+        // A dinner with leeks is planned for the day after they go bad, so the leeks that are here don't count for it.
+        var pie = await RecipeEditingTests.AddAsync(alex, new("Leek Pie") { Ingredients = [new("Leeks", "3", "Produce")], Steps = [new("Cook it.")] });
+        var plan = await ApiTests.CreatePlanAsync(alex, next, (3, pie));
+        Assert.Contains("Leeks (2): free", await FoodAsync(alex));
+        Assert.Equal([$"Leeks: {next.AddDays(3):yyyy-MM-dd}"], await TooLateAsync());
+        Assert.Equal(JsonValueKind.Null, (await ApiTests.GroceriesAsync(alex, plan))["Leeks"].GetProperty("atHome").ValueKind);
+
+        await AddUntilAsync("Leeks", next.AddDays(3));   // they last a day longer than it said
+        Assert.Contains($"Leeks (2): Leek Pie on {next.AddDays(3):yyyy-MM-dd}", await FoodAsync(alex));
+        Assert.Empty(await TooLateAsync());
+        await using var claude = await McpTests.ConnectAsync(app, alex);
+        Assert.Contains($"\"useBy\":\"{next.AddDays(3):yyyy-MM-dd}\"", (await McpTests.CallAsync(claude, "get_food_to_use_up", [])).GetRawText());
+
+        var over = await alex.PostAsJsonAsync("/api/use-up", new { name = "Milk", useBy = today.AddDays(-1) }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, over.StatusCode);
+        Assert.StartsWith("That use-by date is over.", (await over.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("detail").GetString());
+
+        // What went bad stays until somebody looks at it, but no recipe is suggested for it.
+        await app.ExecuteSqlAsync("""UPDATE "UseUpItems" SET "UseBy" = "UseBy" - 30 WHERE "Name" = 'Leeks' AND "TenantId" = (SELECT "TenantId" FROM "Recipes" WHERE "Id" = $1)""", pie);
+        Assert.Contains("Leeks (2): free", await FoodAsync(alex));
+        Assert.DoesNotContain("Leek Pie", (await alex.GetFromJsonAsync<JsonElement>("/api/recipes?useUp=true", Ct)).GetRawText());
     }
 
     [Theory]
