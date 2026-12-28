@@ -62,6 +62,7 @@ Postgres alone, without the volume that holds a household's plans: keep it that 
 1. Put it in the class for its area: `AppHostTests` (resources and wiring), `ApiTests`, `RecipeEditingTests`, `NutritionTests`, `RecipePhotoTests`,
    `KitchenLinkTests`, `PlanningTests`, `CookingTests`, `CalendarTests`, `NotificationTests`, `McpTests`, `InvitationTests`, `GuestTests`, `DrinkTests`, `PasswordTests`, `ShoppingTests`, `StoreListTests`, `RegularItemTests`, `FoodWarningTests`, `OpinionTests`, `SpendingTests`, `AisleTests`, `BackupTests`, or `WebTests`,
    `AccountWebTests`, `GuestWebTests`, `DrinkWebTests`, `ShoppingWebTests`, `StoreWebTests`, `RegularItemWebTests`, `FoodWarningWebTests`, `OpinionWebTests`, `SpendingWebTests`, `AisleWebTests`, `NutritionWebTests`, `CookingWebTests`, `PlanningWebTests`, `LateAnswerWebTests`, `AccessibilityWebTests` and `BackupWebTests` (a real browser). Take `MealPlannerApp app` in the constructor; one running copy serves every test.
+   A new class that uses a browser ends in `WebTests`: GitHub decides by the name in which of its three parts a class runs.
 2. Get clients from the fixture, never from a fixed address:
    ```csharp
    using var client = await app.SignInAsync("demo");                    // signed in, in one household

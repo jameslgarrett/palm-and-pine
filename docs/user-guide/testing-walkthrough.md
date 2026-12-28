@@ -576,7 +576,18 @@ this copy again.
   run: dotnet test --project tests/MealPlanner.UnitTests --output Detailed
 ```
 
-The tests of the whole app follow, in two halves at the same time. When one fails, GitHub keeps the pictures of its steps.
+The tests of the whole app follow, in three parts at the same time. The names of the classes decide which test is in which part:
+
+```yaml
+- name: App and API
+  filter: --filter-not-class "*WebTests"
+- name: In the browser, part 1
+  filter: --filter-class $PART_1
+- name: In the browser, part 2
+  filter: --filter-class "*WebTests" --filter-not-class $PART_1
+```
+
+So a new test is always in exactly one of them. When one fails, GitHub keeps the pictures of its steps.
 
 ## Write your own
 
