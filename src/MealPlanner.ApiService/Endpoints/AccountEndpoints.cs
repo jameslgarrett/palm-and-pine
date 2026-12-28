@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MealPlanner.ApiService.MasterAdmin;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
@@ -51,16 +52,24 @@ public static class AccountEndpoints
                 lastName = user?.LastName,
                 drinks = OwnDrinks(card),
                 food = OwnFood(card),
+                // Theirs too, but nobody can open them now. Someone who has no other one hears why the app is empty.
+                outOfUse = userId is null ? [] : await db.Households.Where(h => h.OutOfUseSince != null
+                    && db.Members.IgnoreQueryFilters().Any(m => m.TenantId == h.Id && m.IdentityUserId == userId)).OrderBy(h => h.Name).Select(h => h.Name).ToListAsync(),
             });
         });
 
         // Update the signed-in user's own profile: name + email, and what they eat and drink.
-        account.MapPut("/me", async (HttpContext ctx, UserManager<AppUser> users, AppDbContext db, MeUpdateDto dto) =>
+        account.MapPut("/me", async (HttpContext ctx, UserManager<AppUser> users, AppDbContext db, AuditContext audit, MeUpdateDto dto) =>
         {
             var userId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (userId is null) return Results.Unauthorized();
             var user = await users.FindByIdAsync(userId);
             if (user is null) return Results.NotFound();
+
+            // The email is what they sign in with. Looked at first, so nothing else is saved either.
+            var newEmail = dto.Email?.Trim();
+            var hasNewEmail = !string.IsNullOrWhiteSpace(newEmail) && !string.Equals(newEmail, user.Email, StringComparison.OrdinalIgnoreCase);
+            if (hasNewEmail && audit is { IsAsSomebodyElse: true, Entry: { } entry }) return SignedInAs.NotTheOwner(entry);
 
             user.FirstName = string.IsNullOrWhiteSpace(dto.FirstName) ? null : dto.FirstName.Trim();
             user.LastName = string.IsNullOrWhiteSpace(dto.LastName) ? null : dto.LastName.Trim();
@@ -79,8 +88,7 @@ public static class AccountEndpoints
                 await db.SaveChangesAsync();   // nothing, when everything was left out
             }
 
-            var newEmail = dto.Email?.Trim();
-            if (!string.IsNullOrWhiteSpace(newEmail) && !string.Equals(newEmail, user.Email, StringComparison.OrdinalIgnoreCase))
+            if (hasNewEmail)
             {
                 var setEmail = await users.SetEmailAsync(user, newEmail);
                 if (!setEmail.Succeeded) return Results.BadRequest(setEmail.Errors.Select(e => e.Description));
@@ -113,7 +121,7 @@ public static class AccountEndpoints
                 .Where(m => m.IdentityUserId == userId).Select(m => m.TenantId).Distinct().ToListAsync();
 
             var households = await db.Households.IgnoreQueryFilters()
-                .Where(h => tenantIds.Contains(h.Id))
+                .Where(h => tenantIds.Contains(h.Id) && h.OutOfUseSince == null)
                 .OrderBy(h => h.Name)
                 .Select(h => new { h.Id, h.Name, h.Subdomain, isActive = tenant.TenantId == h.Id })
                 .ToListAsync();

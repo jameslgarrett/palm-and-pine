@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Icon } from './Icon'
+import { somebodyElse } from './signedInAs'
 import { Spinner } from './Spinner'
 
 // Print + PDF actions for document-like views (meal plan, menu, grocery list, recipe).
@@ -18,9 +19,12 @@ export function PrintActions({ printPath, onPdf, label, className = 'bg-fill tex
     finally { setBusy(false) }
   }
 
+  // With `noopener` the new tab wouldn't know that this one is signed in as somebody else.
+  const print = () => window.open(printPath, '_blank', somebodyElse ? '' : 'noopener')
+
   return (
     <span className="inline-flex items-center gap-2 print:hidden">
-      <button type="button" onClick={() => window.open(printPath, '_blank', 'noopener')} className={`icon-btn ${className}`}
+      <button type="button" onClick={print} className={`icon-btn ${className}`}
         aria-label={`Print ${label}`} title={`Print ${label}`}><Icon name="printer" /></button>
       <button type="button" onClick={pdf} disabled={busy} className={`icon-btn ${className}`}
         aria-label={`Download PDF of ${label}`} title={`Download PDF of ${label}`}>{busy ? <Spinner /> : <Icon name="pdf" />}</button>

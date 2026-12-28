@@ -120,7 +120,8 @@ public sealed class DatabaseBackup(string connectionString)
     /// <summary>
     /// Replaces everything in the database with this backup, or changes nothing. The backup first goes into a database of its
     /// own, made the way it was when the backup was made and then brought up to date like any older database. Only when all of
-    /// that worked does it take the place of what is there now, in one step.
+    /// that worked does it take the place of what is there now, in one step. The log of what master admins did is the exception:
+    /// it stays, and what the backup's own log has more is added to it.
     /// </summary>
     public async Task<BackupContents> RestoreAsync(Stream backup, CancellationToken ct)
     {
@@ -129,7 +130,7 @@ public sealed class DatabaseBackup(string connectionString)
         try
         {
             var contents = await FillAsync(scratch, backup, ct);
-            await ReplaceWithAsync(scratch, ct);
+            await ReplaceWithAsync(scratch, contents.MadeAt, ct);
             return contents;
         }
         finally
@@ -178,7 +179,7 @@ public sealed class DatabaseBackup(string connectionString)
         }
     }
 
-    private async Task ReplaceWithAsync(string scratch, CancellationToken ct)
+    private async Task ReplaceWithAsync(string scratch, DateTimeOffset madeAt, CancellationToken ct)
     {
         await using var from = await OpenAsync(scratch, ct);
         await using var to = await OpenAsync(connectionString, ct);
@@ -186,15 +187,26 @@ public sealed class DatabaseBackup(string connectionString)
         await ExecuteAsync(to, "SET LOCAL lock_timeout = '20s'", ct);   // rather give up than keep everybody waiting
 
         var tables = await TablesAsync(to, ct);
-        await EmptyAsync(to, tables, ct);
+        var log = tables.Where(t => AuditTriggers.Tables.Contains(t.Name)).ToList();
+        await EmptyAsync(to, [.. tables.Except(log)], ct);
+        foreach (var (name, columns) in log)
+            await ExecuteAsync(to, $"CREATE TEMP TABLE {Quote(Added(name))} (LIKE {Quote(name)}) ON COMMIT DROP", ct);
         foreach (var (name, columns) in tables)
         {
             using var rows = await from.BeginTextExportAsync(CopyOut(name, columns), ct);
-            await CopyInAsync(to, name, columns, rows, ct);
+            await CopyInAsync(to, log.Any(t => t.Name == name) ? Added(name) : name, columns, rows, ct);
         }
+        // Marked, because the file could have been changed. For the same reason nothing is added to an entry that is here already.
+        await ExecuteAsync(to, $"""
+            UPDATE {Quote(Added("AuditEntries"))} SET "FromBackup" = coalesce("FromBackup", '{madeAt.UtcDateTime:O}');
+            WITH added AS (INSERT INTO "AuditEntries" SELECT * FROM {Quote(Added("AuditEntries"))} ON CONFLICT DO NOTHING RETURNING "Id")
+            INSERT INTO "AuditChanges" SELECT * FROM {Quote(Added("AuditChanges"))} WHERE "EntryId" IN (SELECT "Id" FROM added) ON CONFLICT DO NOTHING;
+            """, ct);
         await ContinueCountingAsync(to, ct);
         await all.CommitAsync(ct);
     }
+
+    private static string Added(string table) => $"{table} from the backup";
 
     private async Task RemoveScratchAsync(CancellationToken ct)
     {

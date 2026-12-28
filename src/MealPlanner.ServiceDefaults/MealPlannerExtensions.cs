@@ -1,3 +1,4 @@
+using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Calendars;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Tenancy;
@@ -19,8 +20,12 @@ public static class MealPlannerExtensions
         builder.Services.AddScoped<TenantContext>();
         builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
 
-        builder.Services.AddDbContext<AppDbContext>(options =>
-            options.UseNpgsql(builder.Configuration.GetConnectionString("mealplannerdb")));
+        // Who is behind a change, for the log. Only the API ever fills it in: a key for the MCP server is its member's own.
+        builder.Services.AddScoped<AuditContext>();
+        builder.Services.AddScoped<AuditInterceptor>();
+
+        builder.Services.AddDbContext<AppDbContext>((services, options) =>
+            options.UseNpgsql(builder.Configuration.GetConnectionString("mealplannerdb")).AddInterceptors(services.GetRequiredService<AuditInterceptor>()));
         builder.EnrichNpgsqlDbContext<AppDbContext>();
 
         builder.Services.AddSingleton<PublicWebReader>();

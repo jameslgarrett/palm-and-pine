@@ -1,3 +1,4 @@
+using MealPlanner.ApiService.MasterAdmin;
 using MealPlanner.ApiService.Pdf;
 using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService.Shopping;
@@ -48,7 +49,7 @@ public static class OrderEndpoints
                 return Results.Ok(new { runId });
             }
             catch (InvalidOperationException ex) { return Results.BadRequest(ex.Message); }
-        });
+        }).OnlyTheOwner("place an order");
 
         // Audit trail — the latest order run for a plan and the rationale for every buying decision.
         api.MapGet("/plans/{id:guid}/order", async (AppDbContext db, Guid id) =>

@@ -1,9 +1,7 @@
-using System.Security.Claims;
-using MealPlanner.Domain.Auth;
+using MealPlanner.ApiService.MasterAdmin;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Tenancy;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.ApiService.Endpoints;
@@ -15,15 +13,6 @@ public static class HouseholdEndpoints
     public sealed record ProfileDto(bool LowCarb, bool IncludeLunch, bool IncludeBreakfast,
         bool StoreBrandByDefault, string[] Dislikes, string[] Appliances, string? Notes, string? SalesAdUrl, string[] PantryStaples,
         TimeOnly? DinnerTime = null, int? CarbGoal = null);   // left out, they stay as they are. A goal of 0 is none
-
-    // Platform "master admin" gate — only such users may mutate global catalogs.
-    private static async Task<bool> IsAdminAsync(HttpContext ctx, UserManager<AppUser> users)
-    {
-        var userId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (userId is null) return false;
-        var user = await users.FindByIdAsync(userId);
-        return user?.IsAdmin ?? false;
-    }
 
     public static IEndpointRouteBuilder MapHousehold(this IEndpointRouteBuilder app)
     {
@@ -43,13 +32,13 @@ public static class HouseholdEndpoints
         });
 
         // ---- Appliance catalog (admin-managed, global) ----
-        api.MapGet("/appliances", async (AppDbContext db) =>
+        // The same list for everybody, so it takes no household: a master admin may be in none.
+        app.MapGet("/api/appliances", async (AppDbContext db) =>
             await db.ApplianceCatalog.AsNoTracking().OrderBy(a => a.SortOrder).ThenBy(a => a.Name)
-                .Select(a => new { a.Id, a.Name }).ToListAsync());
+                .Select(a => new { a.Id, a.Name }).ToListAsync()).RequireAuthorization();
 
-        api.MapPost("/appliances", async (AppDbContext db, HttpContext ctx, UserManager<AppUser> users, ApplianceDto dto) =>
+        app.MapPost("/api/appliances", async (AppDbContext db, ApplianceDto dto) =>
         {
-            if (!await IsAdminAsync(ctx, users)) return Results.Forbid();
             var name = dto.Name.Trim();
             if (string.IsNullOrEmpty(name)) return Results.BadRequest("Name required.");
             if (await db.ApplianceCatalog.AnyAsync(a => a.Name == name)) return Results.Conflict("Already exists.");
@@ -58,17 +47,16 @@ public static class HouseholdEndpoints
             db.ApplianceCatalog.Add(a);
             await db.SaveChangesAsync();
             return Results.Ok(new { a.Id, a.Name });
-        });
+        }).RequireMasterAdmin().Logged("Added an appliance to the catalog");
 
-        api.MapDelete("/appliances/{id:guid}", async (AppDbContext db, HttpContext ctx, UserManager<AppUser> users, Guid id) =>
+        app.MapDelete("/api/appliances/{id:guid}", async (AppDbContext db, Guid id) =>
         {
-            if (!await IsAdminAsync(ctx, users)) return Results.Forbid();
             var a = await db.ApplianceCatalog.FindAsync(id);
             if (a is null) return Results.NotFound();
             db.ApplianceCatalog.Remove(a);
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).RequireMasterAdmin().Logged("Removed an appliance from the catalog");
 
         api.MapPut("/profile", async (AppDbContext db, ITenantContext tenant, ProfileDto dto) =>
         {

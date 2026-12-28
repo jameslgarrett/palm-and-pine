@@ -6,6 +6,7 @@ import CalendarSettings from '../CalendarSettings'
 import HomeViewSettings from '../HomeViewSettings'
 import ClaudeDesktopSettings from '../ClaudeDesktopSettings'
 import { Icon } from '../Icon'
+import { somebodyElse, theirName } from '../signedInAs'
 import { Chip, Group, NoConnection, Page, Placeholder, Problem } from '../ui'
 
 export default function Settings() {
@@ -133,8 +134,8 @@ export default function Settings() {
       </div>
 
       <CalendarSettings />
-      <HomeViewSettings />
-      <ClaudeDesktopSettings />
+      {somebodyElse ? <p className="px-4 text-footnote text-secondary">The kitchen link and the key for Claude Desktop are only for {theirName}, so they aren’t shown here.</p>
+        : <><HomeViewSettings /><ClaudeDesktopSettings /></>}
       <FamilyMembers />
 
       <Group title="Shopping" footer="Where you buy what, and what you buy again and again, go into your grocery list.">

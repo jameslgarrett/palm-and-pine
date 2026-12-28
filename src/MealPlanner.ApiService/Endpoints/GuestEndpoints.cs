@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MealPlanner.ApiService.MasterAdmin;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
@@ -101,7 +102,7 @@ public static class GuestEndpoints
             (guest.LinkTokenHash, guest.LinkExpiresAt) = (SecretToken.Hash(token), DateTimeOffset.UtcNow + LinkLifetime);
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { token, expiresAt = guest.LinkExpiresAt, lanHost = SecretLinks.LanHost(env), remoteAddress = SecretLinks.RemoteAddress(config) });
-        });
+        }).OnlyTheOwner("make a link for a guest");
 
         guests.MapDelete("/{id:guid}/link", async (AppDbContext db, Guid id, CancellationToken ct) =>
         {
@@ -135,7 +136,7 @@ public static class GuestEndpoints
             guest.IdentityUserId = account;
             await db.SaveChangesAsync(ct);
             return Results.Ok(await InvitationAsync(db, guest, ctx, cfg, ct));
-        }).RequireAuthorization();
+        }).RequireAuthorization().OnlyTheOwner("decide where their profile is used");
 
         link.MapPost("/disconnect", async (AppDbContext db, HttpContext ctx, IConfiguration cfg, LinkDto dto, CancellationToken ct) =>
         {
@@ -144,7 +145,7 @@ public static class GuestEndpoints
             guest.IdentityUserId = null;
             await db.SaveChangesAsync(ct);
             return Results.Ok(await InvitationAsync(db, guest, ctx, cfg, ct));
-        }).RequireAuthorization();
+        }).RequireAuthorization().OnlyTheOwner("decide where their profile is used");
 
         // Where somebody's own profile is used. A link ends after a while, and being able to stop this must not end with it.
         var guestOf = app.MapGroup("/api/me/guest-of").RequireAuthorization();
@@ -153,7 +154,7 @@ public static class GuestEndpoints
         {
             var account = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
             return await db.Guests.IgnoreQueryFilters().Where(g => g.IdentityUserId == account)
-                .Join(db.Households, g => g.TenantId, h => h.Id, (g, h) => new { g.Id, household = h.Name }).OrderBy(g => g.household).ToListAsync(ct);
+                .Join(db.HouseholdsInUse, g => g.TenantId, h => h.Id, (g, h) => new { g.Id, household = h.Name }).OrderBy(g => g.household).ToListAsync(ct);
         });
 
         guestOf.MapDelete("/{id:guid}", async (AppDbContext db, HttpContext ctx, Guid id, CancellationToken ct) =>
@@ -161,7 +162,7 @@ public static class GuestEndpoints
             var account = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
             return await db.Guests.IgnoreQueryFilters().Where(g => g.Id == id && g.IdentityUserId == account)
                 .ExecuteUpdateAsync(g => g.SetProperty(x => x.IdentityUserId, (string?)null), ct) > 0 ? Results.NoContent() : Results.NotFound();
-        });
+        }).OnlyTheOwner("decide where their profile is used");
 
         return app;
     }
@@ -183,7 +184,8 @@ public static class GuestEndpoints
         if (token?.Length != SecretToken.Length) return null;
         var hash = SecretToken.Hash(token);
         return await db.Guests.IgnoreQueryFilters().Include(g => g.Dinners)
-            .FirstOrDefaultAsync(g => g.LinkTokenHash == hash && g.LinkExpiresAt > DateTimeOffset.UtcNow, ct);
+            .FirstOrDefaultAsync(g => g.LinkTokenHash == hash && g.LinkExpiresAt > DateTimeOffset.UtcNow
+                && db.HouseholdsInUse.Any(h => h.Id == g.TenantId), ct);
     }
 
     /// <summary>What a guest sees of the household: its name, the evenings they are expected, and what it knows about them.</summary>

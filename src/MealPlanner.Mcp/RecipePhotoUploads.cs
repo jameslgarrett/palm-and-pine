@@ -56,7 +56,8 @@ public sealed class RecipePhotoUploads(IDataProtectionProvider protection)
             // What this server answers to everything without a working key.
             if (uploads.Read(key) is not var (household, recipeId, photo)) return Results.Unauthorized();
             tenant.SetTenant(household);
-            if (await db.Recipes.FirstOrDefaultAsync(r => r.Id == recipeId, ct) is not { } recipe || (recipe.PhotoUrl ?? "") != photo)
+            if (await db.Recipes.FirstOrDefaultAsync(r => r.Id == recipeId, ct) is not { } recipe || (recipe.PhotoUrl ?? "") != photo
+                || !await db.HouseholdsInUse.AnyAsync(h => h.Id == household, ct))
                 return Results.Unauthorized();
 
             // A wrong file leaves the link as it was, so the right one can still be sent.

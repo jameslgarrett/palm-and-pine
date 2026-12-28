@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using MealPlanner.ApiService.Kitchen;
+using MealPlanner.ApiService.MasterAdmin;
 using MealPlanner.ApiService.Shopping;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
@@ -21,7 +22,7 @@ public static partial class KitchenEndpoints
 
     public static IEndpointRouteBuilder MapKitchen(this IEndpointRouteBuilder app)
     {
-        var manage = app.MapGroup("/api/kitchen-link").RequireHousehold();
+        var manage = app.MapGroup("/api/kitchen-link").RequireHousehold().OnlyTheOwner("see or change the kitchen link");   // it goes on working
 
         manage.MapGet("", async (AppDbContext db, ITenantContext tenant, IHostEnvironment env, CancellationToken ct) =>
             await db.Households.AsNoTracking().FirstOrDefaultAsync(h => h.Id == tenant.TenantId, ct) is { } h
@@ -120,7 +121,7 @@ public static partial class KitchenEndpoints
     private static async Task<Household?> ResolveAsync(string token, AppDbContext db, TenantContext tenant, CancellationToken ct)
     {
         if (token.Length != SecretToken.Length) return null;
-        var household = await db.Households.AsNoTracking().FirstOrDefaultAsync(h => h.KitchenToken == token, ct);
+        var household = await db.HouseholdsInUse.AsNoTracking().FirstOrDefaultAsync(h => h.KitchenToken == token, ct);
         if (household is not null) tenant.SetTenant(household.Id);
         return household;
     }

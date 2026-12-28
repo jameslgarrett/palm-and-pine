@@ -64,8 +64,8 @@ Pages pinned on a home display, calendars and Claude Desktop still have the old 
 
 - **An address in a link is always the server's.** Guests and people you invite can open theirs from anywhere.
 - **There is no Aspire dashboard.** To see what a service says, run `sudo docker compose logs apiservice` in `/opt/apps/palm-and-pine`.
-- **If a master admin forgets the password,** there is no **Reset a Password** command. Another master admin can
-  [make a link](household.md#if-you-forgot-your-password), so give a second person that role.
+- **If you forget the master admin's password,** there is no **Reset a Password** command, and nobody else can
+  [make a link](household.md#if-you-forgot-your-password) for you. So keep it in a password manager.
 - **[Counting how people use the app](analytics.md) and the [dev tunnel](../remote-access.md) aren't part of it,** even if they are on at home.
 - **A PDF prints an empty box** for an emoji or a Chinese, Japanese or Korean character. At home your computer's own fonts have those.
 

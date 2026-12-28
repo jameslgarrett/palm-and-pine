@@ -16,6 +16,8 @@ import PlanPicker from './pages/PlanPicker.tsx'
 import OwnPlan from './pages/OwnPlan.tsx'
 import Settings from './pages/Settings.tsx'
 import Admin from './pages/Admin.tsx'
+import HouseholdAdmin from './pages/HouseholdAdmin.tsx'
+import AuditLog from './pages/AuditLog.tsx'
 import UserProfile from './pages/UserProfile.tsx'
 import Join from './pages/Join.tsx'
 import NewPassword from './pages/NewPassword.tsx'
@@ -56,6 +58,8 @@ const router = createBrowserRouter([
           { path: 'regular-items', element: <RegularItems /> },
           { path: 'spending', element: <Spending /> },
           { path: 'admin', element: <Admin /> },
+          { path: 'admin/households/:id', element: <HouseholdAdmin /> },
+          { path: 'admin/log', element: <AuditLog /> },
           { path: 'me', element: <UserProfile /> },
         ],
       },

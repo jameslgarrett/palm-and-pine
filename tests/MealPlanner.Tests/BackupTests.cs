@@ -61,6 +61,37 @@ public sealed class BackupTests(MealPlannerApp app)
         Assert.Equal(before + 1, (await StoredAsync(again)).Count);   // what was there before the restore
     }
 
+    /// <summary>Otherwise a restore would be a way to get rid of what the log says.</summary>
+    [Fact]
+    public async Task A_restore_is_in_the_log_and_so_is_everything_that_was_done_since_the_backup()
+    {
+        using var admin = await app.SignInAsync();
+        var file = await admin.GetByteArrayAsync("/api/backups/download", Ct);
+        var name = $"Gone Again {Guid.NewGuid():N}";
+        (await admin.PostAsJsonAsync("/api/admin/households", new { name, member = "Alex" }, Ct)).EnsureSuccessStatusCode();
+        await Task.Delay(TimeSpan.FromSeconds(1), Ct);   // a backup is named after the second it was made in
+        var made = (await ReadAsync(await admin.PostAsync("/api/backups", null, Ct))).GetProperty("name").GetString();
+        (await admin.GetAsync($"/api/backups/{made}/download", Ct)).EnsureSuccessStatusCode();
+        await ReadAsync(await SendFileAsync(admin, "check", file));   // looking changes nothing, so it isn't in the log
+        await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+
+        await ReadAsync(await SendFileAsync(admin, "restore", file));
+
+        using var again = await app.SignInAsync();
+        Assert.DoesNotContain((await again.GetFromJsonAsync<JsonElement>("/api/admin/households", Ct)).EnumerateArray(), h => h.GetProperty("name").GetString() == name);
+        var log = await SignedInAsTests.LogAsync(again, "");
+        Assert.Equal(["Downloaded a new backup of everything", "Added a household", "Made a backup in Backblaze", "Downloaded a backup from Backblaze", "Restored a backup from a file"],
+            log.TakeLast(5).Select(SignedInAsTests.What));
+        Assert.All(log.TakeLast(5), e => Assert.Equal((MealPlannerApp.DemoEmail, JsonValueKind.Null), (e.GetProperty("actor").GetString(), e.GetProperty("fromBackup").ValueKind)));
+        Assert.Equal(name, log[^4].GetProperty("household").GetString());
+
+        await ReadAsync(await again.PostAsync($"/api/backups/{made}/restore", null, Ct));
+
+        using var last = await app.SignInAsync();
+        Assert.Equal("Restored a backup from Backblaze", SignedInAsTests.What((await SignedInAsTests.LogAsync(last, ""))[^1]));
+        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => app.ExecuteSqlAsync("DELETE FROM \"AuditEntries\""));   // still, after two restores
+    }
+
     /// <summary>Nobody has to press a button, not even the first time.</summary>
     [Fact]
     public async Task The_first_backup_is_made_when_the_app_starts_and_not_again_on_the_same_day()

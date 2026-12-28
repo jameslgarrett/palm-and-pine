@@ -3,6 +3,7 @@ using MealPlanner.ApiService.Notifications;
 using MealPlanner.ApiService.Pdf;
 using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService.Shopping;
+using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Meals;
@@ -104,7 +105,7 @@ public static class PlanEndpoints
 
         // Autonomously generate a Draft plan via the headless claude CLI (subscription).
         // Kick off generation in the background; the Redis lock lets a refresh keep showing progress.
-        api.MapPost("/plans/generate", async (GenerationQueue queue, GenerationStatus status, ITenantContext tenant, ClaimsPrincipal user, GenerateDto? dto, CancellationToken ct) =>
+        api.MapPost("/plans/generate", async (GenerationQueue queue, GenerationStatus status, ITenantContext tenant, AuditContext audit, ClaimsPrincipal user, GenerateDto? dto, CancellationToken ct) =>
         {
             if (tenant.TenantId is not { } tid) return Results.BadRequest("No tenant resolved.");
             var weekStart = !string.IsNullOrWhiteSpace(dto?.WeekStart) ? DateOnly.Parse(dto.WeekStart) : NextMonday();
@@ -113,7 +114,7 @@ public static class PlanEndpoints
             if (await status.GetAsync(tid, ct) is not null) return Busy();
 
             await status.SetAsync(tid, ws, ct);
-            await queue.EnqueueAsync(new GenerationJob(tid, weekStart, user.FindFirstValue(ClaimTypes.NameIdentifier)!, dto?.Instructions), ct);
+            await queue.EnqueueAsync(new GenerationJob(tid, weekStart, user.FindFirstValue(ClaimTypes.NameIdentifier)!, dto?.Instructions) { Behind = audit.Entry }, ct);
             return Results.Accepted(value: new { generating = true, weekStart = ws });
         });
 
@@ -151,7 +152,7 @@ public static class PlanEndpoints
         });
 
         // Refine a plan with free-text feedback — runs in the background worker with the same live progress + lock as generate.
-        api.MapPost("/plans/{id:guid}/refine", async (AppDbContext db, GenerationQueue queue, GenerationStatus status, ITenantContext tenant, ClaimsPrincipal user, Guid id, RefineDto dto, CancellationToken ct) =>
+        api.MapPost("/plans/{id:guid}/refine", async (AppDbContext db, GenerationQueue queue, GenerationStatus status, ITenantContext tenant, AuditContext audit, ClaimsPrincipal user, Guid id, RefineDto dto, CancellationToken ct) =>
         {
             if (tenant.TenantId is not { } tid) return Results.BadRequest("No tenant resolved.");
             if (await status.GetAsync(tid, ct) is not null) return Busy();
@@ -160,7 +161,7 @@ public static class PlanEndpoints
             if (ws is null) return Results.NotFound();
 
             await status.SetAsync(tid, ws.Value.ToString("yyyy-MM-dd"), ct);
-            await queue.EnqueueAsync(new GenerationJob(tid, ws.Value, user.FindFirstValue(ClaimTypes.NameIdentifier)!, null, RefinePlanId: id, Feedback: dto.Feedback), ct);
+            await queue.EnqueueAsync(new GenerationJob(tid, ws.Value, user.FindFirstValue(ClaimTypes.NameIdentifier)!, null, RefinePlanId: id, Feedback: dto.Feedback) { Behind = audit.Entry }, ct);
             return Results.Accepted(value: new { generating = true, planId = id });
         });
 

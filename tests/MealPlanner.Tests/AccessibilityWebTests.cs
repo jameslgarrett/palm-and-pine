@@ -21,6 +21,9 @@ public sealed partial class AccessibilityWebTests(MealPlannerApp app)
         await SpendingTests.AddAsync(alex, "Walmart", 84.20m, await SpendingTests.TodayAsync(alex));
         var (_, invitation) = await InvitationTests.InviteNewPersonAsync(alex, "Robin");
         var guestLink = await GuestTests.LinkAsync(alex, one.Guest);
+        using var master = await app.SignInAsync();
+        var household = await HouseholdAdminTests.HouseholdAsync(master, seeded.Household);
+        (await master.PostAsJsonAsync($"{HouseholdAdminTests.AddressOf(household)}/members", new { name = "Casey" }, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await Browser.LaunchAsync(playwright);
@@ -49,6 +52,8 @@ public sealed partial class AccessibilityWebTests(MealPlannerApp app)
             ("spending", "/spending", member, "What You Spend", "$84.20"),
             ("me", "/me", member, "Your Profile", "Reminders"),
             ("admin", "/admin", admin, "Master Admin", "Make Link"),
+            ("admin/households/:id", $"/admin/households/{household.GetProperty("id").GetGuid()}", admin, "Manage Household", "Casey"),
+            ("admin/log", "/admin/log", admin, "Log", "Added a member to a household"),
             ("/join", $"/join#{invitation}", nobody, "You’re Invited", "I Have One"),
             ("/new-password", "/new-password#not-a-link", nobody, "Can’t Continue", "Open Palm & Pine"),
             ("/guest", $"/guest#{guestLink}", nobody, "You’re Invited to Dinner", "Private Guest"),

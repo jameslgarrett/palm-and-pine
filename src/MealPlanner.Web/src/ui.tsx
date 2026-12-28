@@ -1,6 +1,7 @@
 import { useCallback, useId, useState, type ReactNode } from 'react'
 import { Icon } from './Icon'
 import ProfileMenu, { AccountNotice } from './pages/ProfileMenu'
+import { somebodyElse, theirName } from './signedInAs'
 import { useTitle } from './useTitle'
 
 // Shared building blocks, modeled on standard iOS controls. Colors and materials are in index.css.
@@ -142,6 +143,7 @@ export function Sheet({ title, onClose, closeLabel = 'Close', closeOnBackdrop = 
       onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}
       className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-end justify-center bg-black/40 text-label backdrop:bg-transparent open:flex sm:items-center sm:p-4 short:items-center short:p-2 print:hidden">
       <div className="raised flex max-h-[90svh] w-full max-w-lg flex-col overflow-hidden rounded-t-[2rem] bg-canvas shadow-2xl sm:rounded-[2rem] short:overflow-y-auto short:rounded-[1.75rem]">
+        {somebodyElse && <p className="bg-notice px-5 py-1.5 text-footnote font-semibold break-words text-white">Signed In as {theirName}</p>}   {/* the bar is behind this */}
         <div className="flex items-center justify-between gap-3 bg-canvas py-3 pr-3 pl-5 short:sticky short:top-0 short:z-10 short:py-1.5">
           <h2 id={titleId} className="min-w-0 font-semibold break-words">{title}</h2>
           <button type="button" onClick={onClose} aria-label={closeLabel} className="icon-btn bg-fill"><Icon name="x" /></button>

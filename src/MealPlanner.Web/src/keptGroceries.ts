@@ -1,4 +1,5 @@
 import { getActiveTenant, type Plan, type ShoppingList } from './api'
+import { personal } from './signedInAs'
 
 // What this phone keeps of the grocery lists for a store without reception: each list as it was last seen, and what this
 // person did that wasn't sent yet. It is still there after the app was closed. Signing out deletes it (see signIn.ts).
@@ -15,11 +16,11 @@ const UNSENT = 'unsentGroceries'
 const MOST_LISTS = 4
 
 function read<T extends { household: string }>(key: string): T[] {
-  try { return JSON.parse(localStorage.getItem(key) ?? '[]') } catch { return [] }
+  try { return JSON.parse(personal.getItem(key) ?? '[]') } catch { return [] }
 }
 /** Without room for it, everything still works for as long as the page is open. */
 function write(key: string, all: unknown[]) {
-  try { localStorage.setItem(key, JSON.stringify(all)) } catch { /* see above */ }
+  try { personal.setItem(key, JSON.stringify(all)) } catch { /* see above */ }
 }
 const ours = (kept: { household: string }) => kept.household === getActiveTenant()
 

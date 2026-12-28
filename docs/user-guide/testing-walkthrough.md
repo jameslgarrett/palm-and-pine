@@ -83,7 +83,7 @@ Run one class. Docker doesn't have to be running for this:
 dotnet test --project tests/MealPlanner.UnitTests --output Detailed --filter-class MealPlanner.UnitTests.GroceryListTests
 ```
 
-![Eight tests pass in under two seconds, each with its name and its values](images/terminal-unit-tests.jpg)
+![Eight tests pass in a few seconds, each with its name and its values](images/terminal-unit-tests.jpg)
 
 ### See it fail
 
