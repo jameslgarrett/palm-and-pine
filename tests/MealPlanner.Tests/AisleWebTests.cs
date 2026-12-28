@@ -26,7 +26,7 @@ public sealed class AisleWebTests(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { Name = "Set aisles at Walmart" }).ClickAsync();
         var sheet = page.GetByRole(AriaRole.Dialog);
         await Assertions.Expect(sheet.GetByRole(AriaRole.Button, new() { Name = "Save Aisles" })).ToBeDisabledAsync();   // nothing typed yet
-        var find = sheet.GetByRole(AriaRole.Link, new() { Name = "Find Chicken breast at Walmart" });
+        var find = sheet.GetByRole(AriaRole.Link, new() { Name = "Find at Walmart: Chicken breast" });
         await Assertions.Expect(find).ToHaveAttributeAsync("href", "https://www.walmart.com/search?q=Chicken%20breast");
         await Assertions.Expect(find).ToHaveAttributeAsync("target", "_blank");
         foreach (var (item, aisle) in new[] { ("Milk", "a 10"), ("Feta", "A10"), ("Rice", "Aisle A2"), ("Lettuce", "Front wall") }) await sheet.GetByLabel($"Aisle of {item}").FillAsync(aisle);

@@ -163,8 +163,38 @@ These are the tests of the whole app, in `tests/MealPlanner.Tests`. Calculations
 | `OpinionWebTests` | In Chrome, one tap under last week's dinner says how it was. The recipe has a row for everybody, and whoever chooses meals sees who wouldn't have it again. A tap that couldn't be saved says so |
 | `SpendingWebTests` | In Chrome, a person adds what they paid, also last month and in a store that is new, sees each month by store and removes a purchase. They set a budget, and see what is left, also where they order |
 | `AisleWebTests` | In Chrome, a person looks up where things are, types the aisles once, and gets the list in the order of the store, on paper and as text too. The other phone shows the aisles at once. Without a connection the list is still by aisle, and an aisle that couldn't be saved stays in its field |
+| `AccessibilityWebTests` | In Chrome, every page in the app can be used by everybody, with light and dark colors, and has a title of its own. A sheet keeps the keyboard and gives it back. See [below](#can-everybody-use-it) |
 | `LateAnswerWebTests` | In Chrome, an answer that the server gave before a change, and that arrives after it, doesn't undo the change on screen. Ten pages are checked, among them the one that shows a Claude Desktop key only once |
 | `NoAnswerWebTests` | In Chrome, a page that gets no answer says that there is no connection, and shows everything after **Try Again**. It never says that there are no recipes, that a recipe was deleted, that everyone is home or that somebody has no access. A favorite never loses its heart, a planned meal never shows other amounts than the list bought, and a printed week is never missing a recipe |
+
+## Can everybody use it?
+
+Some people hear a page instead of seeing it, some use no mouse, and many can't read pale gray text. Whether a page works for
+them is easy to forget and easy to check, so the tests check it. Whenever a browser test saves a picture of a step, it also asks
+[axe-core](https://github.com/dequelabs/axe-core), the open source checker, about that page:
+
+```csharp
+await Browser.SaveStepAsync(page, "edit-1-changing");   // the picture, and the check
+```
+
+[`Accessibility.cs`](../../tests/MealPlanner.Tests/Accessibility.cs) has the check: the rules of WCAG 2.2 at level AA, which most
+laws ask for, and the page's text in its light and its dark colors. If something is wrong, the test fails and says what, where and
+why:
+
+```text
+Not everybody can use /recipes/edit/… at "edit-1-changing":
+
+Elements must meet minimum color contrast ratio thresholds (color-contrast, dark colors) https://dequeuniversity.com/rules/…
+  <a class="active" href="/recipes" aria-current="page">
+    Element has insufficient color contrast of 4.42 … Expected contrast ratio of 4.5:1
+```
+
+[`AccessibilityWebTests`](../../tests/MealPlanner.Tests/AccessibilityWebTests.cs) covers what that could miss. It opens every page
+that [`main.tsx`](../../src/MealPlanner.Web/src/main.tsx) lists, and fails when a new page isn't in its own list. It also opens a sheet
+with the keyboard alone, and checks that Tab stays in it and that Escape leads back to where one was.
+
+A program finds only part of the problems. It knows that a button has a name, but not whether the name makes sense. So when you
+add a page, also use it once with the Tab key, and once with a screen reader: on a Mac, Command-F5 turns VoiceOver on and off.
 
 ## The guide is a test too
 

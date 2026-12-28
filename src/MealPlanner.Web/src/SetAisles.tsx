@@ -34,7 +34,7 @@ export function SetAisles({ store, items, onSave, onClose }: {
                 <span className="min-w-0 flex-1">
                   {item.name}
                   {lookUp && (
-                    <a href={lookUp(item.name)} target="_blank" rel="noreferrer" aria-label={`Find ${item.name} at ${store}`}
+                    <a href={lookUp(item.name)} target="_blank" rel="noreferrer" aria-label={`Find at ${store}: ${item.name}`}
                       className="tap flex w-fit items-center gap-1 text-footnote text-tint">Find at {store}<Icon name="open" className="size-3.5" /></a>
                   )}
                 </span>

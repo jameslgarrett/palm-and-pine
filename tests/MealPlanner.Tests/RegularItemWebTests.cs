@@ -68,7 +68,7 @@ public sealed class RegularItemWebTests(MealPlannerApp app)
         // One at a time under the list, and no more after No Thanks.
         await Assertions.Expect(offer).ToContainTextAsync("Buy Birthday candles every week?");
         await Assertions.Expect(offer.GetByRole(AriaRole.Button)).ToHaveCountAsync(2);
-        await offer.GetByRole(AriaRole.Button, new() { Name = "Don’t make Birthday candles a regular item" }).ClickAsync();
+        await offer.GetByRole(AriaRole.Button, new() { Name = "No Thanks, don’t make Birthday candles a regular item" }).ClickAsync();
         await Assertions.Expect(offer.GetByRole(AriaRole.Status)).ToContainTextAsync("The app won’t ask about Birthday candles again.");
         await Assertions.Expect(offer).ToContainTextAsync("Buy Paper towels every week?You added it 3 weeks in a row.");
 
@@ -77,7 +77,7 @@ public sealed class RegularItemWebTests(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Seltzer" })).ToBeVisibleAsync();
         await Browser.SaveWholePageAsync(page, "suggested-items-1-list");
-        await offer.GetByRole(AriaRole.Button, new() { Name = "Buy Paper towels every week" }).ClickAsync();
+        await offer.GetByRole(AriaRole.Button, new() { Name = "Every Week, buy Paper towels" }).ClickAsync();
         await Assertions.Expect(offer.GetByRole(AriaRole.Status)).ToContainTextAsync("Paper towels is on every list from this week on.");
         await Assertions.Expect(page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Paper towels" })).ToBeVisibleAsync();
         await Assertions.Expect(offer).ToContainTextAsync("Buy Seltzer every week?");
@@ -85,7 +85,7 @@ public sealed class RegularItemWebTests(MealPlannerApp app)
         await offer.GetByRole(AriaRole.Link, new() { Name = "Regular items" }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Paper towels") })).ToContainTextAsync("Every week");
         await Browser.SaveWholePageAsync(page, "suggested-items-2-regular");
-        await offer.GetByRole(AriaRole.Button, new() { Name = "Buy Seltzer every week" }).ClickAsync();
+        await offer.GetByRole(AriaRole.Button, new() { Name = "Every Week, buy Seltzer" }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Seltzer") })).ToContainTextAsync("Every week, next: next week");
         await Assertions.Expect(offer).ToHaveTextAsync("Seltzer is on every list from next week on.");
         await Browser.SaveWholePageAsync(page, "suggested-items-3-done");

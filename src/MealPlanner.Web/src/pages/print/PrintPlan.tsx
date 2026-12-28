@@ -4,6 +4,7 @@ import { api, type DrinkPairing, type Member, type Plan, type PlanEntry, type Re
 import { bySlot } from '../../slots'
 import { totalMins, fmtMins } from '../../time'
 import { ifRefused } from '../../offline'
+import { Paper, PaperNote } from './Paper'
 import { DOW, weekDates, useAutoPrint } from './printUtils'
 import { RecipeBody } from './RecipeBody'
 
@@ -46,15 +47,14 @@ export default function PrintPlan() {
   const ready = !!plan && (plan.entries.length === 0 || recipes.length > 0)
   useAutoPrint(ready && !error)
 
-  if (error) return <div data-paper className="p-8 text-stone-600">{error}</div>
-  if (!plan) return <div data-paper className="p-8 text-stone-400">Preparing print view…</div>
+  if (error || !plan) return <PaperNote title="This Week's Meals">{error || 'Preparing print view…'}</PaperNote>
 
   const byDate = plan.entries.reduce<Record<string, PlanEntry[]>>((acc, e) => { (acc[e.date] ??= []).push(e); return acc }, {})
   const diningOut = new Set(plan.diningOutDates ?? [])
   const awayOn = (date: string) => members.filter((m) => m.awayDays.includes(date)).map((m) => m.name)
 
   return (
-    <div data-paper className="mx-auto max-w-3xl p-8 text-stone-900 print:p-0">
+    <Paper title="This Week's Meals">
       {/* ---- Cover sheet (fits one page) ---- */}
       <header className="mb-4">
         <h1 className="text-3xl font-bold">This Week's Meals</h1>
@@ -77,16 +77,16 @@ export default function PrintPlan() {
                 {diningOut.has(date) ? (
                   <div className="text-stone-500">Dining out</div>
                 ) : items.length === 0 ? (
-                  <div className="text-stone-400">No meal planned</div>
+                  <div className="text-stone-500">No meal planned</div>
                 ) : (
                   items.map((e) => (
                     <div key={e.id}>
-                      <span className="text-xs uppercase text-stone-400">{e.slot}: </span>
+                      <span className="text-xs uppercase text-stone-500">{e.slot}: </span>
                       <span className="font-medium">{e.recipe?.name}</span>
-                      {e.isLeftover && <span className="ml-1 text-xs text-amber-600">leftovers</span>}
-                      {e.slot === 'Dinner' && e.isEasyNight && <span className="ml-1 text-xs text-amber-600">easy</span>}
+                      {e.isLeftover && <span className="ml-1 text-xs text-amber-700">leftovers</span>}
+                      {e.slot === 'Dinner' && e.isEasyNight && <span className="ml-1 text-xs text-amber-700">easy</span>}
                       {!e.isLeftover && e.recipe && totalMins(e.recipe) > 0 && (
-                        <span className="text-xs text-stone-400"> · {fmtMins(totalMins(e.recipe))}</span>
+                        <span className="text-xs text-stone-500"> · {fmtMins(totalMins(e.recipe))}</span>
                       )}
                       {/* Leftovers are another day's meal, so the drinks are with that one. */}
                       {!e.isLeftover && (drinks[e.recipeId]?.length ?? 0) > 0 && (
@@ -102,7 +102,7 @@ export default function PrintPlan() {
       </div>
 
       {recipes.length > 0 && (
-        <div className="mt-2 text-xs text-stone-400">Recipes follow — one per page.</div>
+        <div className="mt-2 text-xs text-stone-500">Recipes follow — one per page.</div>
       )}
 
       {/* ---- Recipes, each starting on a new page ---- */}
@@ -111,6 +111,6 @@ export default function PrintPlan() {
           <RecipeBody r={r} drinks={drinks[r.id]} />
         </div>
       ))}
-    </div>
+    </Paper>
   )
 }

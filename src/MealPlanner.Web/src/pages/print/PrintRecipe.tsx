@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { api, type DrinkPairing, type Recipe } from '../../api'
+import { Paper, PaperNote } from './Paper'
 import { useAutoPrint } from './printUtils'
 import { RecipeBody } from './RecipeBody'
 
@@ -23,12 +24,7 @@ export default function PrintRecipe() {
 
   useAutoPrint(!!r && !!drinks && !error)
 
-  if (error) return <div data-paper className="p-8 text-stone-600">{error}</div>
-  if (!r) return <div data-paper className="p-8 text-stone-400">Preparing print view…</div>
+  if (error || !r) return <PaperNote title="Recipe">{error || 'Preparing print view…'}</PaperNote>
 
-  return (
-    <div data-paper className="mx-auto max-w-3xl p-8 text-stone-900 print:p-0">
-      <RecipeBody r={r} drinks={drinks ?? []} />
-    </div>
-  )
+  return <Paper title={r.name}><RecipeBody r={r} drinks={drinks ?? []} alone /></Paper>
 }

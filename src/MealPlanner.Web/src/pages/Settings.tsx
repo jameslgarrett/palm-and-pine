@@ -94,7 +94,7 @@ export default function Settings() {
         </label>
       </Group>
 
-      <Group footer={<>Dinner reminders count back from this time. Each person turns them on under <Link to="/me" className="text-tint">Your Profile</Link>.</>}>
+      <Group footer={<>Dinner reminders count back from this time. Each person turns them on under <Link to="/me" className="link">Your Profile</Link>.</>}>
         <label className="flex min-h-13 items-center justify-between gap-3 px-4">
           Dinner Time
           <input type="time" value={p.dinnerTime.slice(0, 5)} onChange={(e) => e.target.value && set('dinnerTime', e.target.value)} className="min-h-11 bg-transparent text-right text-tint" />

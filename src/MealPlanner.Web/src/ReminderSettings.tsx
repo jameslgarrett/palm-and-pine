@@ -33,7 +33,7 @@ export default function ReminderSettings() {
   return (
     <Group title="Reminders" footer={<>
       They come to every device where your notifications are on. Those for dinner come only when you’re home for it.
-      {dinnerTime && <> Dinner is at {fmtTime(dinnerTime)}. Change that under <Link to="/settings" className="text-tint">Household</Link>.</>}
+      {dinnerTime && <> Dinner is at {fmtTime(dinnerTime)}. Change that under <Link to="/settings" className="link">Household</Link>.</>}
     </>}>
       {mine && (
         <>

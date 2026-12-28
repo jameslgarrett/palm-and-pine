@@ -3,6 +3,7 @@
 ## Testing & screenshots (REQUIRED)
 - Test with the `aspire-testing` skill: `dotnet test --project tests/MealPlanner.Tests` starts the real AppHost on a throwaway
   database. Add a test for each new behavior.
+- Everybody can use every page: `Browser.SaveStepAsync` also checks it (axe, WCAG 2.2 AA, light and dark). Fix the page, never the check.
 - After testing my own work, ALWAYS capture screenshots of each step/screen exercised and save them under `tmp/screenshots/` (gitignored).
 - When responding after testing, ALWAYS provide references to those screenshots — link the `tmp/screenshots/` folder and call out the key files so they can be reviewed.
 

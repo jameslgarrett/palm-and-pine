@@ -415,7 +415,8 @@ await Meal(page, "Stand-In Dinner From a Page").ClickAsync();
 await Assertions.Expect(page.GetByText("15 min prep · 30 min cook")).ToBeVisibleAsync();
 ```
 
-`SaveStepAsync` keeps a picture of the step in `tmp/screenshots/tests/`, which helps when a test fails.
+`SaveStepAsync` keeps a picture of the step in `tmp/screenshots/tests/`, which helps when a test fails. It also checks
+[whether everybody can use the page](aspire-testing.md#can-everybody-use-it).
 
 ### Run them
 

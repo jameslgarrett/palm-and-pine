@@ -38,15 +38,15 @@ export function SuggestedItems({ added = 0, most, onAnswer }: { added?: number; 
           <p><span className="font-semibold break-words">Buy {item.name} every week?</span>
             <span className="block text-footnote text-secondary">You added it {item.weeks} weeks in a row. As a regular item, it is on each week’s list by itself.</span></p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => answer(item, true)} aria-label={`Buy ${item.name} every week`} className="btn bg-tint-fill text-white">Every Week</button>
-            <button type="button" disabled={busy} onClick={() => answer(item, false)} aria-label={`Don’t make ${item.name} a regular item`} className="btn bg-fill text-tint">No Thanks</button>
+            <button type="button" disabled={busy} onClick={() => answer(item, true)} aria-label={`Every Week, buy ${item.name}`} className="btn bg-tint-fill text-white">Every Week</button>
+            <button type="button" disabled={busy} onClick={() => answer(item, false)} aria-label={`No Thanks, don’t make ${item.name} a regular item`} className="btn bg-fill text-tint">No Thanks</button>
           </div>
         </div>
       ))}
       {(msg || error) && (
         <div className="p-4 text-subhead">
           <Problem>{error}</Problem>
-          <p role="status" className="empty:hidden">{msg}{msg && most && <> <Link to="/regular-items" className="text-tint">Regular items</Link></>}</p>
+          <p role="status" className="empty:hidden">{msg}{msg && most && <> <Link to="/regular-items" className="link">Regular items</Link></>}</p>
         </div>
       )}
     </section>

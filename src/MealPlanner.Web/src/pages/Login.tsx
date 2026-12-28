@@ -12,7 +12,7 @@ export default function Login() {
   }, [])
 
   return (
-    <div className="flex min-h-svh items-center justify-center p-5">
+    <main className="flex min-h-svh items-center justify-center p-5">
       <div className="w-full max-w-sm space-y-6 short:space-y-3">
         <div className="space-y-3 text-center short:space-y-1">
           <img src="/favicon.svg" alt="" className="mx-auto size-20 rounded-[1.125rem] shadow-lg short:hidden" />
@@ -38,7 +38,7 @@ export default function Login() {
           </div>
         )}
       </div>
-    </div>
+    </main>
   )
 }
 

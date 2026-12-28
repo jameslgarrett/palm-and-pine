@@ -50,7 +50,7 @@ public sealed class SpendingWebTests(MealPlannerApp app)
         await page.ReloadAsync();
         var bars = page.GetByRole(AriaRole.Group, new() { Name = "Spending by month" }).GetByRole(AriaRole.Button);
         await Assertions.Expect(bars).ToHaveCountAsync(6);
-        await page.GetByRole(AriaRole.Button, new() { NameRegex = new($"^{Name(lastMonth.AddMonths(-1), always: true)}: \\$528\\.95, Walmart \\$402\\.70, Sam's Club \\$95\\.00, Bakery \\$31\\.25") }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new($"{Name(lastMonth.AddMonths(-1), always: true)}: \\$528\\.95, Walmart \\$402\\.70, Sam's Club \\$95\\.00, Bakery \\$31\\.25") }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Region, new() { Name = Name(lastMonth.AddMonths(-1)), Exact = true })).ToContainTextAsync("$528.95");
         await Assertions.Expect(page.GetByText($"{Name(lastMonth.AddMonths(-2))}: $427.00")).ToBeVisibleAsync();   // the month before, to compare
         await Browser.SaveWholePageAsync(page, "spending-2-by-store");
@@ -106,7 +106,7 @@ public sealed class SpendingWebTests(MealPlannerApp app)
         await Assertions.Expect(budget).ToHaveValueAsync("$600");
         await Assertions.Expect(page.GetByText("$161.42 left of your budget of $600.00")).ToBeVisibleAsync();
         await Browser.SaveWholePageAsync(page, "budget-1-left");
-        await page.GetByRole(AriaRole.Button, new() { NameRegex = new($"^{Name(lastMonth, always: true)}: ") }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new($"{Name(lastMonth, always: true)}: ") }).ClickAsync();
         await Assertions.Expect(page.GetByText("$21.25 under your budget of $600.00")).ToBeVisibleAsync();
 
         // Whoever orders sees it too.

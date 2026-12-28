@@ -65,7 +65,8 @@ dotnet test --project tests/MealPlanner.Tests
 ```
 
 Starts the real AppHost with `Aspire.Hosting.Testing` on an empty throwaway database and a free port, so it can run beside
-your own copy. AI planning and ordering are switched off. Needs Google Chrome as well. See
+your own copy. AI planning and ordering are switched off. Needs Google Chrome as well. Every page is also checked for
+[whether everybody can use it](docs/user-guide/aspire-testing.md#can-everybody-use-it), with a screen reader or without a mouse. See
 [Testing the whole app](docs/user-guide/aspire-testing.md).
 
 ```bash
@@ -193,6 +194,7 @@ so it can't go stale. Set `Reminders:LookEverySeconds` to look more often.
   Server-side enrichment fetches the page's `og:image`.
 - **Tenancy** is enforced by EF global query filters on `TenantEntity`. Use `IgnoreQueryFilters()` only in
   background/seed/planner code that sets `TenantId` explicitly.
+- **Colors:** use the names in `index.css`. They can be read on every background here, and the tests check that on each page.
 - **Testing:** after testing UI work, save step screenshots to `tmp/screenshots/` (gitignored) and link
   them in the summary (see `CLAUDE.md`).
 

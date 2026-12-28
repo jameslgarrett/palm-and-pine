@@ -45,7 +45,7 @@ export function Backups() {
       {problem && <p role="alert" className="px-4 text-subhead text-red">{problem}</p>}
 
       {cloud && !cloud.isSetUp && (
-        <Group title="Backblaze B2" footer={<>Backs up every day to your own storage, so nothing is lost with this computer. <a href={GUIDE} target="_blank" rel="noreferrer" className="text-tint">How to set it up</a></>}>
+        <Group title="Backblaze B2" footer={<>Backs up every day to your own storage, so nothing is lost with this computer. <a href={GUIDE} target="_blank" rel="noreferrer" className="link">How to set it up</a></>}>
           <p className="px-4 py-3">
             {cloud.missing.length === 4 ? 'Not set up.' : <>Not finished. In the Aspire dashboard, {cloud.missing.map((name, i) => <Fragment key={name}>{i > 0 && ' and '}<b className="font-semibold whitespace-nowrap">{name}</b></Fragment>)} still {cloud.missing.length === 1 ? 'needs' : 'need'} a value.</>}
           </p>
