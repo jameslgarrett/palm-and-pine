@@ -419,6 +419,21 @@ public sealed class McpTests(MealPlannerApp app)
         (await client.PutAsJsonAsync($"/api/plans/{planId}/shopping-list/have", new { lineId, alreadyHave = true }, Ct)).EnsureSuccessStatusCode();
 
     [Fact]
+    public async Task Claude_does_not_take_a_replaced_plan_for_recent_meals()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        await using var claude = await ConnectAsync(alex, []);
+        var lastWeek = seeded.WeekStart.AddDays(-7);
+        await ApiTests.CreatePlanAsync(alex, lastWeek, (0, await PlanningTests.RecipeAsync(alex, "Soup")));
+        await ApiTests.CreatePlanAsync(alex, lastWeek, (0, await PlanningTests.RecipeAsync(alex, "Curry")));
+
+        var recent = await CallAsync(claude, "get_recent_meals", new() { ["weeks"] = 4 });
+
+        Assert.Equal(["Curry", "Seeded Bean Chili", "Seeded Lemon Chicken"], recent.EnumerateArray().Select(m => m.GetProperty("recipe").GetString()).Order());
+    }
+
+    [Fact]
     public async Task Claude_knows_the_busy_evenings_and_nothing_else_from_the_calendar()
     {
         var seeded = await app.SeedAsync(Scenario.PlannedWeek);

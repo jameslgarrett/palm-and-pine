@@ -60,6 +60,9 @@ public sealed class AppDbContext : DbContext
     public IQueryable<MealPlan> CurrentPlans => MealPlans.AsNoTracking().Where(p => p.Status != PlanStatus.Archived
         && !MealPlans.Any(newer => newer.TenantId == p.TenantId && newer.WeekStart == p.WeekStart && newer.Status != PlanStatus.Archived && newer.CreatedAt > p.CreatedAt));
 
+    /// <summary>The meals that count: those of <see cref="CurrentPlans"/>, and not those of a plan that was replaced.</summary>
+    public IQueryable<MealPlanEntry> CurrentMeals => CurrentPlans.SelectMany(p => p.Entries);
+
     /// <summary>
     /// What people typed in "Add a Last-Minute Item" for a week. It goes with the week and not with one plan, so it stays
     /// when the week is planned again and never turns up on another week's list after it was bought. Removing it from the list

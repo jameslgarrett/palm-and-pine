@@ -30,7 +30,7 @@ public sealed class WeekPlanner(
         await Report(report, "Reading your household preferences…");
         var (profile, members) = await LoadContextAsync(tenantId, ct);
         await Report(report, "Checking who's home each day…");
-        var recent = await db.MealPlanEntries.IgnoreQueryFilters().Where(e => e.TenantId == tenantId)
+        var recent = await db.CurrentMeals.IgnoreQueryFilters().Where(e => e.TenantId == tenantId)
             .OrderByDescending(e => e.Date).Select(e => e.Recipe!.Name).Take(20).ToListAsync(ct);
         var existingNames = await db.Recipes.IgnoreQueryFilters().Where(r => r.TenantId == tenantId && !db.RecipeOpinions.IgnoreQueryFilters().Any(o => o.RecipeId == r.Id && o.Verdict == Verdict.NotAgain))
             .Select(r => r.Name).Take(100).ToListAsync(ct);
@@ -97,7 +97,7 @@ public sealed class WeekPlanner(
         var liked = hearts.Concat(said.Where(o => o.Verdict == Verdict.Again).Select(o => o.What)).Distinct()
             .Where(o => !except.Contains(o.Recipe) && !notAgain.Contains((o.RecipeId, o.Recipe))).ToLookup(o => (o.RecipeId, o.Recipe), o => o.Member);
         var ids = liked.Select(r => r.Key.RecipeId).ToList();
-        var last = await db.MealPlanEntries.IgnoreQueryFilters().Where(e => ids.Contains(e.RecipeId))
+        var last = await db.CurrentMeals.IgnoreQueryFilters().Where(e => ids.Contains(e.RecipeId))
             .GroupBy(e => e.RecipeId).Select(r => new { r.Key, Last = r.Max(e => e.Date) }).ToDictionaryAsync(r => r.Key, r => r.Last, ct);
         return (
             [.. liked.OrderBy(r => last.GetValueOrDefault(r.Key.RecipeId)).ThenBy(r => r.Key.Recipe).Take(30).Select(r => new Favorite(r.Key.Recipe, [.. r.Order()]))],

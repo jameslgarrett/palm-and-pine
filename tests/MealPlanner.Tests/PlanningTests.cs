@@ -74,6 +74,23 @@ public sealed class PlanningTests(MealPlannerApp app)
         Assert.Equal(last, weeks[0].GetProperty("id").GetGuid());
     }
 
+    [Fact]
+    public async Task The_history_leaves_out_a_plan_that_was_replaced()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        var lastWeek = seeded.WeekStart.AddDays(-7);
+        await ApiTests.CreatePlanAsync(alex, lastWeek, (0, await RecipeAsync(alex, "Soup")));
+        await ApiTests.CreatePlanAsync(alex, lastWeek, (0, await RecipeAsync(alex, "Curry")));
+
+        Assert.Equal(["Curry", "Seeded Bean Chili", "Seeded Lemon Chicken"], await HistoryAsync(""));
+        Assert.Equal(["Curry"], await HistoryAsync("?recipe=curry"));
+        Assert.Empty(await HistoryAsync("?recipe=soup"));
+
+        async Task<IEnumerable<string?>> HistoryAsync(string filter) =>
+            (await alex.GetFromJsonAsync<JsonElement>($"/api/history{filter}", Ct)).EnumerateArray().Select(m => m.GetProperty("recipe").GetString()).Order();
+    }
+
     /// <summary>Two people may plan the same week at the same time.</summary>
     [Fact]
     public async Task Repeating_never_replaces_a_plan()

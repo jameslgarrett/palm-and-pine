@@ -67,7 +67,7 @@ public static class PlanningTools
     public static async Task<object> GetRecentMeals(AppDbContext db, [Description("Weeks back to include")] int weeks = 4)
     {
         var cutoff = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-7 * weeks);
-        return await db.MealPlanEntries.AsNoTracking()
+        return await db.CurrentMeals
             .Where(e => e.Date >= cutoff)
             .OrderByDescending(e => e.Date)
             .Select(e => new { recipe = e.Recipe!.Name, date = e.Date.ToString("yyyy-MM-dd"), slot = e.Slot.ToString() })

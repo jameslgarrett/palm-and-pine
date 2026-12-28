@@ -40,7 +40,7 @@ public static class PlanEndpoints
         // Meal history — filter by week (from) / recipe name; backs "review past meals + cook again".
         api.MapGet("/history", async (AppDbContext db, DateOnly? from, string? recipe) =>
         {
-            var q = db.MealPlanEntries.AsNoTracking().Include(e => e.Recipe).AsQueryable();
+            var q = db.CurrentMeals;
             if (from is { } f) q = q.Where(e => e.Date >= f);
             if (!string.IsNullOrWhiteSpace(recipe)) q = q.Where(e => EF.Functions.ILike(e.Recipe!.Name, $"%{recipe}%"));
             return Results.Ok(await q.OrderByDescending(e => e.Date)
