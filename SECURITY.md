@@ -11,7 +11,12 @@ One household or a few, on a computer at home. `aspire run` starts it in develop
 open the sign-in page. Before you give it a public address, know that:
 
 - Only someone with an [invitation](docs/user-guide/household.md#let-someone-sign-in) that still works can create an account.
-- After five wrong passwords, an account can't sign in for five minutes. There is no other limit on sign-in attempts.
+- After five wrong passwords, an account can't sign in for five minutes. After ten from one address (or one home's IPv6 block), nobody
+  can sign in from there until five minutes after the first of them. Right passwords don't count. Someone who knows an email address
+  can keep that account from signing in this way, but not end a sign-in it already has.
+- A new password needs at least 8 characters. One that was chosen before that rule keeps working. There is no second step.
+- Claude reads web pages and what guests typed while it plans. It can only search and read the web, and it gets none of the app's
+  settings, such as the database's password. It does run as the same user as the API.
 - A master admin can make a link to choose a new password for any account, and so can whoever opens the Aspire dashboard.
 - `aspire run` starts the web app on Vite's development server. The images that `aspire do build` makes for a server don't have
   it: the API hands out the built pages, and only its own web server (Caddy, for example) can reach the app.

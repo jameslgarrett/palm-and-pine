@@ -31,6 +31,11 @@ public sealed class ServerTests(PublishedFiles files) : IClassFixture<PublishedF
         Assert.Equal("palm-and-pine-mcp", files.Services["mcp"].Children["container_name"].ToString());
     }
 
+    /// <summary>Without it everybody seems to come from the web server, and ten wrong passwords by anyone would lock out all (WrongPasswords).</summary>
+    [Fact]
+    public void The_app_knows_where_somebody_really_comes_from() =>
+        Assert.Equal("true", files.Services["apiservice"]["environment"]["ASPNETCORE_FORWARDEDHEADERS_ENABLED"].ToString());
+
     [Theory]
     [InlineData("postgres")]
     [InlineData("cache")]
