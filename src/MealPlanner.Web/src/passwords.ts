@@ -1,7 +1,7 @@
 import { Refusal } from './api'
 
-/** The server's rules (ASP.NET Core Identity's defaults), said before someone has to run into them. */
-export const PASSWORD_RULES = 'At least 6 characters, with a capital letter, a small letter, a number and a symbol.'
+/** The server's rules (ASP.NET Core Identity's, with the length from Program.cs), said before someone has to run into them. */
+export const PASSWORD_RULES = 'At least 8 characters, with a capital letter, a small letter, a number and a symbol.'
 
 /** Why a password or a new account was refused, in words for the person who typed it. */
 export function refusalText(e: unknown): string {
@@ -14,6 +14,6 @@ export function refusalText(e: unknown): string {
 }
 
 const RULES = [
-  ['PasswordTooShort', 'at least 6 characters'], ['PasswordRequiresUpper', 'a capital letter'], ['PasswordRequiresLower', 'a small letter'],
+  ['PasswordTooShort', 'at least 8 characters'], ['PasswordRequiresUpper', 'a capital letter'], ['PasswordRequiresLower', 'a small letter'],
   ['PasswordRequiresDigit', 'a number'], ['PasswordRequiresNonAlphanumeric', 'a symbol'],
 ]

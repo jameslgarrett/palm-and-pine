@@ -33,6 +33,41 @@ public sealed class ClaudeMealWriterTests : IDisposable
         Assert.Equal(allowed.Length > 0, started.Contains("--allowedTools"));
     }
 
+    /// <summary>The app's settings have the database's password and the key of the backups in them, and none of that is Claude's business.</summary>
+    [Theory]
+    [InlineData("ConnectionStrings__mealplannerdb", false)]
+    [InlineData("Backblaze__ApplicationKey", false)]
+    [InlineData("Something__Added_Later", false)]
+    [InlineData("ClaudeCli__Model", false)]      // the app's own setting about Claude, not one of Claude's
+    [InlineData("CLAUDE_CONFIG_DIR", true)]      // where its sign-in is, for whoever keeps it elsewhere
+    [InlineData("NODE_EXTRA_CA_CERTS", true)]
+    public async Task Claude_does_not_get_the_apps_settings(string name, bool goesAlong)
+    {
+        var command = await ScriptAsync("""
+            env > "$0.environment"
+            echo '{"type":"result","structured_output":{"meals":[],"drinks":[]}}'
+            """);
+        var before = Environment.GetEnvironmentVariable(name);
+        Environment.SetEnvironmentVariable(name, "from-the-app");
+        try
+        {
+            await new ClaudeMealWriter(Options.Create(OptionsFor(command))).WriteAsync(new NewWeek(new DateOnly(2026, 12, 28), null, [], [], [], null), report: null, Ct);
+            await CheckAsync();
+            await new ClaudeSommelier(Options.Create(OptionsFor(command))).SuggestAsync(new("Stew", [], [], []), Ct);
+            await CheckAsync();
+        }
+        finally { Environment.SetEnvironmentVariable(name, before); }
+
+        async Task CheckAsync()
+        {
+            var environment = await File.ReadAllLinesAsync($"{command}.environment", Ct);
+            Assert.Equal(goesAlong, environment.Contains($"{name}=from-the-app"));
+            Assert.Contains($"HOME={Environment.GetEnvironmentVariable("HOME")}", environment);   // where its sign-in is
+            Assert.Contains($"PATH={Environment.GetEnvironmentVariable("PATH")}", environment);
+            File.Delete($"{command}.environment");
+        }
+    }
+
     /// <summary>Otherwise it makes up names for them, and the app would have to guess.</summary>
     [Fact]
     public async Task Claude_can_only_choose_categories_that_the_app_has()

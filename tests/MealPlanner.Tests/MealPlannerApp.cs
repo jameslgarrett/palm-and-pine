@@ -166,8 +166,19 @@ public class MealPlannerApp : IAsyncLifetime
         return string.Join('\n', lines.TakeLast(30));
     }
 
-    /// <summary>An API client that is not signed in. HTTPS, because a redirect from HTTP would drop the sign-in header.</summary>
-    public HttpClient CreateApiClient() => App.CreateHttpClient("apiservice", "https");
+    /// <summary>
+    /// An API client that is not signed in. HTTPS, because a redirect from HTTP would drop the sign-in header. Each one is somebody
+    /// at an address of their own, or the wrong passwords of all tests together would soon be too many.
+    /// </summary>
+    public HttpClient CreateApiClient(string? address = null)
+    {
+        var client = App.CreateHttpClient("apiservice", "https");
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", address ?? PretendAddress());
+        return client;
+    }
+
+    /// <summary>From a block that is set aside for tests, so it is nobody's.</summary>
+    public static string PretendAddress() => $"198.{Random.Shared.Next(18, 20)}.{Random.Shared.Next(256)}.{Random.Shared.Next(1, 255)}";
 
     /// <summary>An API client signed in as the one person this household starts with: "demo" or "home".</summary>
     public Task<HttpClient> SignInAsync(string household = "demo") =>

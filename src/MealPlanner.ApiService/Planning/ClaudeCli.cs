@@ -27,6 +27,21 @@ internal sealed record ClaudeAnswer(JsonElement Output, IReadOnlyCollection<stri
 /// </summary>
 internal static class ClaudeCli
 {
+    /// <summary>
+    /// What Claude gets to know of the app's surroundings: where things are, the language, the way to the internet and its own
+    /// settings (<see cref="ItsOwn"/>). The rest has the database's password and the key of the backups in it, and Claude reads web
+    /// pages and what guests typed. It is a list of what goes along, so a secret that somebody adds later stays behind too.
+    /// </summary>
+    private static readonly HashSet<string> GoesAlong = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "PATH", "HOME", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LANGUAGE", "TZ", "TMPDIR", "TMP", "TEMP",
+        "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS",
+        // Windows
+        "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "USERNAME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA",
+        "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432",
+    };
+    private static readonly string[] ItsOwn = ["CLAUDE_", "ANTHROPIC_", "LC_", "XDG_"];
+
     /// <param name="stream">Events while it works, one JSON object to a line, in place of one answer at the end.</param>
     public static ProcessStartInfo Command(ClaudeCliOptions opt, string prompt, string schema, string? allowedTools, bool stream)
     {
@@ -39,6 +54,8 @@ internal static class ClaudeCli
             RedirectStandardError = true,
             UseShellExecute = false,
         };
+        foreach (var name in psi.Environment.Keys.ToList())
+            if (!GoesAlong.Contains(name) && !ItsOwn.Any(start => name.StartsWith(start, StringComparison.OrdinalIgnoreCase))) psi.Environment.Remove(name);
         psi.ArgumentList.Add("-p");
         psi.ArgumentList.Add(prompt);
         psi.ArgumentList.Add("--output-format");
