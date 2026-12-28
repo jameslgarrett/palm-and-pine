@@ -118,7 +118,7 @@ if (app.Configuration.CountsVisits()) app.UseRateLimiter();
 
 // Identity endpoints: /auth/register, /auth/login, /auth/refresh, etc.
 var authGroup = app.MapGroup("/auth");
-authGroup.MapIdentityApi<AppUser>();
+authGroup.MapIdentityApi<AppUser>().OnlyWithInvitation();
 
 // Which SSO providers are configured (drives the login screen's buttons).
 authGroup.MapGet("/providers", (IConfiguration cfg) =>
@@ -130,7 +130,6 @@ authGroup.MapGet("/providers", (IConfiguration cfg) =>
     return Results.Ok(providers);
 });
 
-app.MapGet("/", () => "MealPlanner API");
 app.MapGet("/whoami", (ITenantContext tenant) => new { tenantId = tenant.TenantId });
 
 // Everything under /api needs a signed-in user, in development mode too: the web app is open to the home network.
@@ -183,5 +182,8 @@ if (app.Configuration.CountsVisits()) app.MapVisits();
 
 // Sign-in-free recipe pages, calendar and grocery list behind the household's secret kitchen link (Apple HomeView).
 app.MapKitchen();
+
+// The web app itself, when it is part of this image.
+app.MapBuiltWebApp();
 
 app.Run();

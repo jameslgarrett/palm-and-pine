@@ -2,7 +2,7 @@
 
 The app is **edge-agnostic** — it runs on the LAN as-is. To reach it remotely under
 `*.mealplan.<yourdomain>` with one wildcard (so adding a household never needs infra changes),
-pick one path. To only try the app away from home, start with [Option C](#option-c--dev-tunnel-quickest-for-trying-it-out).
+pick one path. To have it always on, and not on a computer at home, put it [on a server](user-guide/server.md). To only try the app away from home, start with [Option C](#option-c--dev-tunnel-quickest-for-trying-it-out).
 
 An address that starts with `https://` is also what [notifications](user-guide/household.md#notifications) need, and
 [shopping without reception](user-guide/groceries.md#without-reception).

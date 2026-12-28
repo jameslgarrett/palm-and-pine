@@ -1,18 +1,29 @@
+using MealPlanner.AppHost;
+
 var builder = DistributedApplication.CreateBuilder(args);
 
 // The web app's port says which copy this is: the one the family uses, or a second one that somebody tries something in.
 const int usualWebPort = 18115;
 var webPort = int.TryParse(builder.Configuration["WEB_PORT"], out var port) ? port : usualWebPort;
 
-// Postgres (Aspire-managed container) with a persistent data volume.
+// `aspire run` starts everything below on this computer. `aspire publish` writes a Docker Compose file of it, for a server.
+var onServer = builder.ExecutionContext.IsPublishMode;
+builder.AddServer();
+
+// Postgres (Aspire-managed container) with a persistent data volume. Here its name comes from this folder, so every checkout has
+// data of its own. On a server it must stay the same, wherever the app was published from, or an update would start with nothing.
 var postgres = builder.AddPostgres("postgres")
-    .WithDataVolume();
+    .WithDataVolume(onServer ? "postgres-data" : null)
+    .PublishAsDockerComposeService((_, service) => service.WithMemory("256M")
+        .WithCheck("CMD-SHELL", "pg_isready --username postgres --host 127.0.0.1"));
 
 var mealPlannerDb = postgres.AddDatabase("mealplannerdb");
 
 // Redis — distributed cache backing the "generation in progress" lock (survives page refresh). It also passes on that
 // somebody changed the grocery list, so everyone who is shopping sees it at once, whichever copy of the API serves them.
-var cache = builder.AddRedis("cache");
+var cache = builder.AddRedis("cache")
+    .PublishAsDockerComposeService((_, service) => service.WithMemory("64M")
+        .WithCheck("CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"));
 
 // The password of the first account, which a new database comes with. Aspire makes it up on the first start and keeps it with
 // this computer's other secrets, so no copy of the app has a password that can be read in the repo.
@@ -28,21 +39,30 @@ var apiService = builder.AddDotnetProject("apiservice", "../MealPlanner.ApiServi
     .WaitFor(cache)
     .WithEnvironment("Starter__Password", starterPassword)
     .WithRequiredCommand("claude", helpLink: "https://code.claude.com/docs/en/setup")   // for planning; without it Aspire only warns
-    .WithHttpHealthCheck("/health");   // healthy = migrated, seeded and answering; the web app waits for this
+    .WithHttpHealthCheck("/health")   // healthy = migrated, seeded and answering; the web app waits for this
+    .PublishWithClaudeCommand().BuildForServer().WithSmallServerSettings()
+    .PublishAsDockerComposeService((_, service) => service.WithMemory("1G").WithAliveCheck()   // claude runs in here while it plans
+        .WaitsUntilHealthy("postgres", "cache").BehindWebServer(ServerExtensions.AppHostName)
+        // What has to outlive an update: Claude's sign-in, and the keys that people's own sign-ins are sealed with.
+        .AddVolume(new() { Name = "home", Type = "volume", Source = "home", Target = "/home/app" }));
 
 // MCP server (tools + prompts served to Claude Desktop). Claude Desktop keeps its address, so the port is always the one in
 // that project's launchSettings.json (5073).
 var mcp = builder.AddDotnetProject("mcp", "../MealPlanner.Mcp/MealPlanner.Mcp.csproj")
     .WithReference(mealPlannerDb)
     .WaitFor(mealPlannerDb)
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health")
+    .BuildForServer().WithSmallServerSettings()
+    .PublishAsDockerComposeService((_, service) => service.WithMemory("256M").WithAliveCheck()
+        .WaitsUntilHealthy("apiservice")   // which makes the tables
+        .BehindWebServer(ServerExtensions.McpHostName));
 
 apiService.WithReference(mcp);   // Household settings shows the MCP server's address to set up Claude Desktop with
 
 // A backup every day in your own Backblaze B2 storage, once these have a value. All are optional: without them the app starts as
 // usual, and Master Admin says what is missing. Aspire keeps them with this computer's other secrets, which every checkout reads.
 // So only the family's copy gets them, or a second copy would put its try-outs among the family's backups.
-if (webPort == usualWebPort || builder.Configuration["BACKBLAZE"] == "true")
+if (onServer || webPort == usualWebPort || builder.Configuration["BACKBLAZE"] == "true")
 {
     var endpoint = builder.AddParameter("b2-endpoint").AsOptional()
         .WithDescription("Daily backups: the bucket's Endpoint on Backblaze's website, such as s3.us-west-004.backblazeb2.com.");
@@ -63,9 +83,17 @@ if (webPort == usualWebPort || builder.Configuration["BACKBLAZE"] == "true")
 // while somebody has it open at home, so a link for a guest would only open on the home network. Optional, like Backblaze.
 // Only the copy on the usual port is behind that address: a second copy would send people to the family's app with a link
 // that only its own database knows.
-if (webPort == usualWebPort || builder.Configuration["REMOTE_ADDRESS"] == "true")
+if (onServer || webPort == usualWebPort || builder.Configuration["REMOTE_ADDRESS"] == "true")
     apiService.WithEnvironment("RemoteAccess__Address", builder.AddParameter("remote-address").AsOptional()
         .WithDescription("The app's address away from home, such as https://dinner.example.com. Links for a guest, for someone you invite to sign in and for a forgotten password start with it. It has to be https."));
+
+// "Today" and the time of a reminder follow this computer's clock. A server's clock is usually set to UTC, so it has to be told.
+if (onServer)
+{
+    var timeZone = builder.AddParameter("time-zone").WithDescription("Where the kitchen is, such as America/New_York.");
+    apiService.WithEnvironment("Kitchen__TimeZone", timeZone);
+    mcp.WithEnvironment("Kitchen__TimeZone", timeZone);
+}
 
 // For a master admin who can't sign in any more. Anyone else gets their link from the master admin, in the app.
 apiService.WithPasswordLinkCommand(mealPlannerDb, webPort);
@@ -86,9 +114,12 @@ var web = builder.AddJavaScriptApp("web", "../MealPlanner.Web", "dev")
     .WithExternalHttpEndpoints()
     .WithHttpHealthCheck("/");
 
+// On a server there is no Vite: the pages are built once, and the API hands them out (BuiltWebApp.cs).
+apiService.PublishWithContainerFiles(web.BuildForServer().WithDockerfileBaseImage(buildImage: "--platform=$BUILDPLATFORM node:24-slim"), "wwwroot");
+
 // How people use the app: which pages they open and how far they get, as funnels in Umami. Open source, and it keeps everything on
 // this computer. Off unless asked for, because most families don't want to be counted. See docs/user-guide/analytics.md.
-if (builder.Configuration["ANALYTICS"] == "true")
+if (!onServer && builder.Configuration["ANALYTICS"] == "true")
 {
     var umamiPassword = builder.AddParameter("umami-password", new GenerateParameterDefault { MinLength = 20, Special = false }, secret: true, persist: true)
         .WithDescription("Signs in admin to Umami. It replaces the password that every new Umami has.");
@@ -115,7 +146,7 @@ if (builder.Configuration["ANALYTICS"] == "true")
 // Away from home: a web address that only the owner's Microsoft or GitHub account can open. DEV_TUNNEL is the tunnel's name;
 // without it there is none. A tunnel has one host at a time, so a second checkout, which has another port, must not take it
 // from the copy the family is using. See docs/remote-access.md.
-if (webPort == usualWebPort && builder.Configuration["DEV_TUNNEL"] is { Length: > 0 } tunnelName)
+if (!onServer && webPort == usualWebPort && builder.Configuration["DEV_TUNNEL"] is { Length: > 0 } tunnelName)
     builder.AddDevTunnel("tunnel", tunnelName)
         .WithReference(web)
         .WaitFor(web);

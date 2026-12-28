@@ -214,7 +214,8 @@ Migrations apply automatically on startup via `DbInitializer`, which also seeds 
 
 ## Good to know before you use it
 
-- **It is made for a home network,** not for the open internet. [SECURITY.md](SECURITY.md) says why, and how to report a problem.
+- **`aspire run` is made for a home network,** not for the open internet. [SECURITY.md](SECURITY.md) says why, and how to report a
+  problem. To have the app always on, with an address of its own, put it [on a server](docs/user-guide/server.md).
 - **Claude is Anthropic's product, with [its own terms](https://code.claude.com/docs/en/legal-and-compliance).** Everyone who runs
   this app uses their own Claude account. This project isn't affiliated with Anthropic, Apple, Walmart or Sam's Club.
 
@@ -226,6 +227,7 @@ Migrations apply automatically on startup via `DbInitializer`, which also seeds 
 - `docs/homeview.md` — cooking, calendar and groceries on Apple HomeView
 - `docs/calendars.md` — how busy evenings are read from a calendar's private link
 - `docs/remote-access.md` + `deploy/` — a dev tunnel started by Aspire, Cloudflare Tunnel, or UniFi+Caddy
+- `docs/user-guide/server.md` + `deploy/send.sh` — the app on a server, with the Docker Compose file that Aspire writes
 
 ## Contributing and license
 

@@ -10,11 +10,11 @@ can read. Only the latest version on `main` gets fixes.
 One household or a few, on a computer at home. `aspire run` starts it in development mode, and everyone on the home network can
 open the sign-in page. Before you give it a public address, know that:
 
-- Anyone who can open the app can create an account. It opens no household until a member
-  [invites](docs/user-guide/household.md#let-someone-sign-in) that person.
+- Only someone with an [invitation](docs/user-guide/household.md#let-someone-sign-in) that still works can create an account.
 - After five wrong passwords, an account can't sign in for five minutes. There is no other limit on sign-in attempts.
 - A master admin can make a link to choose a new password for any account, and so can whoever opens the Aspire dashboard.
-- The web app runs on Vite's development server.
+- `aspire run` starts the web app on Vite's development server. The images that `aspire do build` makes for a server don't have
+  it: the API hands out the built pages, and only its own web server (Caddy, for example) can reach the app.
 
 The [dev tunnel](docs/remote-access.md#option-c--dev-tunnel-quickest-for-trying-it-out) is a way around this: only the account that
 owns it can reach the app at all.

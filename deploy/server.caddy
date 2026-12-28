@@ -1,0 +1,28 @@
+# Palm & Pine on a server that has Caddy and Docker. Import this file from Caddy's own Caddyfile, and set PALM_AND_PINE_ADDRESS
+# to the name of the site, such as dinner.example.com. Caddy gets the certificate for it and sends http to https.
+#
+# Caddy has to be in the Docker network "edge", where it finds the two services of the Compose file that `aspire publish` writes.
+#
+# There is no access log on purpose: the address of a kitchen link has its secret in it (docs/homeview.md).
+#
+# Caddy drops any X-Forwarded-* header a visitor sends and writes its own, and the app believes those. So don't let anything else
+# reach the app, and don't add `trusted_proxies` unless another proxy really stands in front.
+{$PALM_AND_PINE_ADDRESS} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		?Referrer-Policy "same-origin"
+		-Server
+	}
+
+	# Claude Desktop, and the links for sending a recipe's photo. Every request needs a member's key or such a link.
+	handle /mcp* {
+		reverse_proxy palm-and-pine-mcp:8080
+	}
+
+	# The pages and the API.
+	handle {
+		reverse_proxy palm-and-pine-app:8080
+	}
+}
