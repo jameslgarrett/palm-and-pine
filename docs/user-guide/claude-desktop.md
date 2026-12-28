@@ -115,7 +115,7 @@ How the photo gets to the app depends on what Claude can do where you use it.
 `get_meeting_nights` answers with the [busy evenings](household.md#busy-evenings) of a week. Without a connected calendar, Claude asks
 you about them. `get_dinner_guests` answers with the [guests](household.md#guests) who come for dinner that week, and what each of
 them likes, dislikes and can't eat. `get_staples` answers with your [regular items](groceries.md#regular-items) and when each is
-due next.
+due next. `get_recent_meals` leaves out what was on a plan that another one replaced.
 
 `get_home_bar` answers with your [home bar](household.md#home-bar), shelf by shelf. `get_drinkers` answers with who the drinks
 are for: your family, or for the date of a dinner whoever is home that day and the guests of that evening. For each person it

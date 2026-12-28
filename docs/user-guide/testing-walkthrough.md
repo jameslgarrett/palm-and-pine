@@ -317,6 +317,17 @@ time, and the stand-in claims that the bar has everything for all of them. That 
 find out for itself [what the bar really has](recipes.md#pair-a-drink). Asked for others, it answers with one new drink and
 repeats an old one, which the app has to leave out.
 
+It also sorts [a plan that somebody wrote](planning.md#enter-your-own-plan), one line at a time. The first word is the day, and it knows a
+few ways to go on:
+
+| A line | What the stand-in makes of it |
+| --- | --- |
+| `Mon lemon chicken` | The saved recipe with that in its name. Without one, a meal that somebody has to choose |
+| `Tue http://…` | The recipe behind that link |
+| `Wed leftovers`, `Thu eating out` | Just that |
+| `Fri Bean Stew recipe:` | A pasted recipe. Its ingredients follow on lines with `- `, and its steps on lines with `1. ` |
+| `Answer: {…}` | A meal exactly as Claude would answer it, right or wrong. That is how the tests lie to the app |
+
 Failing is one line of the script:
 
 ```sh

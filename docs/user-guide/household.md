@@ -256,6 +256,7 @@ It counts which pages are opened, and whether a planned dinner gets shopped for,
 Your phone can tell you something while the app is closed:
 
 - A week you asked for is planned or changed, or couldn't be.
+- The [plan you wrote yourself](planning.md#enter-your-own-plan) is ready to check, or couldn't be read.
 - Someone sent a week to the household for review.
 - It is time to start dinner, to take meat out of the freezer, or to plan the next week, if you ask for [reminders](#reminders).
 - For master admins: the [daily backup](backups.md#what-happens-from-then-on) keeps failing.
