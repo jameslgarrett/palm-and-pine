@@ -212,8 +212,11 @@ Every merge needs a fresh guide:
 ## On GitHub
 
 [`tests.yml`](../../.github/workflows/tests.yml) runs these tests for every pull request. They need a computer with
-Docker, .NET, Node, Chrome and the Aspire CLI, and no database or cache set up beforehand: Aspire starts those too. The browser tests and the others run
-at the same time, each with their own copy of the app. The unit tests run just before the others.
+Docker, .NET, Node, Chrome and the Aspire CLI, and no database or cache set up beforehand: Aspire starts those too.
+
+They run in three parts at the same time, each with its own copy of the app: two with browser tests, and one with all others. The
+unit tests run just before those others. A new test needs no setting. End the name of its class in `WebTests` if it uses a browser, and it
+joins the second browser part. When one part gets much longer than the others, move a class from one browser part to the other in `tests.yml`.
 
 The `aspire-testing` skill teaches coding agents to run and extend these tests. Both skills are in
 [`.claude/skills`](../../.claude/skills).
