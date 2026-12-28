@@ -245,7 +245,7 @@ export type Profile = {
   dinnerTime: string // "18:00:00", which reminders count back from
   carbGoal: number | null   // the most grams a day per person. 0 takes it away
 }
-export type Reminders = { start: 'Off' | 'SlowDinners' | 'EveryDinner'; minutesEarly: number; takeOut: boolean; takeOutTime: string }
+export type Reminders = { start: 'Off' | 'SlowDinners' | 'EveryDinner'; minutesEarly: number; takeOut: boolean; takeOutTime: string; planDay: string | null; planTime: string }
 // `isOfDrinkingAge`: 21 or older, so wine, beer and cocktails can be suggested for a table they sit at.
 export type Drinks = { isOfDrinkingAge: boolean; drinkNotes: string }
 export type Member = Drinks & {

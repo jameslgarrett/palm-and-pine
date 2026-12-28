@@ -371,12 +371,17 @@ public sealed class AccountWebTests(MealPlannerApp app)
         await Assertions.Expect(page.GetByText("Dinner is at 6:30 PM.")).ToBeVisibleAsync();
         await Assertions.Expect(early).ToHaveCountAsync(0);   // there is nothing to be early for
         await Assertions.Expect(evening).ToHaveCountAsync(0);
+        ILocator plan = page.GetByLabel("Plan next week"), planAt = page.GetByLabel("On Saturday, At");
+        await Assertions.Expect(plan).ToHaveValueAsync("");
         await CenterAsync(start);
         await Browser.SaveStepAsync(page, "reminders-2-off");
 
         await start.SelectOptionAsync("Every Dinner");
         await early.SelectOptionAsync("1 Hour Before");
         await meat.CheckAsync();
+        await plan.SelectOptionAsync("Saturday");
+        await Assertions.Expect(planAt).ToHaveValueAsync("17:00");
+        await planAt.FillAsync("10:30");
         var saved = page.WaitForResponseAsync(r => r.Url.EndsWith("/api/reminders") && r.Request.Method == "PUT" && r.Request.PostData!.Contains("20:45"));
         await evening.FillAsync("20:45");
         Assert.True((await saved).Ok);
@@ -386,6 +391,8 @@ public sealed class AccountWebTests(MealPlannerApp app)
         await Assertions.Expect(early).ToHaveValueAsync("60");
         await Assertions.Expect(meat).ToBeCheckedAsync();
         await Assertions.Expect(evening).ToHaveValueAsync("20:45");
+        await Assertions.Expect(plan).ToHaveValueAsync("Saturday");
+        await Assertions.Expect(planAt).ToHaveValueAsync("10:30");
         await CenterAsync(early);
         await Browser.SaveStepAsync(page, "reminders-3-chosen");
 

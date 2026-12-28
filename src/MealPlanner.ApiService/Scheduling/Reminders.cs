@@ -1,4 +1,5 @@
 using MealPlanner.ApiService.Notifications;
+using MealPlanner.ApiService.Planning;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
 using MealPlanner.Domain.Meals;
@@ -10,11 +11,11 @@ using OpenTelemetry;
 namespace MealPlanner.ApiService.Scheduling;
 
 /// <summary>
-/// Looks every minute whose <see cref="DinnerReminder"/> has come due since the last look, and tells them. It reads the plan
-/// each time, so a dinner that moves takes its reminder along. When the last look was is saved, so nobody hears anything twice,
+/// Looks every minute whose <see cref="DinnerReminder"/> or <see cref="PlanReminder"/> has come due since the last look, and tells them.
+/// It reads the plan each time, so a dinner that moves takes its reminder along. When the last look was is saved, so nobody hears anything twice,
 /// and what came due while the app was off still arrives if it is of any use.
 /// </summary>
-public sealed class DinnerReminders(IServiceScopeFactory scopes, Notifier notifier, TimeProvider clock, IConfiguration settings, ILogger<DinnerReminders> logger)
+public sealed class Reminders(IServiceScopeFactory scopes, Notifier notifier, TimeProvider clock, IConfiguration settings, ILogger<Reminders> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -23,7 +24,7 @@ public sealed class DinnerReminders(IServiceScopeFactory scopes, Notifier notifi
         do
         {
             try { await LookAsync(stoppingToken); }
-            catch (Exception ex) when (!stoppingToken.IsCancellationRequested) { logger.LogError(ex, "Could not look for dinner reminders"); }
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested) { logger.LogError(ex, "Could not look for reminders"); }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }
@@ -42,7 +43,7 @@ public sealed class DinnerReminders(IServiceScopeFactory scopes, Notifier notifi
             """).ToListAsync(ct)).ToDictionary(l => l.Household, l => l.At);
 
         var people = await db.Members.IgnoreQueryFilters().AsNoTracking().Include(m => m.AwayDays)
-            .Where(m => m.IdentityUserId != null && (m.StartReminder != StartReminder.Off || m.ThawReminder)).ToListAsync(ct);
+            .Where(m => m.IdentityUserId != null && (m.StartReminder != StartReminder.Off || m.ThawReminder || m.PlanReminderDay != null)).ToListAsync(ct);
         if (people.Count == 0) return;
 
         var kitchen = KitchenClock.Zone(settings[KitchenClock.Setting]);
@@ -59,6 +60,16 @@ public sealed class DinnerReminders(IServiceScopeFactory scopes, Notifier notifi
             var due = DinnerReminder.For(person, dinners[person.TenantId], dinnerTimes.GetValueOrDefault(person.TenantId, HouseholdProfile.UsualDinnerTime), kitchen)
                 .Where(r => r.At > lastLook.GetValueOrDefault(person.TenantId, now) && r.At <= now && r.Until > now);
             foreach (var reminder in due) notifier.TellMember(person.TenantId, person.IdentityUserId!, Notice.Of(reminder, now));
+        }
+
+        // Asks for the weeks only when it is time for somebody, which is about once a week.
+        var status = scope.ServiceProvider.GetRequiredService<GenerationStatus>();
+        foreach (var person in people)
+        {
+            if (PlanReminder.LastFor(person, now, kitchen) is not { } reminder || reminder.At <= lastLook.GetValueOrDefault(person.TenantId, now) || reminder.Until <= now) continue;
+            var isPlanned = await db.CurrentPlans.IgnoreQueryFilters().AnyAsync(p => p.TenantId == person.TenantId && p.WeekStart == reminder.Week && p.Entries.Any(), ct);
+            if (isPlanned || await status.GetAsync(person.TenantId, ct) == $"{reminder.Week:yyyy-MM-dd}") continue;   // or Claude is planning it right now
+            notifier.TellMember(person.TenantId, person.IdentityUserId!, Notice.Of(reminder, now));
         }
     }
 

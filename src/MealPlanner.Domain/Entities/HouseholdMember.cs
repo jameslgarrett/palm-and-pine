@@ -25,6 +25,10 @@ public sealed class HouseholdMember : TenantEntity
     public bool ThawReminder { get; set; }                       // to take the meat out of the freezer
     public TimeOnly ThawReminderTime { get; set; } = new(19, 0);  // the evening before
 
+    // When their phone says that the next week has no meals yet. Without a day, it never does. See PlanReminder.
+    public DayOfWeek? PlanReminderDay { get; set; }
+    public TimeOnly PlanReminderTime { get; set; } = new(17, 0);
+
     public List<MemberAwayDay> AwayDays { get; set; } = [];
 }
 

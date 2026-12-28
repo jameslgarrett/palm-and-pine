@@ -24,7 +24,7 @@ public sealed partial record DinnerReminder(MealPlanEntry Dinner, DateTimeOffset
 
         foreach (var dinner in dinners.Where(d => d.Slot == MealSlot.Dinner && !d.IsLeftover && !IsAway(d.Date)))
         {
-            var (minutes, eat, evening) = (dinner.Recipe!.TotalMinutes, On(dinner.Date, dinnerTime, kitchen), dinner.Date.AddDays(-1));
+            var (minutes, eat, evening) = (dinner.Recipe!.TotalMinutes, KitchenClock.At(dinner.Date, dinnerTime, kitchen), dinner.Date.AddDays(-1));
             // A recipe that doesn't say how long it takes has no time to start.
             if (minutes >= (who.StartReminder switch { StartReminder.EveryDinner => 1, StartReminder.SlowDinners => SlowMinutes, _ => int.MaxValue }))
             {
@@ -33,7 +33,7 @@ public sealed partial record DinnerReminder(MealPlanEntry Dinner, DateTimeOffset
                 yield return new(dinner, ByDay(start.AddMinutes(-who.StartReminderMinutes), kitchen), eat, StartBy: start);
             }
             if (who.ThawReminder && !IsAway(evening) && MeatOf(dinner.Recipe) is { Count: > 0 } meat)
-                yield return new(dinner, On(evening, who.ThawReminderTime, kitchen), On(dinner.Date, TimeOnly.MinValue, kitchen), TakeOut: InWords(meat));
+                yield return new(dinner, KitchenClock.At(evening, who.ThawReminderTime, kitchen), KitchenClock.At(dinner.Date, TimeOnly.MinValue, kitchen), TakeOut: InWords(meat));
         }
     }
 
@@ -44,12 +44,8 @@ public sealed partial record DinnerReminder(MealPlanEntry Dinner, DateTimeOffset
     private static DateTimeOffset ByDay(DateTimeOffset at, TimeZoneInfo kitchen)
     {
         var (day, time) = (DateOnly.FromDateTime(at.DateTime), TimeOnly.FromDateTime(at.DateTime));
-        return time >= NightStarts ? On(day, LastCall, kitchen) : time < NightEnds ? On(day.AddDays(-1), LastCall, kitchen) : at;
+        return time >= NightStarts ? KitchenClock.At(day, LastCall, kitchen) : time < NightEnds ? KitchenClock.At(day.AddDays(-1), LastCall, kitchen) : at;
     }
-
-    /// <summary>Also for the hour that is skipped when summer time begins, which has no time of its own.</summary>
-    private static DateTimeOffset On(DateOnly day, TimeOnly time, TimeZoneInfo kitchen) =>
-        new(day.ToDateTime(time), kitchen.GetUtcOffset(day.ToDateTime(time)));
 
     /// <summary>Meat and fish, which people keep in the freezer. Not what is cured or canned, nor what is only an option.</summary>
     private static List<string> MeatOf(Recipe recipe) =>
