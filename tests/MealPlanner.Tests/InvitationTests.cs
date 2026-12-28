@@ -30,6 +30,27 @@ public sealed class InvitationTests(MealPlannerApp app)
         await RemoveAsync(demo, person);
     }
 
+    /// <summary>On a server anyone in the world can find the address, so having it must not be enough for an account.</summary>
+    [Fact]
+    public async Task Nobody_makes_an_account_without_an_invitation_that_still_works()
+    {
+        using var demo = await app.SignInAsync();
+        var (person, token) = await InviteNewPersonAsync(demo, "Expected");
+        static string NewEmail() => $"new-{Guid.NewGuid():N}@example.com";
+
+        foreach (var wrong in new[] { null, "", "guess", new string('a', token.Length) })
+            Assert.Equal(HttpStatusCode.Forbidden, (await app.RegisterWithAsync(wrong, NewEmail())).StatusCode);
+        foreach (var sameAddress in new[] { "/auth/register/", "/AUTH/Register", "/auth/regist%65r" })
+            Assert.Equal(HttpStatusCode.Forbidden, (await app.RegisterWithAsync("guess", NewEmail(), address: sameAddress)).StatusCode);
+
+        var email = NewEmail();
+        Assert.Equal(HttpStatusCode.OK, (await app.RegisterWithAsync(token, email)).StatusCode);
+        using var expected = await app.SignInAsync(email, MealPlannerApp.NewAccountPassword);
+        (await AcceptAsync(expected, token)).EnsureSuccessStatusCode();   // making the account didn't use it up
+        Assert.Equal(HttpStatusCode.Forbidden, (await app.RegisterWithAsync(token, NewEmail())).StatusCode);   // joining did
+        await RemoveAsync(demo, person);
+    }
+
     [Fact]
     public async Task An_invitation_works_once()
     {

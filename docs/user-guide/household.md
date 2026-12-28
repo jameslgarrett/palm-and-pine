@@ -82,6 +82,8 @@ Adding a family member doesn't give them a sign-in. Any member who has one can i
 3. They open it, which shows the page **You're Invited** (`/join`). There they create an account or sign in with the one they
    have, and tap **Join**.
 
+This is also the only way to get an account. Nobody can create one without an invitation that still works.
+
 <img src="images/invited.jpg" width="260" alt="The page behind the link, asking for an email and password for a new account"> <img src="images/join.jpg" width="260" alt="The question whether to join the household as Robin, with the buttons Join and Use Another Account">
 
 They join as the family member you invited, so their likes, dislikes and away days stay as they are. They can see and change
@@ -225,9 +227,9 @@ The app sends no email, so a [master admin](#master-admin) helps:
 **Send the link only to the person it is for.** Whoever opens it can use their account. Whether it opens away from your home
 depends on [where it starts](#where-a-link-starts).
 
-**You are the master admin yourself?** On the computer that runs the app, open the
-[dashboard](aspire-tour.md#the-dashboard) and choose **Reset a Password** in the **⋯** menu of `apiservice`. Type the email you
-sign in with, and open the link it gives you.
+**You are the master admin yourself?** On a [server](server.md#what-is-different-there), only another master admin can help. At
+home, on the computer that runs the app, open the [dashboard](aspire-tour.md#the-dashboard) and choose **Reset a Password** in the
+**⋯** menu of `apiservice`. Type the email you sign in with, and open the link it gives you.
 
 ![The dialog in the Aspire dashboard, with admin@home.local as the email](images/dashboard-password-link.jpg)
 

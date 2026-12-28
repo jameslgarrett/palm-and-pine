@@ -183,13 +183,27 @@ public class MealPlannerApp : IAsyncLifetime
         return client;
     }
 
-    /// <summary>A brand-new account, which anyone can make for themselves. It belongs to no household.</summary>
+    /// <summary>
+    /// A brand-new account that belongs to no household. Making one takes an invitation, so this makes one too, and takes it
+    /// back afterwards: the account never joins.
+    /// </summary>
     public async Task<string> RegisterAsync(string? email = null, string password = NewAccountPassword)
     {
         email ??= $"new-{Guid.NewGuid():N}@example.com";
-        using var visitor = CreateApiClient();
-        (await visitor.PostAsJsonAsync("/auth/register", new { email, password })).EnsureSuccessStatusCode();
+        _door ??= await SignInAsync(DemoEmail, DemoPassword);
+        var (person, invitation) = await InvitationTests.InviteNewPersonAsync(_door, "At the Door");
+        try { (await RegisterWithAsync(invitation, email, password)).EnsureSuccessStatusCode(); }
+        finally { (await _door.DeleteAsync($"/api/members/{person}")).EnsureSuccessStatusCode(); }
         return email;
+    }
+
+    private HttpClient? _door;
+
+    public async Task<HttpResponseMessage> RegisterWithAsync(string? invitation, string email, string password = NewAccountPassword, string address = "/auth/register")
+    {
+        using var visitor = CreateApiClient();
+        if (invitation is not null) visitor.DefaultRequestHeaders.Add("X-Invitation", invitation);
+        return await visitor.PostAsJsonAsync(address, new { email, password });
     }
 
     public async Task<HttpClient> SignInWithoutHouseholdAsync() => await SignInAsync(await RegisterAsync(), NewAccountPassword);

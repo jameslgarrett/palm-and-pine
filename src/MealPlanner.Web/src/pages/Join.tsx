@@ -4,7 +4,7 @@ import { api, setActiveTenant, type Invitation } from '../api'
 import { useAuth } from '../useAuth'
 import { Segmented } from '../ui'
 import { useTitle } from '../useTitle'
-import { SignInForm } from './Login'
+import { INVITATION_OVER, SignInForm } from './Login'
 
 /** Where an invitation link leads: sign in or make an account, see what the invitation is for, and join. */
 export default function Join() {
@@ -18,22 +18,24 @@ export default function Join() {
         <Segmented label="Account" value={newAccount ? 'new' : 'existing'} onChange={(v) => setNewAccount(v === 'new')}
           options={[{ value: 'new', label: 'New Account' }, { value: 'existing', label: 'I Have One' }]} />
       </div>
-      <SignInForm key={String(newAccount)} newAccount={newAccount} />
+      <SignInForm key={String(newAccount)} invitation={newAccount ? secret() : undefined} />
     </Screen>
   )
 }
 
+/** The secret comes after the #, which browsers send to no server, so it is in no log. */
+const secret = () => window.location.hash.slice(1)
+
 function OpenInvitation() {
   const { email, signOut } = useAuth()
-  // The secret comes after the #, which browsers send to no server, so it is in no log.
-  const token = window.location.hash.slice(1)
+  const token = secret()
   const [invitation, setInvitation] = useState<Invitation | null>(null)
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
 
   function explain(e: unknown) {
     setProblem(e instanceof Error && e.message.startsWith('404')
-      ? 'This invitation no longer works. It may have been used, cancelled or replaced, or it is more than 7 days old. Ask for a new one.'
+      ? INVITATION_OVER
       : 'Could not reach the server. Make sure the app is running and reload this page.')
   }
 

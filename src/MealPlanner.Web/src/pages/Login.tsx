@@ -42,8 +42,12 @@ export default function Login() {
   )
 }
 
-/** Signs someone in, after making the account first when it is new. */
-export function SignInForm({ newAccount = false }: { newAccount?: boolean }) {
+/** The secret of an invitation can be old, used or replaced by a newer one. */
+export const INVITATION_OVER = 'This invitation no longer works. It may have been used, cancelled or replaced, or it is more than 7 days old. Ask for a new one.'
+
+/** Signs someone in. With an invitation it makes a new account first, which nobody can do without one. */
+export function SignInForm({ invitation }: { invitation?: string }) {
+  const newAccount = invitation !== undefined
   const auth = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -56,7 +60,10 @@ export function SignInForm({ newAccount = false }: { newAccount?: boolean }) {
     setError('')
     try {
       if (newAccount) {
-        try { await register(email, password) } catch (e) { setError(refusalText(e)); return }
+        try { await register(email, password, invitation) } catch (e) {
+          setError(e instanceof Error && e.message.startsWith('403') ? INVITATION_OVER : refusalText(e))
+          return
+        }
         did('signed up')
       }
       await login(email, password)

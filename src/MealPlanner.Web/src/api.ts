@@ -122,11 +122,11 @@ async function throwRefusal(res: Response): Promise<never> {
   throw reasons ? new Refusal(reasons) : new Error(`${res.status} ${res.statusText}`)
 }
 
-/** Makes an account. It belongs to no household until it accepts an invitation. */
-export async function register(email: string, password: string): Promise<void> {
+/** Makes an account, for someone who was invited. It belongs to no household until it accepts the invitation. */
+export async function register(email: string, password: string, invitation: string): Promise<void> {
   const res = await fetch('/auth/register', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Invitation': invitation },
     body: JSON.stringify({ email, password }),
   })
   if (!res.ok) await throwRefusal(res)

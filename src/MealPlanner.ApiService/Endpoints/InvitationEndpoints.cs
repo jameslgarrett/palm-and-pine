@@ -17,6 +17,23 @@ public static class InvitationEndpoints
     /// <summary>The secret from the link. It goes in the body, because addresses end up in logs.</summary>
     public sealed record InvitationDto(string? Token);
 
+    /// <summary>Where the web app puts the secret when somebody makes an account, as the body has only an email and a password.</summary>
+    public const string Header = "X-Invitation";
+
+    /// <summary>
+    /// Lets nobody make an account without an invitation that still works. An account opens no household by itself, but on a
+    /// server anyone in the world can find this address. The invitation is only used up when the new account joins.
+    /// </summary>
+    public static void OnlyWithInvitation(this IEndpointConventionBuilder identity) => identity.AddEndpointFilter(async (context, next) =>
+    {
+        var http = context.HttpContext;
+        // The endpoint's own address, because what was asked for can be written in several ways, such as with a slash at the end.
+        return http.GetEndpoint() is RouteEndpoint { RoutePattern.RawText: { } address } && !address.EndsWith("/register")
+            || await FindAsync(http.RequestServices.GetRequiredService<AppDbContext>(), http.Request.Headers[Header], http.RequestAborted) is not null
+            ? await next(context)
+            : Results.Problem("Only someone with an invitation can make an account.", statusCode: StatusCodes.Status403Forbidden);
+    });
+
     public static IEndpointRouteBuilder MapInvitations(this IEndpointRouteBuilder app)
     {
         var manage = app.MapGroup("/api/members/{id:guid}/invitation").RequireHousehold();

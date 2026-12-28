@@ -38,6 +38,7 @@ walks through every screen, and then photographs the Aspire dashboard that watch
 | --- | --- |
 | `README.md` | What the app does, and a list of all chapters |
 | `getting-started.md` … `claude-desktop.md` | The household: one chapter per job, in the order a week goes |
+| `server.md` | Whoever runs the app: putting it on a server, and how Aspire makes the Compose file |
 | `aspire-tour.md` | Developers: what each line of `AppHost.cs` gives us, and the dashboard |
 | `testing-walkthrough.md` | Developers: every kind of test, seeds and stand-ins, and the same by hand with the Aspire CLI |
 | `aspire-testing.md` | Developers: how the tests start the real app |
