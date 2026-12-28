@@ -20,7 +20,8 @@ folder=${SERVER_FOLDER:-/opt/apps/palm-and-pine}
 repo=$(cd "$(dirname "$0")/.." && pwd)
 version=$(git -C "$repo" rev-parse --short HEAD)$([ -z "$(git -C "$repo" status --porcelain)" ] || date +-%Y%m%d%H%M%S)
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/palm-and-pine.XXXXXX")
+# Not in $TMPDIR: on a Mac that path is so long that ssh refuses to keep its connection in it.
+work=$(mktemp -d /tmp/palm-and-pine.XXXXXX)
 # One connection for everything: some companies shut out an address that opens many in a row.
 server() { ssh -o ControlMaster=auto -o ControlPath="$work/%C" -o ControlPersist=300 "$target" "$@"; }
 trap 'ssh -o ControlPath="$work/%C" -O exit "$target" 2>/dev/null || true; rm -rf "$work"' EXIT
