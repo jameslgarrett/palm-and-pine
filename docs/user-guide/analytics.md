@@ -21,6 +21,7 @@ sends nothing.
 | Funnel | Steps in order, and how many visitors got to each | [From plan to plate](#read-a-funnel) |
 | Goal | The event that everything is about | **dinner cooked** |
 | Campaign | Where a link was shared | [A newsletter, a poster](#where-people-come-from) |
+| Experiment, or A/B test | Two versions of something, to see which works better | [The words on an empty week](#two-versions) |
 
 ## Try it
 
@@ -117,6 +118,84 @@ event, shows nobody while you filter by a campaign.
 
 The command refuses capitals, spaces and the @ sign. Umami would count `Newsletter` and `newsletter` apart, and an email address has no
 business in a link that you share.
+
+## Two versions
+
+A funnel shows where people give up, and you have an idea why. Is it right? Try it: half the visitors get the page as it was, **version A**, and
+half get it with your idea, **version B**. Then see which half gets further. This is an *A/B test*, or an *experiment*.
+
+There is one in the app. Of the pretend visitors, many see an empty week and leave. The idea: they are afraid to be stuck with what
+Claude picks. So version B says that they aren't:
+
+<img src="images/empty-week-a.jpg" width="260" alt="Version A of an empty week: Let Claude plan the week, or choose the meals yourself"> <img src="images/empty-week-b.jpg" width="260" alt="Version B of an empty week: Claude plans it in a few minutes, and you can change every meal afterwards">
+
+Only one sentence differs. If the button had another color too, you would never know which of the two did it.
+
+### Who sees which
+
+[flagd](https://flagd.dev) decides. It is open source as well, and Aspire starts it next to Umami. It reads one file,
+[`flagd.json`](../../src/MealPlanner.AppHost/flags/flagd.json):
+
+```json
+"empty-week": {
+  "state": "ENABLED",
+  "variants": { "A": "A", "B": "B" },
+  "defaultVariant": "A",
+  "targeting": { "fractional": [["A", 50], ["B", 50]] }
+}
+```
+
+This is called a *feature flag*: a switch outside the code. The two numbers are the shares. Change them to `10` and `90` while the app runs,
+save the file, and reload the page. No restart is needed.
+
+flagd calculates the version from the visitor's made-up number, so the same visitor always gets the same one. Who isn't counted isn't
+part of the experiment, and sees version A.
+
+### Read the result
+
+Each version has a funnel in Umami, **The empty week, version A** and **version B**. Which one is better? That is harder to see than it
+looks. Toss two coins ten times each, and one of them "wins", although they are the same. So there is a command that calculates whether
+luck would explain it. Send a thousand pretend visitors first, because 300 are too few:
+
+```bash
+aspire resource umami pretend-visitors --visitors 1000 --apphost src/MealPlanner.AppHost
+```
+
+![The compare-versions command, which says that version B is better, and that luck alone makes such a difference less than once in 20 times](images/terminal-compare-versions.jpg)
+
+For your real visitors, leave out `--visitors pretend`. In the dashboard, it is **Compare the Versions** in the menu of `umami`.
+
+Three mistakes are easy to make:
+
+- **Stopping when you like the result.** Whoever looks every day and stops at the first "better" is fooled by luck far more often than once in
+  20 times. Decide before you start how many visitors you wait for.
+- **Too few visitors.** With 40 of 100 in one version and 44 of 100 in the other, you need thousands of visitors to be sure. A family is far too
+  small for an experiment. This one is here to learn on.
+- **Never finishing.** Once it is decided, delete the version that lost, its flag, and its line in `Tracked.cs`. Otherwise, somebody has to
+  think about both of them with every change.
+
+### In the code
+
+The page asks which version to show, and says that somebody saw it
+([`EmptyWeek.tsx`](../../src/MealPlanner.Web/src/EmptyWeek.tsx)):
+
+```ts
+const version = useVersion('empty-week', (seen) => did('empty week seen', seen))
+```
+
+The API asks flagd ([`Versions.cs`](../../src/MealPlanner.ApiService/Analytics/Versions.cs)). It uses [OpenFeature](https://openfeature.dev), a
+common way to ask for a flag, so another program than flagd can answer too:
+
+```csharp
+var answer = await flags.GetStringDetailsAsync(flag, "", who, cancellationToken: ct);
+```
+
+If flagd is off, everybody sees version A after a second at most, and nobody is counted for either one. The question of the experiment, its event and
+its goal are in `Tracked.cs`:
+
+```csharp
+new("The empty week", "empty-week", "Do more people plan a week when they know that they can change every meal?", "empty week seen", "week planned", TimeSpan.FromDays(1)),
+```
 
 ## How it works
 
@@ -230,6 +309,7 @@ var umami = builder.AddUmami("umami")
     .WithEnvironment("SALT_ROTATION", "never")         // or everybody would be somebody new each month, in the middle of a funnel
     .WithFunnels(umamiPassword)
     .WithPretendVisitorsCommand(umamiPassword)
+    .WithCompareVersionsCommand(umamiPassword)
     .WithCampaignLinkCommand($"http://localhost:{webPort}/");
 ```
 
@@ -240,8 +320,14 @@ var umami = builder.AddUmami("umami")
 - **`WithFunnels`** is ours, in [`UmamiExtensions.cs`](../../src/MealPlanner.AppHost/UmamiExtensions.cs). It uses Aspire's **`OnResourceReady`**: once
   Umami is healthy, it makes the websites, funnels and goals, and replaces the password that every new Umami has with
   `umami-password`.
-- **The two commands** use `WithCommand`, like [the others](aspire-tour.md#commands-of-our-own).
+- **The three commands** use `WithCommand`, like [the others](aspire-tour.md#commands-of-our-own).
 - **There is no `WaitFor`.** The API gets Umami's address with `WithReference`, and starts without it.
+- **`AddFlagd`** comes from the Community Toolkit too. `WithBindFileSync` shows flagd the folder with [the flags](#who-sees-which), and not a copy of
+  it, so it notices every change:
+
+```csharp
+var flagd = builder.AddFlagd("flagd").WithBindFileSync("flags");
+```
 
 ### Umami or Aspire's dashboard?
 

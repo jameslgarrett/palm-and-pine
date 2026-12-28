@@ -130,5 +130,5 @@ public sealed class SpendingWebTests(MealPlannerApp app)
 
     /// <summary>"November", and "November 2026" once that is another year.</summary>
     private static string Name(DateOnly month, bool always = false) =>
-        month.ToString(always || month.Year != DateTime.Now.Year ? "MMMM yyyy" : "MMMM", CultureInfo.InvariantCulture);
+        month.ToString(always || month.Year != DateTime.UtcNow.Year ? "MMMM yyyy" : "MMMM", CultureInfo.InvariantCulture);
 }

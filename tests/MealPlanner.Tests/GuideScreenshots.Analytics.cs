@@ -26,6 +26,31 @@ public sealed partial class GuideScreenshots
 
         await CaptureUmamiAsync(browser, counting);
         await CaptureCountedInDashboardAsync(browser, counting);
+
+        // Last, because it takes more pretend visitors than fit the other pictures.
+        await CaptureVersionsAsync(browser, counting, seeded);
+        Assert.True((await counting.UmamiCommandAsync("pretend-visitors", ("visitors", "1000"))).Success);
+        await Run("terminal-compare-versions", $"aspire resource umami compare-versions --visitors pretend {appHost}");
+    }
+
+    private static async Task CaptureVersionsAsync(IBrowser browser, AnalyticsApp counting, MealPlannerApp.SeededHousehold seeded)
+    {
+        await counting.WaitForAsync("flagd");
+        using var api = counting.CreateApiClient();
+        var page = await Browser.SignInAsync(browser, counting, seeded.Email, seeded.Password);
+        foreach (var version in Experiment.Versions)
+        {
+            var visitor = "";
+            for (var found = false; !found;)
+            {
+                visitor = Guid.NewGuid().ToString("N");
+                found = (await (await api.PostAsJsonAsync("/api/versions", new { visitor })).Content.ReadAsStringAsync()).Contains($"\"{version}\"");
+            }
+            await page.EvaluateAsync("visitor => localStorage.setItem('visitor', visitor)", visitor);
+            await page.GotoAsync($"/?week={seeded.WeekStart.AddDays(7):yyyy-MM-dd}");
+            await page.Locator("p:not(.invisible)", new() { HasTextRegex = new("every meal afterwards|choose the meals yourself") }).WaitForAsync();
+            await SaveAsync(page, $"empty-week-{version.ToLowerInvariant()}");
+        }
     }
 
     private static async Task CaptureUmamiAsync(IBrowser browser, AnalyticsApp counting)

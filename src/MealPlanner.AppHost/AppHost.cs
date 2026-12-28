@@ -100,10 +100,15 @@ if (builder.Configuration["ANALYTICS"] == "true")
         .WithEnvironment("SALT_ROTATION", "never")         // or everybody would be somebody new each month, in the middle of a funnel
         .WithFunnels(umamiPassword)
         .WithPretendVisitorsCommand(umamiPassword)
+        .WithCompareVersionsCommand(umamiPassword)
         .WithCampaignLinkCommand($"http://localhost:{webPort}/");
 
-    // The web app tells the API, and only the API talks to Umami. Neither waits for it: the app works while Umami is off.
-    apiService.WithReference(umami).WithEnvironment("Analytics__Enabled", "true");
+    // Which visitors see version A of something and which see B. The file says so, and flagd notices when somebody changes it.
+    var flagd = builder.AddFlagd("flagd").WithBindFileSync("flags");
+
+    // The web app tells the API, and only the API talks to these two. Neither waits for them: the app works while they are off.
+    apiService.WithReference(umami).WithEnvironment("Analytics__Enabled", "true")
+        .WithEnvironment("Flags__Address", flagd.Resource.OfrepEndpoint);
     web.WithEnvironment("VITE_ANALYTICS", "true");
 }
 

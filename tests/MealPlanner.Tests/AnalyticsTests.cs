@@ -5,7 +5,7 @@ using Microsoft.Playwright;
 namespace MealPlanner.Tests;
 
 /// <summary>Counting how people use the app: from a tap in the browser to a funnel in the real Umami.</summary>
-public sealed class AnalyticsTests(AnalyticsApp app) : IClassFixture<AnalyticsApp>
+public sealed partial class AnalyticsTests(AnalyticsApp app) : IClassFixture<AnalyticsApp>
 {
     private const string PlanToPlate = "From plan to plate", InvitationToPlan = "From invitation to first plan";
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
@@ -135,11 +135,20 @@ public sealed class AnalyticsTests(AnalyticsApp app) : IClassFixture<AnalyticsAp
         {
             var steps = await app.FunnelAsync(Umami.Pretend, funnel.Name);
             Assert.Equal(steps.OrderDescending(), steps);
-            Assert.True(steps[0] > steps[^1] && steps[^1] > 0, string.Join(", ", steps));
+            Assert.True(steps[^1] > 0, string.Join(", ", steps));
+            // Of the 30 or so who see one of two versions, all go on once in a while.
+            if (funnel.Steps.All(step => step.Only is null)) Assert.True(steps[0] > steps[^1], string.Join(", ", steps));
         }
         Assert.Equal(120, (await app.FunnelAsync(Umami.Pretend, InvitationToPlan))[0]);
         Assert.Equal(real, await app.FunnelAsync(Umami.App, InvitationToPlan));
         Assert.False((await app.UmamiCommandAsync("pretend-visitors", ("visitors", "a lot"))).Success);
+
+        // So few say nothing about the two versions of the empty week. A thousand more do.
+        async Task<string> CompareAsync(string whose) => (await app.UmamiCommandAsync("compare-versions", ("visitors", whose))).Data?.Value ?? "";
+        Assert.Contains("It is too early to say.", await CompareAsync("pretend"));
+        Assert.True((await app.UmamiCommandAsync("pretend-visitors", ("visitors", "1000"))).Success);
+        Assert.Contains("Version B is better.", await CompareAsync("pretend"));
+        Assert.Contains("It is too early to say.", await CompareAsync("real"));
     }
 
     [Fact]
@@ -271,7 +280,7 @@ public sealed class AnalyticsTests(AnalyticsApp app) : IClassFixture<AnalyticsAp
 
         await page.GotoAsync("/me");
         await countMe.CheckAsync();
-        await page.GetByRole(AriaRole.Link, new() { Name = "Recipes", Exact = true }).ClickAsync();
+        await page.RunAndWaitForRequestAsync(() => page.GetByRole(AriaRole.Link, new() { Name = "Recipes", Exact = true }).ClickAsync(), "**/api/events");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Recipes", Level = 1 })).ToBeVisibleAsync();
         Assert.Equal(2, sent);
 

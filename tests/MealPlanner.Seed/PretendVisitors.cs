@@ -58,7 +58,11 @@ public static class PretendVisitors
         yield return Open("/");
         Minutes(1, 3);
         yield return Open(random.Next(2) == 0 ? "/recipes" : "/settings");
-        if (!GoesOn(0.8)) yield break;
+        Minutes(1, 10);
+        yield return Open("/");
+        var version = random.Next(2) == 0 ? "A" : "B";
+        yield return Do("/", "empty week seen", version);
+        if (!GoesOn(version == "A" ? 0.68 : 0.88)) yield break;   // B is better, so there is something to find here too
 
         Minutes(2, 20);
         yield return Do("/", "week planned", random.Next(10) switch { < 7 => "claude", < 9 => "by hand", _ => "repeated" });

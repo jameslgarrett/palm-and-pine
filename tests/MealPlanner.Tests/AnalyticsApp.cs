@@ -14,11 +14,14 @@ public sealed class AnalyticsApp : MealPlannerApp
     /// <summary>A normal phone. Umami doesn't count programs, and a browser that is driven by one says so.</summary>
     public const string Phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
 
-    public async Task WaitForUmamiAsync()
+    /// <summary>Until it runs, and Umami until it has its funnels.</summary>
+    public async Task WaitForAsync(string resource)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));   // the first run also downloads it
-        await App.ResourceNotifications.WaitForResourceHealthyAsync("umami", timeout.Token);   // and until it has its funnels
+        await App.ResourceNotifications.WaitForResourceHealthyAsync(resource, timeout.Token);
     }
+
+    public Task WaitForUmamiAsync() => WaitForAsync("umami");
 
     /// <summary>Umami's own API, or nothing when it refuses the password.</summary>
     public async Task<HttpClient?> SignInToUmamiAsync(string password = UmamiPassword)

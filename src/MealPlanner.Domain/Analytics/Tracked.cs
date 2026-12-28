@@ -29,12 +29,25 @@ public static class Tracked
         new("shopping done", "somebody checked off the last item of a grocery list"),
         new("dinner cooked", "somebody finished the steps of a recipe, or said that they cooked it"),
         new("dinner rated", "somebody said how a dinner was", "verdict", "Again", "Fine", "NotAgain"),
+        new("empty week seen", "somebody opened a week without meals, in one of its two versions", Experiment.Property, Experiment.Versions),
     ];
 
-    /// <summary>A step is a page when it starts with a slash, and an event when it doesn't.</summary>
+    /// <summary>What has two versions at the moment. flags/flagd.json says how many visitors see which.</summary>
+    public static readonly IReadOnlyList<Experiment> Experiments =
+    [
+        new("The empty week", "empty-week", "Do more people plan a week when they know that they can change every meal?", "empty week seen", "week planned", TimeSpan.FromDays(1)),
+    ];
+
+    /// <param name="Name">A page when it starts with a slash, and an event when it doesn't.</param>
+    /// <param name="Only">Counts the event only when it says this, such as one of two versions.</param>
+    public sealed record Step(string Name, string? Only = null)
+    {
+        public static implicit operator Step(string name) => new(name);
+    }
+
     /// <param name="Asks">The question that it answers.</param>
     /// <param name="Within">How long somebody may take from one step to the next.</param>
-    public sealed record Funnel(string Name, string Asks, TimeSpan Within, params string[] Steps);
+    public sealed record Funnel(string Name, string Asks, TimeSpan Within, params Step[] Steps);
 
     public static readonly IReadOnlyList<Funnel> Funnels =
     [
@@ -42,6 +55,7 @@ public static class Tracked
             "week planned", "/groceries", "shopping done", "dinner cooked", "dinner rated"),
         new("From invitation to first plan", "Where do new people give up?", TimeSpan.FromDays(7),
             "/join", "signed up", "household joined", "week planned"),
+        .. Experiments.SelectMany(e => e.Funnels),
     ];
 
     /// <summary>The events that say the app did what it is for. Umami shows how many visitors got to each.</summary>

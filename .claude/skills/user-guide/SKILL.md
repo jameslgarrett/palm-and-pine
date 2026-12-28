@@ -42,7 +42,7 @@ walks through every screen, and then photographs the Aspire dashboard that watch
 | `testing-walkthrough.md` | Developers: every kind of test, seeds and stand-ins, and the same by hand with the Aspire CLI |
 | `aspire-testing.md` | Developers: how the tests start the real app |
 | `seeding.md` | Developers: ready-made households for tests and for trying things out |
-| `analytics.md` | Beginners: funnels, goals and campaigns, with pretend visitors in Umami |
+| `analytics.md` | Beginners: funnels, goals, campaigns and two versions of a page, with pretend visitors in Umami |
 | `troubleshooting.md` | Both: symptoms first, then the fix |
 
 Give a new feature a section in the chapter for its job. Add a chapter only for a new job, and link it from `README.md`.

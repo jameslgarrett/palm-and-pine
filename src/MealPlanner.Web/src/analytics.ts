@@ -10,6 +10,7 @@ type Did = {
   'shopping done': []
   'dinner cooked': []
   'dinner rated': [verdict: 'Again' | 'Fine' | 'NotAgain']
+  'empty week seen': [version: 'A' | 'B']
 }
 
 const VISITOR = 'visitor'
@@ -55,7 +56,7 @@ function send(what: { event?: string; detail?: string; campaign?: Campaign }) {
 }
 
 /** Made up here, and only to know that several visits are the same person's. */
-function visitor() {
+export function visitor() {
   const known = localStorage.getItem(VISITOR)
   if (known) return known
   const made = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')

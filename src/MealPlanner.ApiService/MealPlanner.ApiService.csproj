@@ -19,6 +19,8 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="OpenFeature.Hosting" Version="2.14.2" />
+    <PackageReference Include="OpenFeature.Providers.Ofrep" Version="0.1.7" />
     <PackageReference Include="QuestPDF" Version="2026.9.2" />
   </ItemGroup>
 

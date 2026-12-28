@@ -17,6 +17,7 @@ internal sealed class UmamiApi(HttpClient http) : IDisposable
     private sealed record Item(Guid Id, string Name);
     private sealed record Items(IReadOnlyList<Item> Data);
     private sealed record Answer(int Errors);
+    private sealed record Reached(int Visitors);
 
     /// <summary>Signs in, after replacing the password that every new Umami has. Nothing when neither password works any more.</summary>
     public static async Task<UmamiApi?> SignInAsync(UmamiResource umami, ParameterResource password, CancellationToken ct)
@@ -53,9 +54,23 @@ internal sealed class UmamiApi(HttpClient http) : IDisposable
         await SaveAsync($"/api/websites/{site.Id}/funnels", Tracked.Funnels.Select(f => (f.Name, f.Asks, (object)new
         {
             window = (int)f.Within.TotalMinutes,
-            steps = f.Steps.Select(step => new { type = step.StartsWith('/') ? "path" : "event", value = step }),
+            steps = f.Steps.Select(step => new { type = step.Name.StartsWith('/') ? "path" : "event", value = step.Name, filters = FiltersOf(step) }),
         })), ct);
         await SaveAsync($"/api/websites/{site.Id}/goals", Tracked.Goals.Select(e => (e, "", (object)new { type = "event", value = e })), ct);
+    }
+
+    private static object[] FiltersOf(Tracked.Step step) =>
+        step.Only is { } only ? [new { property = Tracked.Events.Single(e => e.Name == step.Name).Property, @operator = "eq", value = only }] : [];
+
+    /// <summary>How many visitors got to each step of a funnel in the last 30 days, or nothing when Umami doesn't have it yet.</summary>
+    public async Task<IReadOnlyList<int>?> FunnelAsync(Umami.Site site, string name, CancellationToken ct)
+    {
+        if ((await ListAsync("/api/websites", ct)).All(w => w.Id != site.Id)) return null;
+        if ((await ListAsync($"/api/websites/{site.Id}/funnels", ct)).FirstOrDefault(f => f.Name == name) is not { } funnel) return null;
+        var now = DateTimeOffset.UtcNow;
+        var steps = await http.GetFromJsonAsync<IReadOnlyList<Reached>>(
+            $"/api/websites/{site.Id}/funnels/{funnel.Id}/stats?startAt={now.AddDays(-30).ToUnixTimeMilliseconds()}&endAt={now.ToUnixTimeMilliseconds()}", ct);
+        return [.. steps!.Select(s => s.Visitors)];
     }
 
     private async Task SaveAsync(string list, IEnumerable<(string Name, string Description, object Parameters)> wanted, CancellationToken ct)

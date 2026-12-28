@@ -30,9 +30,9 @@ public static class Browser
     }
 
     public static async Task<IPage> SignInAsync(IBrowser browser, MealPlannerApp app,
-        string email = MealPlannerApp.DemoEmail, string password = MealPlannerApp.DemoPassword, bool withServiceWorker = false)
+        string email = MealPlannerApp.DemoEmail, string password = MealPlannerApp.DemoPassword, bool withServiceWorker = false, string? userAgent = null)
     {
-        var page = await NewPageAsync(browser, app.WebUrl, withServiceWorker: withServiceWorker);
+        var page = await NewPageAsync(browser, app.WebUrl, withServiceWorker: withServiceWorker, userAgent: userAgent);
         await page.GotoAsync("/");
         await SignInAsync(page, email, password);
         return page;

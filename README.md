@@ -32,7 +32,7 @@ Aspire (C#)
 ├─ Mcp                MCP server (tools + prompts) for Claude Desktop
 ├─ Web                React + Tailwind PWA
 ├─ Postgres           Aspire-managed container (data volume)
-├─ Umami              optional: how people use the app (funnels, campaigns)
+├─ Umami, flagd       optional: how people use the app (funnels, campaigns, A/B tests)
 └─ Redis              generation lock + live progress + live grocery list
 
 Multi-tenant: signed-in user → their Household (tenant); every domain entity is
@@ -87,7 +87,7 @@ ANALYTICS=true aspire run --apphost src/MealPlanner.AppHost
 ```
 
 Also starts [Umami](https://umami.is), which is open source and keeps the numbers on your computer: funnels, goals and campaign links for
-marketing, with pretend visitors to learn on. Without this setting nothing is counted.
+marketing, with pretend visitors to learn on. [flagd](https://flagd.dev) adds A/B tests, for trying two versions of a page. Without this setting nothing is counted.
 **[Counting how people use the app](docs/user-guide/analytics.md)** explains it for beginners, with code and pictures.
 
 ## Features

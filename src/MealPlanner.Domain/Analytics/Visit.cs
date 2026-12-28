@@ -9,12 +9,16 @@ public sealed partial record Visit(string Visitor, string Page, string? Event, s
 {
     /// <summary>What is wrong with it, or nothing. Anybody can send anything here, so only what is on the lists gets through.</summary>
     public string? Problem() =>
-        !VisitorId().IsMatch(Visitor) ? "A visitor is 32 characters, 0 to 9 and a to f."
+        !IsVisitor(Visitor) ? VisitorRule
         : !Tracked.Pages.Contains(Page) ? "The app has no such page."
         : Event is null ? Detail is null ? CampaignProblem() : "Only an event has a detail."
         : Tracked.Events.FirstOrDefault(e => e.Name == Event) is not { } known ? "This event isn't on the list."
         : Detail is { } detail ? known.Values.Contains(detail) ? CampaignProblem() : "This event has no such detail."
         : known.Property is null ? CampaignProblem() : $"Say {known.Property}.";
+
+    public const string VisitorRule = "A visitor is 32 characters, 0 to 9 and a to f.";
+
+    public static bool IsVisitor(string? id) => id is not null && VisitorId().IsMatch(id);
 
     private string? CampaignProblem() => Campaign is null || Campaign.IsUsable ? null : Campaign.Rules;
 

@@ -42,7 +42,8 @@ public sealed partial class AnalyticsTests
     [Fact]
     public void Funnels_and_goals_only_have_steps_that_can_happen()
     {
-        Assert.All(Tracked.Funnels.SelectMany(f => f.Steps), step => Assert.True(Tracked.Pages.Contains(step) || Tracked.Events.Any(e => e.Name == step), step));
+        Assert.All(Tracked.Funnels.SelectMany(f => f.Steps), step =>
+            Assert.True(step.Only is { } only ? Tracked.Events.Any(e => e.Name == step.Name && e.Values.Contains(only)) : Tracked.Pages.Contains(step.Name) || Tracked.Events.Any(e => e.Name == step.Name), step.Name));
         Assert.All(Tracked.Goals, goal => Assert.Contains(goal, Tracked.Events.Select(e => e.Name)));
         Assert.All(Tracked.Funnels, f => Assert.InRange(f.Steps.Length, 2, 8));   // what Umami allows
     }
@@ -107,7 +108,13 @@ public sealed partial class AnalyticsTests
         Assert.Equal(400, visits.Select(v => v.Visitor).Distinct().Count());
         Assert.All(Tracked.Funnels, funnel =>
         {
-            var left = funnel.Steps.Select(step => visits.Where(v => (v.Event ?? v.Page) == step).Select(v => v.Visitor).Distinct().Count()).ToList();
+            var going = visits.Select(v => v.Visitor).ToHashSet();
+            List<int> left = [];
+            foreach (var step in funnel.Steps)
+            {
+                going.IntersectWith(visits.Where(v => (v.Event ?? v.Page) == step.Name && (step.Only is null || v.Detail == step.Only)).Select(v => v.Visitor));
+                left.Add(going.Count);
+            }
             Assert.All(left.Zip(left.Skip(1)), step => Assert.True(step.First > step.Second && step.Second > 0, $"{funnel.Name}: {string.Join(", ", left)}"));
         });
     }
