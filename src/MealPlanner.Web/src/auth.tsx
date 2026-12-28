@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { smallPhoto } from './photoFile'
 import { api, getActiveTenant, setActiveTenant as storeActive, type Tenant } from './api'
+import { leaveTo, somebodyElse } from './signedInAs'
 import { isLoggedIn, rememberPerson, signInEvents, signOut } from './signIn'
 import { AuthContext } from './useAuth'
 
@@ -22,13 +23,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [photo, setPhoto] = useState<string>()
   const [isAdmin, setIsAdmin] = useState(false)
   const [tenants, setTenants] = useState<Tenant[]>([])
+  const [outOfUse, setOutOfUse] = useState<string[]>([])
   const [active, setActive] = useState(getActiveTenant())
   const [loadFailed, setLoadFailed] = useState(false)
 
   /** Goes by the sign-in as it is now, and loads the account. Answers whether that worked. */
   async function refresh() {
     if (!isLoggedIn()) {
-      setAuthed(false); setTenants([]); setEmail(undefined); setPhoto(undefined); setIsAdmin(false); setActive('')
+      if (somebodyElse) leaveTo('/')   // signed out in another tab
+      setAuthed(false); setTenants([]); setEmail(undefined); setPhoto(undefined); setIsAdmin(false); setActive(''); setOutOfUse([])
       setName(undefined); setFirst(undefined); setLast(undefined); setLoadFailed(false)
       return false
     }
@@ -51,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const m = await api.me()
       if (!isLoggedIn()) return false
-      if (m.email) rememberPerson(m.email) // it can have changed since signing in
+      if (m.email && !somebodyElse) rememberPerson(m.email) // it can have changed since signing in
       setEmail(m.email ?? undefined)
       setFirst(m.firstName ?? undefined)
       setLast(m.lastName ?? undefined)
@@ -59,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Guard against malformed/truncated data URLs so a bad value falls back to initials (no broken-img console error).
       setPhoto(m.photo && m.photo.startsWith('data:image/') && m.photo.length > 100 ? m.photo : undefined)
       setIsAdmin(m.isAdmin)
+      setOutOfUse(m.outOfUse)
       setLoadFailed(false)
       return true
     } catch {
@@ -110,7 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const initials = (((first?.[0] ?? '') + (last?.[0] ?? '')) || (email ?? '?').slice(0, 2)).toUpperCase()
 
   return (
-    <AuthContext.Provider value={{ authed, email, name, initials, photo, isAdmin, tenants, active, loadFailed, refresh, retry, switchTenant, uploadPhoto, signOut }}>
+    <AuthContext.Provider value={{ authed, email, name, initials, photo, isAdmin, tenants, outOfUse, active, loadFailed, refresh, retry, switchTenant, uploadPhoto, signOut }}>
       {children}
     </AuthContext.Provider>
   )

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MealPlanner.ApiService.MasterAdmin;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
@@ -24,7 +25,7 @@ public static class InvitationEndpoints
     /// Lets nobody make an account without an invitation that still works. An account opens no household by itself, but on a
     /// server anyone in the world can find this address. The invitation is only used up when the new account joins.
     /// </summary>
-    public static void OnlyWithInvitation(this IEndpointConventionBuilder identity) => identity.AddEndpointFilter(async (context, next) =>
+    public static IEndpointConventionBuilder OnlyWithInvitation(this IEndpointConventionBuilder identity) => identity.AddEndpointFilter(async (context, next) =>
     {
         var http = context.HttpContext;
         // The endpoint's own address, because what was asked for can be written in several ways, such as with a slash at the end.
@@ -39,30 +40,8 @@ public static class InvitationEndpoints
         var manage = app.MapGroup("/api/members/{id:guid}/invitation").RequireHousehold();
 
         // Invite a family member. If there was a link for this person already, it stops working.
-        manage.MapPost("", async (AppDbContext db, HttpContext ctx, IHostEnvironment env, IConfiguration config, Guid id, CancellationToken ct) =>
-        {
-            if (await db.Members.FirstOrDefaultAsync(m => m.Id == id, ct) is not { } member) return Results.NotFound();
-            if (member.IdentityUserId is not null)
-                return Results.Problem("This person can already sign in.", statusCode: StatusCodes.Status409Conflict);
-
-            var token = SecretToken.New();
-            var expiresAt = DateTimeOffset.UtcNow + Lifetime;
-            if (await db.Invitations.FirstOrDefaultAsync(i => i.MemberId == id, ct) is { } earlier)
-                (earlier.TokenHash, earlier.ExpiresAt, earlier.CreatedByUserId) = (SecretToken.Hash(token), expiresAt, UserId(ctx));
-            else
-                db.Invitations.Add(new HouseholdInvitation
-                {
-                    TenantId = member.TenantId, MemberId = id, TokenHash = SecretToken.Hash(token), ExpiresAt = expiresAt, CreatedByUserId = UserId(ctx),
-                });
-            await db.SaveChangesAsync(ct);
-            return Results.Ok(new { token, expiresAt, lanHost = SecretLinks.LanHost(env), remoteAddress = SecretLinks.RemoteAddress(config) });
-        });
-
-        manage.MapDelete("", async (AppDbContext db, Guid id, CancellationToken ct) =>
-        {
-            await db.Invitations.Where(i => i.MemberId == id).ExecuteDeleteAsync(ct);
-            return Results.NoContent();
-        });
+        manage.MapPost("", InviteAsync).OnlyTheOwner("invite someone to sign in");
+        manage.MapDelete("", CancelAsync);
 
         // For the person who has the link. Their account is usually in no household yet.
         var invited = app.MapGroup("/api/invitations").RequireAuthorization();
@@ -79,11 +58,21 @@ public static class InvitationEndpoints
             });
         });
 
-        invited.MapPost("/accept", async (AppDbContext db, HttpContext ctx, InvitationDto dto, CancellationToken ct) =>
+        // Which households somebody is in is for them to say, so nobody can do this for them.
+        invited.MapPost("/accept", async (AppDbContext db, AppIdentityDbContext accounts, AuditLog audit, HttpContext ctx, InvitationDto dto, CancellationToken ct) =>
         {
             if (await FindAsync(db, dto.Token, ct) is not { } invitation) return NoLongerWorks();
             if (await IsMemberAsync(db, invitation, UserId(ctx), ct))
                 return Results.Problem("This account is already in this household.", statusCode: StatusCodes.Status409Conflict);
+
+            // A master admin could use a link they made themself, to get into any household. So the log says who came in with it.
+            if (await accounts.Users.Where(u => u.Id == invitation.CreatedByUserId && u.IsAdmin).Select(u => u.Email).FirstOrDefaultAsync(ct) is { } maker)
+                audit.WriteIfAnythingChanges(new()
+                {
+                    ActorId = UserId(ctx), Actor = await accounts.Users.Where(u => u.Id == UserId(ctx)).Select(u => u.Email).FirstOrDefaultAsync(ct),
+                    HouseholdId = invitation.TenantId, Household = (await HouseholdAsync(db, invitation, ct)).Name,
+                    What = $"Joined a household with an invitation from {maker}",
+                });
 
             invitation.Member!.IdentityUserId = UserId(ctx);
             db.Invitations.Remove(invitation);
@@ -96,9 +85,35 @@ public static class InvitationEndpoints
                 return NoLongerWorks();   // someone else used it, or it was cancelled, since we looked
             }
             return Results.Ok(new { (await HouseholdAsync(db, invitation, ct)).Subdomain });
-        });
+        }).OnlyTheOwner("join a household");
 
         return app;
+    }
+
+    /// <summary>Makes the link for a member of the household that the request is about.</summary>
+    internal static async Task<IResult> InviteAsync(AppDbContext db, HttpContext ctx, IHostEnvironment env, IConfiguration config, Guid id, CancellationToken ct)
+    {
+        if (await db.Members.FirstOrDefaultAsync(m => m.Id == id, ct) is not { } member) return Results.NotFound();
+        if (member.IdentityUserId is not null)
+            return Results.Problem("This person can already sign in.", statusCode: StatusCodes.Status409Conflict);
+
+        var token = SecretToken.New();
+        var expiresAt = DateTimeOffset.UtcNow + Lifetime;
+        if (await db.Invitations.FirstOrDefaultAsync(i => i.MemberId == id, ct) is { } earlier)
+            (earlier.TokenHash, earlier.ExpiresAt, earlier.CreatedByUserId) = (SecretToken.Hash(token), expiresAt, UserId(ctx));
+        else
+            db.Invitations.Add(new HouseholdInvitation
+            {
+                TenantId = member.TenantId, MemberId = id, TokenHash = SecretToken.Hash(token), ExpiresAt = expiresAt, CreatedByUserId = UserId(ctx),
+            });
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new { member = id, token, expiresAt, lanHost = SecretLinks.LanHost(env), remoteAddress = SecretLinks.RemoteAddress(config) });
+    }
+
+    internal static async Task<IResult> CancelAsync(AppDbContext db, Guid id, CancellationToken ct)
+    {
+        await db.Invitations.Where(i => i.MemberId == id).ExecuteDeleteAsync(ct);
+        return Results.NoContent();
     }
 
     /// <summary>The working invitation behind a link. Looks in every household, because the person is not in this one yet.</summary>
@@ -107,7 +122,8 @@ public static class InvitationEndpoints
         if (token?.Length != SecretToken.Length) return null;
         var hash = SecretToken.Hash(token);
         return await db.Invitations.IgnoreQueryFilters().Include(i => i.Member)
-            .FirstOrDefaultAsync(i => i.TokenHash == hash && i.ExpiresAt > DateTimeOffset.UtcNow && i.Member!.IdentityUserId == null, ct);
+            .FirstOrDefaultAsync(i => i.TokenHash == hash && i.ExpiresAt > DateTimeOffset.UtcNow && i.Member!.IdentityUserId == null
+                && db.HouseholdsInUse.Any(h => h.Id == i.TenantId), ct);
     }
 
     private static Task<Household> HouseholdAsync(AppDbContext db, HouseholdInvitation invitation, CancellationToken ct) =>

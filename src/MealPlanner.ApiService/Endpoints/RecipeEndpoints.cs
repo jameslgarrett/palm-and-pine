@@ -1,3 +1,4 @@
+using MealPlanner.ApiService.MasterAdmin;
 using MealPlanner.ApiService.Kitchen;
 using MealPlanner.ApiService.Pdf;
 using MealPlanner.ApiService.Planning;
@@ -119,7 +120,7 @@ public static class RecipeEndpoints
             db.Recipes.RemoveRange(deletable);
             await db.SaveChangesAsync();
             return Results.Ok(new { deleted = deletable.Count, skippedInUse = inUse.Count });
-        });
+        }).LogMasterAdmin("Deleted recipes that were leftovers");
 
         // Delete recipes that have no image, but never one that someone typed in or edited: those seldom have an image.
         // With ?force=true, also delete the plans that reference the deleted ones.
@@ -145,7 +146,7 @@ public static class RecipeEndpoints
             db.Recipes.RemoveRange(deletable);
             await db.SaveChangesAsync();
             return Results.Ok(new { deleted = deletable.Count, skippedInUse = inUse.Count, plansDeleted });
-        });
+        }).LogMasterAdmin("Deleted recipes without an image");
 
         // Distinct primary proteins present in the library — powers the filter dropdown.
         api.MapGet("/recipes/proteins", async (AppDbContext db) =>
@@ -186,7 +187,7 @@ public static class RecipeEndpoints
             await db.SaveChangesAsync(ct);
             Guid? next = recipes.Count == batchSize ? recipes[^1].Id : null;
             return Results.Ok(new { scanned = recipes.Count, images, times, nutrition, next });
-        });
+        }).LogMasterAdmin("Looked up missing recipe images and times");
 
         api.MapGet("/recipes/{id:guid}", async (AppDbContext db, Guid id) =>
             await db.Recipes.AsNoTracking().Include(r => r.Ingredients.OrderBy(i => i.Order)).Include(r => r.Steps)

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.ApiService;
 
-/// <summary>Applies migrations, and gives a new database its first account and households.</summary>
+/// <summary>Applies migrations, has the database keep the log, and gives a new database its first account and households.</summary>
 public static class DbInitializer
 {
     public static async Task InitializeAsync(WebApplication app)
@@ -18,6 +18,7 @@ public static class DbInitializer
         var identity = sp.GetRequiredService<AppIdentityDbContext>();
         await db.Database.MigrateAsync();
         await identity.Database.MigrateAsync();
+        await AuditTriggers.EnsureAsync(identity.Database);
 
         await EnsureAppliancesAsync(db);
 

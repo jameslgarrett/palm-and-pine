@@ -9,6 +9,8 @@ import NotificationSettings from '../NotificationSettings'
 import ReminderSettings from '../ReminderSettings'
 import GuestOf from '../GuestOf'
 import { UsageStatistics } from '../UsageStatistics'
+import { SignOutButton } from '../SignOutButton'
+import { somebodyElse, theirName } from '../signedInAs'
 import ChangePassword from './ChangePassword'
 import { Avatar } from './ProfileMenu'
 
@@ -76,10 +78,10 @@ export default function UserProfile() {
       <input ref={fileRef} type="file" accept="image/*" aria-label="Photo file" className="hidden"
         onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = '' }} />   {/* so the same file can be chosen again */}
 
-      <Group>
+      <Group footer={somebodyElse && `Only ${theirName} can change the email they sign in with.`}>
         <Row label="First Name"><input value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>
         <Row label="Last Name"><input value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>
-        <Row label="Email"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>
+        <Row label="Email"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" disabled={!!somebodyElse} className="min-h-12 min-w-0 flex-1 bg-transparent disabled:text-secondary" /></Row>
       </Group>
 
       {food && (
@@ -103,16 +105,25 @@ export default function UserProfile() {
         {err && <p role="alert" className="text-center text-subhead text-red">{err}</p>}
       </div>
 
-      <GuestOf />
+      {somebodyElse ? (
+        <>
+          {drinks && <ReminderSettings />}
+          <p className="px-4 text-footnote text-secondary">Their password, notifications and where their profile is used are only for {theirName}, so they aren’t shown here.</p>
+        </>
+      ) : (
+        <>
+          <GuestOf />
 
-      <NotificationSettings />
-      {drinks && <ReminderSettings />}
+          <NotificationSettings />
+          {drinks && <ReminderSettings />}
 
-      <UsageStatistics />
+          <UsageStatistics />
 
-      <ChangePassword />
+          <ChangePassword />
+        </>
+      )}
 
-      <Group><button type="button" onClick={auth.signOut} className="block min-h-12 w-full px-4 text-red">Sign Out</button></Group>
+      <Group><SignOutButton className="block min-h-12 w-full px-4 text-red" /></Group>
     </Page>
   )
 }

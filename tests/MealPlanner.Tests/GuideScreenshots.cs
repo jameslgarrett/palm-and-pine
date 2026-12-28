@@ -126,6 +126,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Button, new() { Name = "Start Cooking" }).WaitForAsync();
         await SaveAsync(page, "recipe");
         await page.GetByRole(AriaRole.Button, new() { Name = "Double amounts" }).ClickAsync();
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Not Cooked Yet" }).WaitForAsync();   // until then the page is too short to scroll that far
         await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "Ingredients" }));
         await SaveAsync(page, "ingredients");
         await page.EvaluateAsync("scrollTo(0, 0)");
@@ -244,6 +245,42 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByText("Planned Weeks").WaitForAsync();
         await SaveAsync(page, "restore-backup");
         await page.GetByRole(AriaRole.Button, new() { Name = "Change Nothing" }).ClickAsync();
+        await CaptureHouseholdsAsync(page);
+    }
+
+    /// <summary>A household for Robin, who has an account since the pictures of a forgotten password, and what the master admin sees while helping them.</summary>
+    private async Task CaptureHouseholdsAsync(IPage page)
+    {
+        await OpenAsync(page, "/admin", "Master Admin");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add Household" }).ClickAsync();
+        var sheet = page.GetByRole(AriaRole.Dialog);
+        await sheet.GetByLabel("Name of the Household").FillAsync("The Example Family");
+        await sheet.GetByLabel("First Person in It").FillAsync("Robin");
+        await SaveAsync(page, "add-household");
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Add Household" }).ClickAsync();
+        var link = new Uri(await sheet.GetByText("/join#").InnerTextAsync());
+        using (var robin = await app.SignInAsync("robin@example.com", MealPlannerApp.NewAccountPassword))
+            (await robin.PostAsJsonAsync("/api/invitations/accept", new { token = link.Fragment[1..] }, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
+
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new("^The Example Family") }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign In as Robin…" }).WaitForAsync();
+        await SaveAsync(page, "manage-household");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign In as Robin…" }).ClickAsync();
+        await SaveAsync(page, "sign-in-as");
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Sign In as Robin" }).ClickAsync();
+        await page.GetByRole(AriaRole.Heading, new() { Name = "No Plan Yet" }).WaitForAsync();
+        await SaveAsync(page, "signed-in-as");
+
+        await OpenAsync(page, "/regular-items", "Regular Items");
+        await page.GetByLabel("What you buy regularly").FillAsync("Milk");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Milk" }).First.WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Back to My Account" }).ClickAsync();
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Manage Household" }).WaitForAsync();
+        await OpenAsync(page, "/admin/log", "Log");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Added regular item “Milk”" }).WaitForAsync();
+        await SaveAsync(page, "log");
     }
 
     /// <summary>The aisles are cleared at the end, so every other picture shows a list without them.</summary>

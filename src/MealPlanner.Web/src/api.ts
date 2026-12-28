@@ -1,18 +1,23 @@
 import { saveBlob } from './download'
+import { leaveTo, personal, SESSION_HEADER, sessionEvents, somebodyElse } from './signedInAs'
 import { accessToken, endSignIn, isRunningOut, renewSignIn, startSignIn } from './signIn'
 
-function authHeaders(): Record<string, string> {
+function authHeaders(asMyself: boolean): Record<string, string> {
   const h: Record<string, string> = {}
   const token = accessToken()
-  const active = localStorage.getItem('activeTenant')
+  const active = personal.getItem('activeTenant')
   if (token) h['Authorization'] = `Bearer ${token}`
   if (active) h['X-Active-Tenant'] = active
+  if (somebodyElse && !asMyself) h[SESSION_HEADER] = somebodyElse.session
   return h
 }
 
-/** Sends a request as the signed-in person. A sign-in that has run out is renewed first, or when the server refuses it. */
-async function send(address: string, init?: RequestInit): Promise<Response> {
-  const request = () => fetch(address, { ...init, headers: { ...authHeaders(), ...(init?.headers ?? {}) } })
+/**
+ * Sends a request as the signed-in person, or as somebody else when a master admin is signed in as them (signedInAs.ts). A sign-in
+ * that has run out is renewed first, or when the server refuses it.
+ */
+async function send(address: string, init?: RequestInit, asMyself = false): Promise<Response> {
+  const request = () => fetch(address, { ...init, headers: { ...authHeaders(asMyself), ...(init?.headers ?? {}) } })
   const unauthorized = () => new Error('unauthorized')
 
   const old = accessToken()
@@ -25,7 +30,22 @@ async function send(address: string, init?: RequestInit): Promise<Response> {
     if (res.status === 401) endSignIn()
   }
   if (res.status === 401) throw unauthorized()
+  if (somebodyElse && res.status === 403) await explainRefusal(res.clone())
   return res
+}
+
+/** Has the bar at the top say why, whichever page asked: the session is over, or this is only for the person whose account it is. */
+async function explainRefusal(res: Response) {
+  if (res.headers.has(SESSION_HEADER)) sessionEvents.dispatchEvent(new Event('over'))
+  const words = (await res.json().catch(() => null))?.detail
+  if (words) sessionEvents.dispatchEvent(new CustomEvent('refused', { detail: words }))
+}
+
+/** Ends being signed in as somebody else. When the server can't be reached, it ends by itself within the hour. */
+export async function backToMyAccount() {
+  if (!somebodyElse) return
+  await send(`/api/admin/sessions/${somebodyElse.session}`, { method: 'DELETE', signal: AbortSignal.timeout(5_000) }, true).catch(() => {})
+  leaveTo(somebodyElse.from)
 }
 
 /** The server answered, but not with what was asked for. When it can't be reached at all, fetch throws an error of its own. */
@@ -75,6 +95,9 @@ async function download(path: string, fallback: string): Promise<void> {
 async function upload<T>(path: string, file: File): Promise<T> {
   return explained<T>(await send(`/api${path}`, { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file }))
 }
+
+const sendJson = (method: string, path: string, body: unknown) =>
+  send(`/api${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
 async function explained<T>(res: Response): Promise<T> {
   if (!res.ok) throw new HttpError(res, (await res.json().catch(() => null))?.detail)
@@ -155,10 +178,10 @@ export async function resetPassword(token: string, password: string): Promise<vo
   if (!res.ok) await throwRefusal(res)
 }
 export function getActiveTenant() {
-  return localStorage.getItem('activeTenant') ?? ''
+  return personal.getItem('activeTenant') ?? ''
 }
 export function setActiveTenant(subdomain: string) {
-  localStorage.setItem('activeTenant', subdomain)
+  personal.setItem('activeTenant', subdomain)
 }
 export async function ssoProviders(): Promise<string[]> {
   try {
@@ -250,6 +273,18 @@ export type Member = Drinks & {
   id: string; name: string; email?: string | null
   likes: string[]; dislikes: string[]; dietaryRestrictions: string[]; awayDays: string[]
   signInEmail: string | null; invitedUntil: string | null // neither: can't sign in, and no open invitation
+}
+// A household as the master admin sees it, whoever is in it.
+export type ManagedMember = {
+  id: string; name: string; accountId: string | null; signInEmail: string | null; isMasterAdmin: boolean; invitedUntil: string | null
+}
+export type ManagedHousehold = { id: string; name: string; subdomain: string; outOfUseSince: string | null; members: ManagedMember[] }
+/** One row that changed, with only the columns that are different. Without `before` it is new, and without `after` it is gone. */
+export type LogChange = { id: string; table: string; name: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null }
+/** `actor` is the real person. `account`: whose account it was done as, or done to when there is no actor. */
+export type LogEntry = {
+  id: string; at: string; actor: string | null; account: string | null; sessionId: string | null; sessionEndsAt: string | null
+  household: string | null; what: string; refused: boolean; fromBackup: string | null; changes: LogChange[]; moreChanges: number
 }
 /** The secret of a link that is sent to a person. `linkToSend` says where the link starts. */
 export type InvitationLink = { token: string; expiresAt: string; lanHost: string | null; remoteAddress: string | null }
@@ -509,7 +544,7 @@ export const api = {
   addAway: (id: string, date: string) => http(`/members/${id}/away`, { method: 'POST', body: JSON.stringify({ date }) }),
   removeAway: (id: string, date: string) => http(`/members/${id}/away/${date}`, { method: 'DELETE' }),
   // `drinks` and `food`: what the person's own card under Family Members says. Null: no household, so no card.
-  me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null; drinks: Drinks | null; food: Preferences | null }>('/me', { signal: AbortSignal.timeout(10_000) }),
+  me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null; drinks: Drinks | null; food: Preferences | null; outOfUse: string[] }>('/me', { signal: AbortSignal.timeout(10_000) }),
   updateMe: (firstName: string, lastName: string, email: string, drinks?: Drinks | null, food?: Preferences | null) =>
     http<{ firstName: string | null; lastName: string | null; email: string | null; drinks: Drinks | null; food: Preferences | null }>('/me',
       { method: 'PUT', body: JSON.stringify({ firstName, lastName, email, ...drinks, ...food }) }),
@@ -517,6 +552,20 @@ export const api = {
   appliances: () => http<ApplianceItem[]>('/appliances'),
   addAppliance: (name: string) => http('/appliances', { method: 'POST', body: JSON.stringify({ name }) }),
   deleteAppliance: (id: string) => http(`/appliances/${id}`, { method: 'DELETE' }),
+  // Every household, for the master admin.
+  households: () => http<ManagedHousehold[]>('/admin/households'),
+  addHousehold: async (name: string, member: string) => explained<InvitationLink>(await sendJson('POST', '/admin/households', { name, member })),
+  renameHousehold: async (id: string, name: string) => explained<void>(await sendJson('PUT', `/admin/households/${id}`, { name })),
+  useHousehold: async (id: string, inUse: boolean) => explained<void>(await send(`/api/admin/households/${id}/out-of-use`, { method: inUse ? 'DELETE' : 'PUT' })),
+  addHouseholdMember: async (id: string, name: string) => explained<{ id: string }>(await sendJson('POST', `/admin/households/${id}/members`, { name })),
+  removeHouseholdMember: (id: string, member: string) => http(`/admin/households/${id}/members/${member}`, { method: 'DELETE' }),
+  inviteHouseholdMember: async (id: string, member: string) =>   // also replaces an earlier link
+    explained<InvitationLink>(await send(`/api/admin/households/${id}/members/${member}/invitation`, { method: 'POST' })),
+  cancelHouseholdInvitation: (id: string, member: string) => http(`/admin/households/${id}/members/${member}/invitation`, { method: 'DELETE' }),
+  signInAs: async (account: string) => explained<{ session: string; email: string; name: string; expiresIn: number }>(
+    await send(`/api/admin/accounts/${account}/sign-in-as`, { method: 'POST' })),
+  log: (about: string, before?: string) => http<{ entries: LogEntry[]; hasMore: boolean }>(
+    `/admin/log?${new URLSearchParams({ about, ...(before && { before }) })}`),
   // Backups of everything, for the master admin. A restore replaces it all, sign-ins included.
   downloadBackup: () => download('/backups/download', 'palm-and-pine.zip'),
   checkBackupFile: (file: File) => upload<BackupSummary>('/backups/file/check', file),

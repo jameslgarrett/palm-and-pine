@@ -9,6 +9,7 @@ type AuthState = {
   photo?: string
   isAdmin: boolean
   tenants: Tenant[]
+  outOfUse: string[]   // the names of this person's households that a master admin took out of use
   active: string
   loadFailed: boolean
   refresh: () => Promise<boolean>

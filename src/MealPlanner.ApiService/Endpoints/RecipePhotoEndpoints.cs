@@ -41,7 +41,7 @@ public static class RecipePhotoEndpoints
         app.MapGet(RecipePhoto.AddressOf("{token}"), async (string token, AppDbContext db, HttpResponse response, CancellationToken ct) =>
         {
             var jpeg = token.Length != RecipePhoto.TokenLength ? null
-                : await db.RecipePhotos.IgnoreQueryFilters().Where(p => p.Token == token).Select(p => p.Jpeg).FirstOrDefaultAsync(ct);
+                : await db.RecipePhotos.IgnoreQueryFilters().Where(p => p.Token == token && db.HouseholdsInUse.Any(h => h.Id == p.TenantId)).Select(p => p.Jpeg).FirstOrDefaultAsync(ct);
             if (jpeg is null) return Results.NotFound();
             response.Headers.CacheControl = "private, max-age=31536000, immutable";
             response.Headers["X-Content-Type-Options"] = "nosniff";

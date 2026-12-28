@@ -3,6 +3,9 @@ using System.Text.Json;
 using System.Threading.Channels;
 using MealPlanner.ApiService.Notifications;
 using MealPlanner.ApiService.Shopping;
+using MealPlanner.Domain.Auth;
+using MealPlanner.Domain.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 
 namespace MealPlanner.ApiService.Planning;
@@ -81,6 +84,9 @@ public sealed record GenerationJob(Guid TenantId, DateOnly WeekStart, string Ask
 {
     /// <summary>The request that asked for it, so the work that comes later is part of the same trace.</summary>
     public ActivityContext AskedBy { get; } = Activity.Current?.Context ?? default;
+
+    /// <summary>The entry in the log, when a master admin asked for it as somebody else. What the plan changes belongs to it.</summary>
+    public AuditEntry? Behind { get; init; }
 }
 
 /// <summary>Shows planning in Aspire's dashboard, from the request to the saved meals. See "Why was that slow?" in docs/user-guide/aspire-tour.md.</summary>
@@ -127,6 +133,9 @@ public sealed class GenerationWorker(
             {
                 await progress.ResetAsync(job.TenantId, "Getting started…", stoppingToken);
                 using var scope = scopeFactory.CreateScope();
+                scope.ServiceProvider.GetRequiredService<AuditContext>().Entry = job.Behind;
+                if (!await scope.ServiceProvider.GetRequiredService<AppDbContext>().HouseholdsInUse.AnyAsync(h => h.Id == job.TenantId, stoppingToken))
+                    throw new InvalidOperationException("The household was taken out of use before its turn came.");
                 var planner = scope.ServiceProvider.GetRequiredService<IDraftPlanner>();
                 if (job.RefinePlanId is { } planId)
                 {

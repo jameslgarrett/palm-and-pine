@@ -14,11 +14,14 @@ public sealed class PasswordLink
     public required string TokenHash { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
 
+    /// <summary>The master admin who made it, for the log. Null: somebody at the computer that runs the app.</summary>
+    public string? MadeByUserId { get; set; }
+
     /// <summary>
     /// Makes one, or answers with nothing when no account signs in with this email. Whoever calls this has to be allowed to open
     /// any account: the master admin in the app, or the person at the computer that runs it.
     /// </summary>
-    public static async Task<(string Token, string UserId, DateTimeOffset ExpiresAt)?> MakeAsync(AppIdentityDbContext db, string? email, CancellationToken ct = default)
+    public static async Task<(string Token, string UserId, DateTimeOffset ExpiresAt)?> MakeAsync(AppIdentityDbContext db, string? email, string? madeByUserId = null, CancellationToken ct = default)
     {
         var normalized = email?.Trim().ToUpperInvariant();   // as Identity keeps it
         if (string.IsNullOrEmpty(normalized)) return null;
@@ -26,7 +29,7 @@ public sealed class PasswordLink
 
         var (token, expiresAt) = (SecretToken.New(), DateTimeOffset.UtcNow + Lifetime);
         await db.PasswordLinks.Where(l => l.UserId == userId).ExecuteDeleteAsync(ct);   // the one before stops working
-        db.PasswordLinks.Add(new() { UserId = userId, TokenHash = SecretToken.Hash(token), ExpiresAt = expiresAt });
+        db.PasswordLinks.Add(new() { UserId = userId, TokenHash = SecretToken.Hash(token), ExpiresAt = expiresAt, MadeByUserId = madeByUserId });
         await db.SaveChangesAsync(ct);
         return (token, userId, expiresAt);
     }

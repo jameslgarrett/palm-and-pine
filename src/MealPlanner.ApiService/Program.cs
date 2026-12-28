@@ -3,6 +3,7 @@ using MealPlanner.ApiService.Analytics;
 using MealPlanner.ApiService.Backups;
 using MealPlanner.ApiService.Drinks;
 using MealPlanner.ApiService.Endpoints;
+using MealPlanner.ApiService.MasterAdmin;
 using MealPlanner.ApiService.Notifications;
 using MealPlanner.ApiService.Planning;
 using MealPlanner.ApiService.Scheduling;
@@ -33,9 +34,9 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 });
 
 // Identity: separate context + migrations-history table; same Postgres database.
-builder.Services.AddDbContext<AppIdentityDbContext>(o =>
+builder.Services.AddDbContext<AppIdentityDbContext>((services, o) =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("mealplannerdb"),
-        b => b.MigrationsHistoryTable("__EFMigrationsHistory_Identity")));
+        b => b.MigrationsHistoryTable("__EFMigrationsHistory_Identity")).AddInterceptors(services.GetRequiredService<AuditInterceptor>()));
 builder.EnrichNpgsqlDbContext<AppIdentityDbContext>();
 
 builder.Services.AddAuthorization();
@@ -51,6 +52,10 @@ if (!string.IsNullOrWhiteSpace(googleCfg["ClientId"]))
 var msCfg = builder.Configuration.GetSection("Authentication:Microsoft");
 if (!string.IsNullOrWhiteSpace(msCfg["ClientId"]))
     externalAuth.AddMicrosoftAccount(o => { o.ClientId = msCfg["ClientId"]!; o.ClientSecret = msCfg["ClientSecret"]!; });
+
+// What master admins do is written down. See MasterAdmin/AuditLog.cs.
+builder.Services.AddScoped<AuditLog>();
+builder.Services.AddScoped<HouseholdOfRequest>();
 
 // Background scheduler: advances meal-plan review windows (no AI).
 builder.Services.AddHostedService<PlanningScheduler>();
@@ -112,13 +117,15 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseAuthentication();
+app.UseSignedInAs();
 app.UseAuthorization();
 app.UseTenantResolution();
+app.UseSignedInAsLog();
 if (app.Configuration.CountsVisits()) app.UseRateLimiter();
 
 // Identity endpoints: /auth/register, /auth/login, /auth/refresh, etc.
 var authGroup = app.MapGroup("/auth");
-authGroup.MapIdentityApi<AppUser>().OnlyWithInvitation();
+authGroup.MapIdentityApi<AppUser>().OnlyWithInvitation().OnlyTheOwner("change how they sign in");
 
 // Which SSO providers are configured (drives the login screen's buttons).
 authGroup.MapGet("/providers", (IConfiguration cfg) =>
@@ -176,6 +183,11 @@ app.MapReminders();
 
 // Backups of everything, for the master admin.
 app.MapBackups();
+
+// Every household, for the master admin, who can also use the app as somebody else. The log has all of it.
+app.MapHouseholdAdmin();
+app.MapSignedInAs();
+app.MapAuditLog();
 
 // What people do in the app, to count it.
 if (app.Configuration.CountsVisits()) app.MapVisits();

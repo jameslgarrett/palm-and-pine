@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import { Outlet, useLocation, useMatches } from 'react-router'
 import { opened } from './analytics'
+import { SignedInAsBar } from './SignedInAsBar'
 import { useAuth } from './useAuth'
 
-/** Around every page, to count which ones are opened. It shows nothing itself. */
+/** Around every page, to count which ones are opened, and to say whose account it is when that is somebody else's. */
 export default function Visits() {
   const { authed } = useAuth()
   const { key } = useLocation()
@@ -12,7 +13,7 @@ export default function Visits() {
   const asksToSignIn = !authed && matches.some((m) => m.id === 'app')
   const page = asksToSignIn ? '/sign-in' : withoutIds(pathname, params)
   useEffect(() => opened(page, key), [page, key])
-  return <Outlet />
+  return <SignedInAsBar><Outlet /></SignedInAsBar>
 }
 
 /** `/cook/:id`, as in main.tsx: which recipe it was is nobody's business. */

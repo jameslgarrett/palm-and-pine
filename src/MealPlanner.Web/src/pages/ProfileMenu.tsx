@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { useAuth } from '../useAuth'
 import { Icon } from '../Icon'
 import { keptLists } from '../keptGroceries'
+import { SignOutButton } from '../SignOutButton'
 
 const row = 'flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-fill'
 
@@ -68,7 +69,7 @@ export default function ProfileMenu() {
                 </button>
               ))}
             </div>
-            <button type="button" onClick={auth.signOut} className={`${row} text-red`}>Sign Out</button>
+            <SignOutButton className={`${row} text-red`} />
           </div>
         </>
       )}

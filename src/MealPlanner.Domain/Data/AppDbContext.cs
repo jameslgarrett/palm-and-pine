@@ -56,6 +56,9 @@ public sealed class AppDbContext : DbContext
     public DbSet<UseUpItem> UseUpItems => Set<UseUpItem>();
     public DbSet<PlanRevision> PlanRevisions => Set<PlanRevision>();
 
+    /// <summary>The households that people can open. Look here before anything from outside opens one, such as a link or a key.</summary>
+    public IQueryable<Household> HouseholdsInUse => Households.Where(h => h.OutOfUseSince == null);
+
     /// <summary>The plan that counts for each week. Planning a week again keeps its earlier plans, which nobody sees any more.</summary>
     public IQueryable<MealPlan> CurrentPlans => MealPlans.AsNoTracking().Where(p => p.Status != PlanStatus.Archived
         && !MealPlans.Any(newer => newer.TenantId == p.TenantId && newer.WeekStart == p.WeekStart && newer.Status != PlanStatus.Archived && newer.CreatedAt > p.CreatedAt));
