@@ -27,6 +27,9 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
     private static readonly string[] ForWhoeverHasALink =
         ["/api/guest-link/open", "/api/guest-link/preferences", "/api/password-links/open", "/api/password-links/use"];
 
+    /// <summary>The kitchen appliances to choose from are the same for everybody. Changing the list is for a master admin.</summary>
+    private static readonly (string Method, string Path) TheSameForEverybody = ("get", "/api/appliances");
+
     /// <summary>A picture on a page can't send a sign-in, so a photo opens for whoever has its address, which can't be guessed.</summary>
     private const string OpenToWhoeverHasIt = "/api/photos/{token}";
 
@@ -360,7 +363,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
     private static object Member(string name) =>
         new { name, likes = Array.Empty<string>(), dislikes = Array.Empty<string>(), dietaryRestrictions = Array.Empty<string>() };
 
-    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string method, string path, object? body)
+    internal static async Task<HttpResponseMessage> SendAsync(HttpClient client, string method, string path, object? body)
     {
         using var request = new HttpRequestMessage(new(method), path);
         if (body is not null) request.Content = JsonContent.Create(body);
@@ -368,15 +371,16 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
     }
 
     /// <summary>Every method and address under /api, with made-up ids filled in.</summary>
-    private static async Task<List<(string Method, string Path)>> AddressesAsync(HttpClient client, bool ownAccountToo = false)
+    internal static async Task<List<(string Method, string Path)>> AddressesAsync(HttpClient client, bool ownAccountToo = false)
     {
         var description = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json", Ct);
         var addresses = (from path in description.GetProperty("paths").EnumerateObject()
                          where path.Name.StartsWith("/api/") && path.Name != OpenToWhoeverHasIt && (ownAccountToo || !OwnAccount.Contains(path.Name))
                          from method in path.Value.EnumerateObject()
+                         where ownAccountToo || (method.Name, path.Name) != TheSameForEverybody
                          select (method.Name.ToUpperInvariant(), path.Name
                              .Replace("{weekStart}", HouseholdData.Week).Replace("{date}", HouseholdData.Week)
-                             .Replace("{id}", $"{Guid.NewGuid()}").Replace("{entryId}", $"{Guid.NewGuid()}").Replace("{memberId}", $"{Guid.NewGuid()}")
+                             .Replace("{id}", $"{Guid.NewGuid()}").Replace("{household}", $"{Guid.NewGuid()}").Replace("{entryId}", $"{Guid.NewGuid()}").Replace("{memberId}", $"{Guid.NewGuid()}")
                              .Replace("{name}", "2026-12-25T120000Z_1a2b3c4d.zip"))).ToList();
         Assert.True(addresses.Count > 40, $"Only {addresses.Count} addresses found.");
         Assert.DoesNotContain(addresses, a => a.Item2.Contains('{'));

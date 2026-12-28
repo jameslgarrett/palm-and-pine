@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MealPlanner.ApiService.MasterAdmin;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +35,7 @@ public static class ClaudeKeyEndpoints
             await db.SaveChangesAsync(ct);
             response.Headers.CacheControl = "no-store";
             return Results.Ok(new { key, madeAt = saved.UpdatedAt, address = McpAddress(cfg) });
-        });
+        }).OnlyTheOwner("make a key for Claude Desktop");
 
         mine.MapDelete("", async (AppDbContext db, ClaimsPrincipal user, CancellationToken ct) =>
         {
@@ -44,7 +45,7 @@ public static class ClaudeKeyEndpoints
                 await db.SaveChangesAsync(ct);
             }
             return Results.NoContent();
-        });
+        }).OnlyTheOwner("turn off a key for Claude Desktop");
 
         return app;
     }

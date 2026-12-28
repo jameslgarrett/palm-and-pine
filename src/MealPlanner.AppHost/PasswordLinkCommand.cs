@@ -17,7 +17,7 @@ internal static class PasswordLinkCommand
             var connectionString = await database.Resource.GetConnectionStringAsync(context.CancellationToken)
                 ?? throw new InvalidOperationException("The database has no address yet.");
             await using var db = new AppIdentityDbContext(new DbContextOptionsBuilder<AppIdentityDbContext>().UseNpgsql(connectionString).Options);
-            return await PasswordLink.MakeAsync(db, context.Arguments.GetString("email"), context.CancellationToken) is { } made
+            return await PasswordLink.MakeAsync(db, context.Arguments.GetString("email"), ct: context.CancellationToken) is { } made
                 ? CommandResults.Success("Open this link within a day to choose a new password. It works once.",
                     $"http://localhost:{webPort}/new-password#{made.Token}", CommandResultFormat.Text, displayImmediately: true)
                 : CommandResults.Failure("Nobody signs in with this email address.");

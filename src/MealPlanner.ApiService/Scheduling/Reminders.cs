@@ -43,7 +43,7 @@ public sealed class Reminders(IServiceScopeFactory scopes, Notifier notifier, Ti
             """).ToListAsync(ct)).ToDictionary(l => l.Household, l => l.At);
 
         var people = await db.Members.IgnoreQueryFilters().AsNoTracking().Include(m => m.AwayDays)
-            .Where(m => m.IdentityUserId != null && (m.StartReminder != StartReminder.Off || m.ThawReminder || m.PlanReminderDay != null)).ToListAsync(ct);
+            .Where(m => m.IdentityUserId != null && db.HouseholdsInUse.Any(h => h.Id == m.TenantId) && (m.StartReminder != StartReminder.Off || m.ThawReminder || m.PlanReminderDay != null)).ToListAsync(ct);
         if (people.Count == 0) return;
 
         var kitchen = KitchenClock.Zone(settings[KitchenClock.Setting]);

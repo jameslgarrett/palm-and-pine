@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using MealPlanner.ApiService.MasterAdmin;
 using MealPlanner.ApiService.Notifications;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Web;
@@ -39,7 +40,7 @@ public static class NotificationEndpoints
             accounts.NotificationDevices.Add(device);
             await accounts.SaveChangesAsync(ct);
             return Results.Ok(new { device.Id });
-        });
+        }).OnlyTheOwner("turn on notifications");
 
         mine.MapGet("/devices/{id:guid}", async (AppIdentityDbContext accounts, ClaimsPrincipal user, Guid id, CancellationToken ct) =>
             await FindAsync(accounts, user, id, ct) is { } device ? Results.Ok(new { device.Id, device.AddedAt }) : Results.NotFound());
@@ -49,14 +50,14 @@ public static class NotificationEndpoints
             var userId = UserId(user);
             await accounts.NotificationDevices.Where(d => d.Id == id && d.UserId == userId).ExecuteDeleteAsync(ct);
             return Results.NoContent();
-        });
+        }).OnlyTheOwner("turn off notifications");
 
         mine.MapPost("/devices/{id:guid}/test", async (AppIdentityDbContext accounts, Notifier notifier, ClaimsPrincipal user, Guid id, CancellationToken ct) =>
         {
             if (await FindAsync(accounts, user, id, ct) is not { } device) return Results.NotFound();
             var problem = await notifier.SendAsync(await Notifier.KeyAsync(accounts, ct), device, Notice.Test, ct);
             return problem is null ? Results.NoContent() : Results.Problem(problem.Words, statusCode: StatusCodes.Status502BadGateway);
-        });
+        }).OnlyTheOwner("send a test to their phone");
 
         return app;
     }

@@ -82,7 +82,8 @@ Adding a family member doesn't give them a sign-in. Any member who has one can i
 3. They open it, which shows the page **You're Invited** (`/join`). There they create an account or sign in with the one they
    have, and tap **Join**.
 
-This is also the only way to get an account. Nobody can create one without an invitation that still works.
+This is also the only way to get an account. Nobody can create one without an invitation that still works. The first person in a new
+household gets theirs from a [master admin](#add-and-manage-households).
 
 <img src="images/invited.jpg" width="260" alt="The page behind the link, asking for an email and password for a new account"> <img src="images/join.jpg" width="260" alt="The question whether to join the household as Robin, with the buttons Join and Use Another Account">
 
@@ -97,7 +98,7 @@ Whether the link opens for someone who isn't at your home depends on [where it s
 
 **Remove** takes away someone's access at once, also with their [Claude Desktop key](claude-desktop.md#who-can-use-it). It
 deletes their preferences and favorites, and cancels the invitations they made. The last person who can sign in can't be
-removed, because then nobody could invite anyone.
+removed, because then nobody could invite anyone. Only a [master admin](#add-and-manage-households) can remove them.
 
 ### Where a link starts
 
@@ -235,7 +236,7 @@ The app sends no email, so a [master admin](#master-admin) helps:
 **Send the link only to the person it is for.** Whoever opens it can use their account. Whether it opens away from your home
 depends on [where it starts](#where-a-link-starts).
 
-**You are the master admin yourself?** On a [server](server.md#what-is-different-there), only another master admin can help. At
+**You are the master admin yourself?** On a [server](server.md#what-is-different-there), the app has no way to help you. At
 home, on the computer that runs the app, open the [dashboard](aspire-tour.md#the-dashboard) and choose **Reset a Password** in the
 **⋯** menu of `apiservice`. Type the email you sign in with, and open the link it gives you.
 
@@ -299,8 +300,81 @@ under **Household**, less the recipe's preparation and cooking time. A recipe th
 
 ## Master admin
 
-<img src="images/master-admin.jpg" width="260" alt="Master Admin with the appliance catalog and backups">
+<img src="images/master-admin.jpg" width="260" alt="Master Admin with the list of households and the log">
 
-Administrators also see **Master Admin** (`/admin`). It holds the list of appliances every household can choose from, a way to help
-someone who [forgot their password](#if-you-forgot-your-password), [backups](backups.md) of everything in the app, and clean-up for recipes without a picture. Recipes that someone added or edited in the app are kept. **Force Delete, Including
-Their Plans** also deletes the plans that use the removed recipes, and can't be undone.
+Administrators also see **Master Admin** (`/admin`) in the account menu. It has:
+
+- The [households](#add-and-manage-households) in this copy of the app, and the [log](#the-log).
+- The list of appliances every household can choose from.
+- **Forgotten Password**, to help someone who [can't sign in](#if-you-forgot-your-password).
+- [Backups](backups.md) of everything in the app.
+- Clean-up for recipes without a picture. Recipes that someone added or edited in the app are kept. **Force Delete, Including Their
+  Plans** also deletes the plans that use the removed recipes, and can't be undone.
+
+The first account is the only master admin. The app has no way to make a second one.
+
+### Add and manage households
+
+<img src="images/add-household.jpg" width="260" alt="Add a Household, with a name for the household and for the first person in it"> <img src="images/manage-household.jpg" width="260" alt="Manage Household for The Example Family: its name, Robin with the email they sign in with, and the button Sign In as Robin">
+
+1. Under **Households**, tap **Add Household**. Type its name and the name of the first person in it.
+2. Send the link to that person only. It works like any [invitation](#let-someone-sign-in): once, for 7 days, and it is shown only
+   now.
+3. When they have joined, they can invite the others themselves.
+
+The household starts without recipes. It sees nothing of the others, and they see nothing of it.
+
+Tap a household to open **Manage Household** (`/admin/households`). There you can:
+
+- Change its name with **Rename**.
+- Add a member, invite one to sign in, make a new link, or cancel an invitation.
+- Remove a member. Unlike a member of the household, you can also remove the last person who can sign in. Then invite somebody else.
+- Take it out of use.
+
+**Take Out of Use** closes a household without deleting anything. From then on nobody can open it. Its kitchen link, calendars,
+invitations and [Claude Desktop keys](claude-desktop.md#who-can-use-it) stop working, and it gets no reminders and no plans. Somebody
+who is in no other household reads **Out of Use** when they open the app. With **Put Back in Use** everything works again as before.
+
+There is no button that deletes a household for good.
+
+### Sign in as somebody
+
+<img src="images/sign-in-as.jpg" width="260" alt="Sign In as Robin? with what you can do as them, how long it lasts and what is logged"> <img src="images/signed-in-as.jpg" width="260" alt="Robin's week with a bar at the top: Signed In as robin@example.com, until when, and the button Back to My Account">
+
+When somebody needs help, you can use the app as they do. In **Manage Household**, tap **Sign In as** under their name, and confirm. You
+don't need their password, and they aren't told.
+
+- **You always see whose account it is.** The bar stays at the top of every page. **Back to My Account** takes you back.
+- **It ends by itself after an hour.** Then the page shows nothing more of theirs. What you saved until then is kept.
+- **It counts for this tab only.** Other tabs and your other devices stay in your own account.
+
+You see and change what they can, except for what is theirs alone. The app refuses these, and logs that you tried:
+
+- Changing their password, their email or another way to sign in.
+- Making or turning off a Claude Desktop key, or seeing the kitchen link.
+- Making links for guests or invitations, or joining a household. You can invite people from **Manage Household** instead.
+- Their notifications, and where [their profile](#a-guest-who-has-palm--pine-too) is used.
+- Placing an order.
+- Everything in **Master Admin**, so also signing in as a third person.
+
+Nobody can sign in as a master admin.
+
+### The log
+
+<img src="images/log.jpg" width="260" alt="The log: each entry says when, by whom, as whom, in which household and what was changed">
+
+**Open the Log** (`/admin/log`) shows what master admins did, the newest first:
+
+- When somebody signed in as another person, as whom, and when they went back.
+- Everything they changed meanwhile, and what was refused. **By** is the real person, and **As** is the account they used.
+- What they changed in **Master Admin**, such as households, members, links and backups.
+- Who joined a household with a master admin's link, and who chose a new password with one.
+
+**Show What Changed** has the values before and after. Passwords, keys, links and photos are never in it: it says only that they
+changed. Type a person, a household or a change in the search field to find it.
+
+Nobody can change or delete the log in the app, and the database refuses it too. A [restore](backups.md#restore-one) keeps it. Whoever
+runs the server has the database itself, and can get around that.
+
+It isn't a record of everybody: what people do in their own household, in their own account, isn't logged. What a master admin only
+looks at as somebody else isn't listed either, just that they were signed in as them.

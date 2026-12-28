@@ -16,7 +16,7 @@ partial class AppIdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226222116_PasswordLinks";
+    public override string LastMigrationId => "20261228205135_AuditLog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -106,6 +106,87 @@ partial class AppIdentityDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUsers");
             });
 
+        modelBuilder.Entity("MealPlanner.Domain.Auth.AuditChange", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("After")
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Before")
+                    .HasColumnType("jsonb");
+
+                b.Property<Guid>("EntryId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Name")
+                    .HasColumnType("text");
+
+                b.Property<string>("RowId")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Table")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EntryId");
+
+                b.ToTable("AuditChanges");
+            });
+
+        modelBuilder.Entity("MealPlanner.Domain.Auth.AuditEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Account")
+                    .HasColumnType("text");
+
+                b.Property<string>("AccountId")
+                    .HasColumnType("text");
+
+                b.Property<string>("Actor")
+                    .HasColumnType("text");
+
+                b.Property<string>("ActorId")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("FromBackup")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Household")
+                    .HasColumnType("text");
+
+                b.Property<Guid?>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("Refused")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset?>("SessionEndsAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("SessionId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("What")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SessionId");
+
+                b.ToTable("AuditEntries");
+            });
+
         modelBuilder.Entity("MealPlanner.Domain.Auth.NotificationDevice", b =>
             {
                 b.Property<Guid>("Id")
@@ -170,6 +251,9 @@ partial class AppIdentityDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("MadeByUserId")
+                    .HasColumnType("text");
 
                 b.Property<string>("TokenHash")
                     .IsRequired()
@@ -315,6 +399,15 @@ partial class AppIdentityDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUserTokens");
             });
 
+        modelBuilder.Entity("MealPlanner.Domain.Auth.AuditChange", b =>
+            {
+                b.HasOne("MealPlanner.Domain.Auth.AuditEntry", null)
+                    .WithMany("Changes")
+                    .HasForeignKey("EntryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("MealPlanner.Domain.Auth.NotificationDevice", b =>
             {
                 b.HasOne("MealPlanner.Domain.Auth.AppUser", null)
@@ -382,6 +475,11 @@ partial class AppIdentityDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("MealPlanner.Domain.Auth.AuditEntry", b =>
+            {
+                b.Navigation("Changes");
             });
 #pragma warning restore 612, 618
     }

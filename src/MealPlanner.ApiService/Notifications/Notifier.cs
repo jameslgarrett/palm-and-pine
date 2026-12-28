@@ -62,7 +62,7 @@ public sealed class Notifier(IServiceScopeFactory scopes, PublicWebReader web, I
         if (message.Household is { } household)
         {
             people = await db.Members.IgnoreQueryFilters()
-                .Where(m => m.TenantId == household && m.IdentityUserId != null && m.IdentityUserId != message.Except)
+                .Where(m => m.TenantId == household && m.IdentityUserId != null && m.IdentityUserId != message.Except && db.HouseholdsInUse.Any(h => h.Id == household))
                 .Where(m => message.Only == null || m.IdentityUserId == message.Only)
                 .Select(m => m.IdentityUserId!).Distinct().ToListAsync(ct);
             // Somebody with two households may have the other one open.

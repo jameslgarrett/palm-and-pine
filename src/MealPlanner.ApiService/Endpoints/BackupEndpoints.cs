@@ -1,7 +1,5 @@
-using System.Security.Claims;
 using MealPlanner.ApiService.Backups;
-using MealPlanner.Domain.Auth;
-using Microsoft.AspNetCore.Identity;
+using MealPlanner.ApiService.MasterAdmin;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MealPlanner.ApiService.Endpoints;
@@ -23,12 +21,8 @@ public static class BackupEndpoints
 
     public static IEndpointRouteBuilder MapBackups(this IEndpointRouteBuilder app)
     {
-        var backups = app.MapGroup("/api/backups").RequireAuthorization().AddEndpointFilter(async (context, next) =>
+        var backups = app.MapGroup("/api/backups").RequireMasterAdmin().AddEndpointFilter(async (context, next) =>
         {
-            var http = context.HttpContext;
-            var users = http.RequestServices.GetRequiredService<UserManager<AppUser>>();
-            var id = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (id is null || await users.FindByIdAsync(id) is not { IsAdmin: true }) return Results.Forbid();
             try { return await next(context); }
             catch (UnusableBackupException ex) { return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest); }
             catch (BackblazeException ex) { return Results.Problem(ex.Message, statusCode: StatusCodes.Status502BadGateway); }
@@ -40,19 +34,19 @@ public static class BackupEndpoints
         {
             var (file, contents) = await all.MakeAsync(ct);
             return Results.File(file, "application/zip", FileName(contents.MadeAt));
-        });
+        }).Logged("Downloaded a new backup of everything");
 
         backups.MapPost("/file/check", async (HttpRequest request, CancellationToken ct) =>
         {
             await using var file = await ReceiveAsync(request, ct);
             return Results.Ok(Summary(await DatabaseBackup.ReadContentsAsync(file, ct)));
-        }).WithMetadata(new RequestSizeLimitAttribute(LargestUpload));
+        }).NotLogged().WithMetadata(new RequestSizeLimitAttribute(LargestUpload));
 
         backups.MapPost("/file/restore", async (HttpRequest request, BackupService all, bool? saveFirst, CancellationToken ct) =>
         {
             await using var file = await ReceiveAsync(request, ct);
             return Results.Ok(Summary(await all.RestoreAsync(file, saveFirst ?? true, ct)));
-        }).WithMetadata(new RequestSizeLimitAttribute(LargestUpload));
+        }).Logged("Restored a backup from a file").WithMetadata(new RequestSizeLimitAttribute(LargestUpload));
 
         // ---- In Backblaze ----
 
@@ -73,17 +67,19 @@ public static class BackupEndpoints
             if (!store.IsSetUp) return Results.Problem("Backblaze is not set up.", statusCode: StatusCodes.Status409Conflict);
             var made = await all.SendAsync(ct);
             return Results.Ok(new BackupRow(made.Name, made.MadeAt, made.Bytes, true));
-        });
+        }).Logged("Made a backup in Backblaze");
 
         backups.MapGet("/{name}", (BackblazeStore store, string name, CancellationToken ct) =>
             WithStoredAsync(store, name, async file => Results.Ok(Summary(await DatabaseBackup.ReadContentsAsync(file, ct))), ct));
 
         backups.MapGet("/{name}/download", async (BackblazeStore store, string name, CancellationToken ct) =>
             await FetchAsync(store, name, ct) is { } file
-                ? Results.File(file, "application/zip", FileName(BackblazeStore.Read(name, 0)!.MadeAt)) : Results.NotFound());
+                ? Results.File(file, "application/zip", FileName(BackblazeStore.Read(name, 0)!.MadeAt)) : Results.NotFound())
+            .Logged("Downloaded a backup from Backblaze");
 
         backups.MapPost("/{name}/restore", (BackupService all, BackblazeStore store, string name, bool? saveFirst, CancellationToken ct) =>
-            WithStoredAsync(store, name, async file => Results.Ok(Summary(await all.RestoreAsync(file, saveFirst ?? true, ct))), ct));
+            WithStoredAsync(store, name, async file => Results.Ok(Summary(await all.RestoreAsync(file, saveFirst ?? true, ct))), ct))
+            .Logged("Restored a backup from Backblaze");
 
         return app;
     }

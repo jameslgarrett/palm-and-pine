@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { personal } from './signedInAs'
 
 /** A timer for one time in one step. It keeps when it ends, so it is right again after the phone slept or loaded the page anew. */
 export type Timer = { recipeId: string; recipe: string; step: number; minutes: number; ends: number }
@@ -8,7 +9,7 @@ const KEY = 'timers', FORGET_AFTER = 12 * 60 * 60_000
 
 function saved(): Timer[] {
   try {
-    return (JSON.parse(localStorage.getItem(KEY) ?? '[]') as Timer[]).filter((t) => t.ends > Date.now() - FORGET_AFTER)
+    return (JSON.parse(personal.getItem(KEY) ?? '[]') as Timer[]).filter((t) => t.ends > Date.now() - FORGET_AFTER)
   } catch { return [] }
 }
 
@@ -17,7 +18,7 @@ export const isSame = (a: Omit<Timer, 'ends' | 'recipe'>, b: Timer) => a.recipeI
 /** The timers on this device, for every recipe: the rice can be from another one than the chicken. */
 export function useTimers() {
   const [timers, setTimers] = useState(saved)
-  const keep = (next: Timer[]) => { localStorage.setItem(KEY, JSON.stringify(next)); setTimers(next) }
+  const keep = (next: Timer[]) => { personal.setItem(KEY, JSON.stringify(next)); setTimers(next) }
   return {
     timers,
     start(timer: Omit<Timer, 'ends'>) {

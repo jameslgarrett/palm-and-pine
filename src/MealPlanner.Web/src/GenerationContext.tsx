@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { did } from './analytics'
 import { api, getActiveTenant } from './api'
 import { GenerationPopup, PlanningFailed } from './GenerationPopup'
+import { personal } from './signedInAs'
 import { Spinner } from './Spinner'
 import { GenerationContext } from './useGeneration'
 
@@ -25,15 +26,15 @@ export function GenerationProvider({ children }: { children: ReactNode }) {
     setFailed(didFail)
     if (didFail) giveBackRef.current?.()
     else {
-      if (localStorage.getItem(NEW_WEEK)) did('week planned', 'claude')
-      localStorage.removeItem(WAITING)
+      if (personal.getItem(NEW_WEEK)) did('week planned', 'claude')
+      personal.removeItem(WAITING)
     }
-    localStorage.removeItem(NEW_WEEK)
+    personal.removeItem(NEW_WEEK)
     giveBackRef.current = null
   }
-  function closeFailed() { setFailed(false); localStorage.removeItem(WAITING) }
+  function closeFailed() { setFailed(false); personal.removeItem(WAITING) }
   function follow() {
-    localStorage.setItem(WAITING, getActiveTenant())
+    personal.setItem(WAITING, getActiveTenant())
     setFailed(false); setActive(true); setOpen(true); startPoll()
   }
   function startPoll() {
@@ -52,14 +53,14 @@ export function GenerationProvider({ children }: { children: ReactNode }) {
     api.generationStatus().then((s) => {
       if (cancelled) return
       if (s.generating) { setProgress(s.progress ?? []); follow() }
-      else if (localStorage.getItem(WAITING) === getActiveTenant()) end(s.failed)
+      else if (personal.getItem(WAITING) === getActiveTenant()) end(s.failed)
     }).catch(() => {})
     return () => { cancelled = true; stopPoll() }
   }, [])
 
   function begin(t: string, giveBack: () => void, newWeek = false) {
-    if (newWeek) localStorage.setItem(NEW_WEEK, 'true')
-    else localStorage.removeItem(NEW_WEEK)
+    if (newWeek) personal.setItem(NEW_WEEK, 'true')
+    else personal.removeItem(NEW_WEEK)
     giveBackRef.current = giveBack; setTitle(t); setProgress([]); follow()
   }
 

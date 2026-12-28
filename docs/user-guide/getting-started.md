@@ -52,7 +52,8 @@ top. The app follows your device's light or dark setting.
 <img src="images/account-menu.jpg" width="260" alt="The account menu with profile, household settings, admin and the list of households"> <img src="images/this-week-dark.jpg" width="260" alt="This Week in dark mode">
 
 Tap your initials for the account menu. If you belong to more than one household, **Switch Household** changes which one
-you see. Each household has its own recipes, plans and lists, and none of them can see another's.
+you see. Each household has its own recipes, plans and lists, and none of them can see another's. A [master
+admin](household.md#sign-in-as-somebody) can help in any of them, and what they do there is logged.
 
 <img src="images/no-household.jpg" width="260" alt="A new account that is told it is not in a household, with the buttons Check Again and Sign Out">
 

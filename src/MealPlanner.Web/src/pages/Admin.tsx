@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { api, type ApplianceItem } from '../api'
 import { Backups } from '../Backups'
+import { Households } from '../Households'
 import { Icon } from '../Icon'
+import { MasterAdminPage } from '../MasterAdminPage'
 import { PasswordLinks } from '../PasswordLinks'
 import { isUnreachable } from '../offline'
-import { Group, Page, Placeholder } from '../ui'
+import { Group } from '../ui'
 import { useAnswer } from '../useAnswer'
-import { useAuth } from '../useAuth'
 
-// Master-admin area — platform-wide catalogs, role-gated (not the per-household settings page).
+// Master-admin area — every household and platform-wide catalogs, role-gated (not the per-household settings page).
 export default function Admin() {
-  const { email, isAdmin, loadFailed } = useAuth()
+  return <MasterAdminPage title="Master Admin" subtitle="Settings for every household. Only administrators see this." top><Areas /></MasterAdminPage>
+}
+
+function Areas() {
   const [catalog, show] = useAnswer<ApplianceItem[] | null>(null)
   const [newApp, setNewApp] = useState('')
   const [err, setErr] = useState('')
@@ -18,12 +23,8 @@ export default function Admin() {
   const loadCatalog = useCallback(() => show(api.appliances()), [show])
 
   useEffect(() => {
-    if (isAdmin) loadCatalog().catch(() => setErr('Could not load the appliances. Reload this page to try again.'))
-  }, [isAdmin, loadCatalog])
-
-  // The email is there once the account has loaded. When that fails, the page says so above this, with a button to try again.
-  if (!email) return <Placeholder title="Master Admin">{loadFailed ? '' : 'Loading…'}</Placeholder>
-  if (!isAdmin) return <Placeholder title="Master Admin">You don’t have access to this area.</Placeholder>
+    loadCatalog().catch(() => setErr('Could not load the appliances. Reload this page to try again.'))
+  }, [loadCatalog])
 
   async function purgeImageless(force: boolean) {
     const msg = force
@@ -51,7 +52,17 @@ export default function Admin() {
   }
 
   return (
-    <Page title="Master Admin" subtitle="Settings for every household. Only administrators see this.">
+    <>
+      <Households />
+
+      <Group title="Log" footer="Who did what in Master Admin, and everything a master admin changed while signed in as somebody else.">
+        <Link to="/admin/log" className="flex min-h-13 items-center gap-3 px-4 py-2">
+          <Icon name="list" className="size-6 text-tint" />
+          <span className="flex-1">Open the Log</span>
+          <Icon name="right" className="size-4 text-secondary" />
+        </Link>
+      </Group>
+
       <Group title="Appliance Catalog" footer="The appliances every household can choose from in its settings.">
         <div className="flex flex-wrap gap-2 p-4">
           {catalog?.map((a) => (
@@ -77,6 +88,6 @@ export default function Admin() {
         <button type="button" onClick={() => purgeImageless(false)} className="block min-h-12 w-full px-4 text-left text-red">Delete Unused Recipes Without Images</button>
         <button type="button" onClick={() => purgeImageless(true)} className="block min-h-12 w-full px-4 text-left text-red">Force Delete, Including Their Plans</button>
       </Group>
-    </Page>
+    </>
   )
 }

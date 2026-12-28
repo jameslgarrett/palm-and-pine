@@ -24,6 +24,17 @@ public static class MemberEndpoints
         return uid is null ? null : await db.Members.FirstOrDefaultAsync(m => m.IdentityUserId == uid);
     }
 
+    /// <summary>Removes somebody from the household that the request is about, with the invitations they made.</summary>
+    internal static async Task<IResult> RemoveAsync(AppDbContext db, Guid id, CancellationToken ct)
+    {
+        if (await db.Members.FindAsync([id], ct) is not { } member) return Results.NotFound();
+        if (member.IdentityUserId is { } account)
+            db.Invitations.RemoveRange(await db.Invitations.Where(i => i.CreatedByUserId == account).ToListAsync(ct));
+        db.Members.Remove(member);
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
+    }
+
     public static IEndpointRouteBuilder MapMembers(this IEndpointRouteBuilder app)
     {
         var api = app.MapGroup("/api").RequireHousehold();
@@ -70,20 +81,12 @@ public static class MemberEndpoints
             return Results.Ok();
         });
 
-        api.MapDelete("/members/{id:guid}", async (AppDbContext db, Guid id) =>
+        api.MapDelete("/members/{id:guid}", async (AppDbContext db, Guid id, CancellationToken ct) =>
         {
-            var m = await db.Members.FindAsync(id);
-            if (m is null) return Results.NotFound();
-            if (m.IdentityUserId is { } account)
-            {
-                // Only a member can invite, so without this nobody could ever get in again.
-                if (!await db.Members.AnyAsync(other => other.Id != id && other.IdentityUserId != null))
-                    return Results.Problem("This is the only person who can sign in to the household.", statusCode: StatusCodes.Status409Conflict);
-                db.Invitations.RemoveRange(await db.Invitations.Where(i => i.CreatedByUserId == account).ToListAsync());
-            }
-            db.Members.Remove(m);
-            await db.SaveChangesAsync();
-            return Results.NoContent();
+            // Only a member can invite, so without this nobody could get in again without a master admin.
+            if (await db.Members.AnyAsync(m => m.Id == id && m.IdentityUserId != null, ct) && !await db.Members.AnyAsync(other => other.Id != id && other.IdentityUserId != null, ct))
+                return Results.Problem("This is the only person who can sign in to the household.", statusCode: StatusCodes.Status409Conflict);
+            return await RemoveAsync(db, id, ct);
         });
 
         api.MapPost("/members/{id:guid}/away", async (AppDbContext db, ITenantContext tenant, Guid id, AwayDto dto) =>

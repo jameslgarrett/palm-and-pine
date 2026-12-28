@@ -50,7 +50,7 @@ public sealed class NotifierTests(EmptyDatabase postgres) : IClassFixture<EmptyD
         Assert.False(await TellAsync());
     }
 
-    private static NotificationDevice Device(string user, string address)
+    internal static NotificationDevice Device(string user, string address)
     {
         using var keys = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
         var point = keys.ExportParameters(includePrivateParameters: false).Q;

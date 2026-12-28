@@ -13,6 +13,7 @@ public sealed class AppIdentityDbContext(DbContextOptions<AppIdentityDbContext> 
     public DbSet<NotificationDevice> NotificationDevices => Set<NotificationDevice>();
     public DbSet<NotificationKey> NotificationKeys => Set<NotificationKey>();
     public DbSet<PasswordLink> PasswordLinks => Set<PasswordLink>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -23,5 +24,20 @@ public sealed class AppIdentityDbContext(DbContextOptions<AppIdentityDbContext> 
         builder.Entity<PasswordLink>().HasKey(l => l.UserId);
         builder.Entity<PasswordLink>().HasIndex(l => l.TokenHash).IsUnique();
         builder.Entity<PasswordLink>().HasOne<AppUser>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+
+        // The log refers to nothing outside itself: what it says must stay when an account or a household is gone.
+        builder.Entity<AuditEntry>(e =>
+        {
+            e.Property(a => a.Id).ValueGeneratedNever();
+            e.HasIndex(a => a.SessionId);
+            e.HasMany(a => a.Changes).WithOne().HasForeignKey(c => c.EntryId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<AuditChange>(e =>
+        {
+            e.ToTable("AuditChanges");
+            e.Property(c => c.Id).ValueGeneratedNever();
+            e.Property(c => c.Before).HasColumnType("jsonb");
+            e.Property(c => c.After).HasColumnType("jsonb");
+        });
     }
 }

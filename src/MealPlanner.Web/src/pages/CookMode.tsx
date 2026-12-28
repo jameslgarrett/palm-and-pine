@@ -10,6 +10,7 @@ import { isSame, useTimers } from '../cookingTimers'
 import { PrintActions } from '../PrintActions'
 import { CookedDays } from '../CookedDays'
 import { CookOnHomeView } from '../CookOnHomeView'
+import { somebodyElse } from '../signedInAs'
 import { NotForAtThisMeal } from '../NotFor'
 import { ToDrink } from '../ToDrink'
 import { Icon } from '../Icon'
@@ -213,7 +214,7 @@ export default function CookMode() {
         )}
         <ToDrink recipeId={r.id} recipeName={r.name} mealId={mealId} />
         <CookedDays recipeId={r.id} />
-        <CookOnHomeView recipeId={r.id} name={r.name} />
+        {!somebodyElse && <CookOnHomeView recipeId={r.id} name={r.name} />}   {/* it shows the kitchen link */}
       </div>
       {paper}
     </div>

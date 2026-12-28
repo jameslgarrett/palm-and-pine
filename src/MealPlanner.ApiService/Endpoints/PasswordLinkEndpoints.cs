@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MealPlanner.ApiService.MasterAdmin;
 using MealPlanner.Domain.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -21,24 +22,32 @@ public static class PasswordLinkEndpoints
     {
         var log = app.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(PasswordLinkEndpoints));
 
-        app.MapPost("/api/password-links", async (AppIdentityDbContext db, UserManager<AppUser> users, HttpContext ctx, IHostEnvironment env, IConfiguration config, MakeDto dto, CancellationToken ct) =>
+        app.MapPost("/api/password-links", async (AppIdentityDbContext db, ClaimsPrincipal user, IHostEnvironment env, IConfiguration config, MakeDto dto, CancellationToken ct) =>
         {
-            if (await users.GetUserAsync(ctx.User) is not { IsAdmin: true } admin) return Results.Forbid();
-            if (await PasswordLink.MakeAsync(db, dto.Email, ct) is not { } made)
+            var admin = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
+            if (await PasswordLink.MakeAsync(db, dto.Email, admin, ct) is not { } made)
                 return Results.Problem("Nobody signs in with this email address.", statusCode: StatusCodes.Status404NotFound);
-            log.LogInformation("Master admin {AdminId} made a link to choose a new password for account {UserId}", admin.Id, made.UserId);
+            log.LogInformation("Master admin {AdminId} made a link to choose a new password for account {UserId}", admin, made.UserId);
             return Results.Ok(new { token = made.Token, expiresAt = made.ExpiresAt, lanHost = SecretLinks.LanHost(env), remoteAddress = SecretLinks.RemoteAddress(config) });
-        }).RequireAuthorization();
+        }).RequireMasterAdmin().Logged("Made a link to choose a new password");
 
         // For the person who has the link. They can't sign in, so the link is all they need.
-        var link = app.MapGroup("/api/password-links").AllowAnonymous();
+        var link = app.MapGroup("/api/password-links").AllowAnonymous().OnlyTheOwner("choose a new password with a link");
 
         link.MapPost("/open", async (AppIdentityDbContext db, OpenDto dto, CancellationToken ct) =>
             await FindAsync(db, dto.Token, ct) is var (_, user) ? Results.Ok(new { email = user.UserName }) : NoLongerWorks());
 
-        link.MapPost("/use", async (AppIdentityDbContext db, UserManager<AppUser> users, UseDto dto, CancellationToken ct) =>
+        link.MapPost("/use", async (AppIdentityDbContext db, UserManager<AppUser> users, AuditLog audit, UseDto dto, CancellationToken ct) =>
         {
             if (await FindAsync(db, dto.Token, ct) is not var (used, user)) return NoLongerWorks();
+
+            // Whoever makes a link could also use it themself. So the log says that it was used, and who had made it.
+            var maker = used.MadeByUserId is { } id ? await db.Users.Where(u => u.Id == id).Select(u => u.Email).FirstOrDefaultAsync(ct) : null;
+            audit.WriteIfAnythingChanges(new()
+            {
+                AccountId = user.Id, Account = user.Email,
+                What = $"Chose a new password with a link {(maker is null ? "that was made where the app runs" : $"from {maker}")}",
+            });
 
             // Saved together with the new password, and with nothing when that is refused. Of two people who use the link at the
             // same moment, the second one finds it gone.

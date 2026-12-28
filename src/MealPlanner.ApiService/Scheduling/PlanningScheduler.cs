@@ -33,7 +33,8 @@ public sealed class PlanningScheduler(IServiceScopeFactory scopeFactory, ILogger
         var toFinalize = await db.MealPlans.IgnoreQueryFilters()
             .Where(p => p.Status == PlanStatus.InReview
                         && p.ReviewClosesAt != null
-                        && p.ReviewClosesAt <= now)
+                        && p.ReviewClosesAt <= now
+                        && db.HouseholdsInUse.Any(h => h.Id == p.TenantId))
             .ToListAsync(ct);
 
         foreach (var p in toFinalize)

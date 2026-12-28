@@ -4,6 +4,7 @@
 
 import { forgetVisitor } from './analytics'
 import { forgetDevice } from './notificationDevice'
+import { leaveTo, somebodyElse } from './signedInAs'
 
 /** What the server answers to a sign-in and to a renewal. */
 export type Tokens = { accessToken: string; refreshToken: string; expiresIn: number }
@@ -45,6 +46,7 @@ export function endSignIn() {
   // The refresh token goes first, so that a tab that is renewing right now sees that it must not save.
   for (const key of ['refreshToken', 'tokenExpires', 'token', 'timers', 'groceryLists', 'unsentGroceries']) localStorage.removeItem(key)
   signInEvents.dispatchEvent(new Event('ended'))
+  if (somebodyElse) leaveTo('/')   // being signed in as them was part of it
 }
 
 let renewal: Promise<boolean> | undefined

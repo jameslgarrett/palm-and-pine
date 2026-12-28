@@ -2,6 +2,8 @@
 // functions, and none of them knows which program draws the funnels. What may be sent is in Tracked.cs, and the API refuses the rest.
 // Never put anything in here that says who somebody is or what they eat.
 
+import { somebodyElse } from './signedInAs'
+
 /** What people do. The words after it are the only ones that can be said about it. */
 type Did = {
   'signed up': []
@@ -48,7 +50,7 @@ export function did<What extends keyof Did>(what: What, ...[detail]: Did[What]) 
 }
 
 function send(what: { event?: string; detail?: string; campaign?: Campaign }) {
-  if (!countsVisits || isLeftOut()) return
+  if (!countsVisits || isLeftOut() || somebodyElse) return   // a master admin who helps somebody isn't that person using the app
   // Nobody waits for it, and nobody has to know when it fails. `keepalive`: it still arrives when the page is closed right after.
   fetch('/api/events', {
     method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visitor: visitor(), page, ...what }),

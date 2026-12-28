@@ -28,10 +28,11 @@ public sealed class ClaudeKeyAuthentication(IOptionsMonitor<AuthenticationScheme
         // No household is known yet, so the filter that keeps households apart has to be off for this one query.
         var hash = ClaudeKey.Hash(header[Prefix.Length..].Trim());
         var key = await db.ClaudeKeys.IgnoreQueryFilters().AsNoTracking()
-            .Where(k => k.KeyHash == hash && k.Member!.TenantId == k.TenantId && k.Member.IdentityUserId == k.IdentityUserId)
+            .Where(k => k.KeyHash == hash && k.Member!.TenantId == k.TenantId && k.Member.IdentityUserId == k.IdentityUserId
+                && db.HouseholdsInUse.Any(h => h.Id == k.TenantId))
             .Select(k => new { k.TenantId, k.IdentityUserId })
             .FirstOrDefaultAsync(Context.RequestAborted);
-        if (key is null) return AuthenticateResult.Fail("This key was replaced or turned off, or never existed.");
+        if (key is null) return AuthenticateResult.Fail("This key was replaced or turned off, its household is out of use, or it never existed.");
 
         tenant.SetTenant(key.TenantId);
         var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, key.IdentityUserId)], SchemeName);
