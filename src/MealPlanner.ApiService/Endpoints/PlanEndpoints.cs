@@ -24,7 +24,7 @@ public static class PlanEndpoints
     public sealed record ManualEntryDto(string Date, string Slot, Guid RecipeId, bool IsEasyNight);
 
     /// <summary>Claude does one thing at a time for a household. Whoever comes second has to know that nobody will do what they asked for.</summary>
-    private static IResult Busy() => Results.Problem("Claude is already planning for this household.", statusCode: StatusCodes.Status409Conflict);
+    internal static IResult Busy() => Results.Problem("Claude is already planning for this household.", statusCode: StatusCodes.Status409Conflict);
 
     private static DateOnly NextMonday()
     {

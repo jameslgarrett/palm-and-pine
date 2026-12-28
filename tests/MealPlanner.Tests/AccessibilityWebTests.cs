@@ -40,6 +40,7 @@ public sealed partial class AccessibilityWebTests(MealPlannerApp app)
             ("groceries", "/groceries", member, "Groceries", "Add a Last-Minute Item"),
             ("order", "/order", member, "Order", "Walmart"),
             ("pick", "/pick", member, "Pick Your Week", "Private Stew"),
+            ("own-plan", "/own-plan", member, "Enter Your Own Plan", "Read My Plan"),
             ("settings", "/settings", member, "Household", "Private Aunt"),
             ("guests", "/guests", member, "Guests", "Private Guest"),
             ("bar", "/bar", member, "Home Bar", "Private Reserve Bourbon"),

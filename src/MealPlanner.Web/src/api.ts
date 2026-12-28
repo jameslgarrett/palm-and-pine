@@ -235,6 +235,24 @@ type MealThatUses = { id: string; date: string; slot: string; recipeId: string; 
 export type UseUpItem = { id: string; name: string; amount?: string | null; useBy?: string | null; meal?: MealThatUses | null; tooLate?: MealThatUses | null }
 /** `meals`: the dinners it is known by. */
 export type EarlierWeek = { id: string; weekStart: string; meals: string[] }
+/** Where a meal of somebody's own plan gets its recipe. `Choose`: from nowhere yet. */
+export type MealSource = 'Choose' | 'Saved' | 'Link' | 'Web' | 'Pasted' | 'Leftovers'
+export type SavedRecipe = { id: string; name: string; photoUrl?: string | null; imageUrl?: string | null; sourceUrl?: string | null }
+/** `newRecipe` and `leftoverOf` are places in `recipes` and in `meals`. `link` is the one they gave, when its page could not be read. */
+export type PreviewMeal = {
+  date: string; slot: string; wrote: string; source: MealSource
+  recipeId: string | null; newRecipe: number | null; leftoverOf: number | null; link: string | null; note: string | null
+}
+/** What somebody wrote about a week they planned themselves. Without `preview`, nobody has read it yet. */
+export type OwnPlan = {
+  id: string; text: string; saved: SavedRecipe[]
+  preview: { meals: PreviewMeal[]; recipes: RecipeInput[]; diningOut: string[]; groceriesBought: boolean; notes: string[] } | null
+}
+/** That week as they agreed to it. */
+export type OwnWeek = {
+  replaces: string | null; groceriesBought: boolean; diningOut: string[]; recipes: RecipeInput[]
+  meals: { date: string; slot: string; recipeId?: string; newRecipe?: number; leftoverOf?: number }[]
+}
 export type PlanRevision = { feedback: string; summary: string; createdAt: string }
 export type Profile = {
   lowCarb: boolean; includeLunch: boolean; includeBreakfast: boolean
@@ -356,6 +374,15 @@ export const api = {
   earlierWeeks: (before: string) => http<EarlierWeek[]>(`/plans/earlier?before=${before}`),
   repeatWeek: (planId: string, weekStart: string) =>
     http<{ planId: string }>(`/plans/${planId}/repeat`, { method: 'POST', body: JSON.stringify({ weekStart }) }),
+  ownPlan: (week: string) => http<OwnPlan | undefined>(`/own-plans/${week}`),
+  // Both say why not.
+  readOwnPlan: async (week: string, text: string) => {
+    const res = await send(`/api/own-plans/${week}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
+    if (!res.ok) await explained(res)
+  },
+  saveOwnPlan: async (week: string, agreed: OwnWeek) => explained<{ planId: string }>(await send(`/api/own-plans/${week}/save`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(agreed) })),
+  forgetOwnPlan: (week: string) => http(`/own-plans/${week}`, { method: 'DELETE' }),
   recipe: (id: string) => http<Recipe>(`/recipes/${id}`),
   importRecipe: (url: string) => http<RecipeImport>('/recipes/import', { method: 'POST', body: JSON.stringify({ url }) }),
   addRecipe: (r: RecipeInput) => http<{ id: string }>('/recipes', { method: 'POST', body: JSON.stringify(r) }),

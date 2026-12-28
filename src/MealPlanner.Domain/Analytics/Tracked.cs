@@ -9,7 +9,7 @@ public static class Tracked
     /// <summary>The pages of the app as they are in main.tsx: with <c>:id</c> instead of which recipe or plan it was.</summary>
     public static readonly IReadOnlyList<string> Pages =
     [
-        SignIn, "/", "/recipes", "/recipes/new", "/recipes/edit/:id", "/cook/:id", "/review", "/groceries", "/order", "/pick", "/settings",
+        SignIn, "/", "/recipes", "/recipes/new", "/recipes/edit/:id", "/cook/:id", "/review", "/groceries", "/order", "/pick", "/own-plan", "/settings",
         "/guests", "/bar", "/stores", "/regular-items", "/spending", "/admin", "/me", "/join", "/new-password", "/guest",
         "/print/plan/:id", "/print/grocery/:id", "/print/recipe/:id",
     ];

@@ -89,7 +89,8 @@ public static class RecipeEditingEndpoints
             .Select(r => new SavedRecipe(r.Id, r.Name)).FirstOrDefault();
     }
 
-    private static void Fill(AppDbContext db, Recipe recipe, RecipeInput input)
+    /// <summary>Puts what somebody agreed to in a recipe, which is the household's own from then on.</summary>
+    internal static void Fill(AppDbContext db, Recipe recipe, RecipeInput input)
     {
         recipe.Origin = RecipeOrigin.Custom;
         recipe.Name = input.Name!.Trim();

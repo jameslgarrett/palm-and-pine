@@ -32,6 +32,52 @@ JSON
   echo; exit 0 ;;
 esac
 case "$2" in *"Take your time"*) sleep 5 ;; esac
+# A plan that somebody wrote themselves is sorted line by line. The first word is the day. After it, "leftovers", "eating out" and a link
+# are what they say, "… recipe:" starts a pasted one, "… from the web" is the lemon chicken of the tests' own recipe pages, and part of
+# the name of a saved recipe is that recipe. It understands nothing else. "Answer: {…}" is a meal exactly as it should answer it,
+# right or wrong, and "Opened: https://…" a page that claude reports to have opened.
+case "$2" in *"Sort a plan that a household wrote"*)
+  printf '%s\n' "$2" | awk -v site="$RecipePages__TestSite" '
+    function text(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return "\"" s "\"" }
+    function add(list, item) { return list == "" ? item : list "," item }
+    function finish() {
+      if (title != "") meal = meal ",\"recipe\":{\"name\":" text(title) ",\"ingredients\":[" ingredients "],\"steps\":[" steps "]}"
+      if (meal != "") meals = add(meals, "{" meal "}")
+      meal = title = ingredients = steps = ""
+    }
+    /^The days of that week: / { n = split($0, word, /[ :,()]+/); for (i = 1; i < n; i++) if (word[i] ~ /^[0-9][0-9][0-9][0-9]-/) day[tolower(substr(word[i + 1], 1, 3))] = word[i] }
+    /^Their saved recipes:/ { listing = 1; next }
+    /^The links in their plan:/ { listing = 0 }
+    listing && /^- / { saved[++recipes] = substr($0, 3) }
+    /^<\/plan>/ { inside = 0 }
+    inside && NF { line[++lines] = $0 }
+    /^<plan>/ { inside = 1 }
+    END {
+      for (l = 1; l <= lines; l++) {
+        said = line[l]
+        if (said ~ /^Opened: /) { printf "{\"type\":\"user\",\"tool_use_result\":{\"code\":200,\"url\":%s}}\n", text(substr(said, 9)); continue }
+        if (said ~ /^Answer: /) { finish(); meals = add(meals, substr(said, 9)); continue }
+        if (title != "" && said ~ /^- /) { ingredients = add(ingredients, text(substr(said, 3))); continue }
+        if (title != "" && said ~ /^[0-9]+\. /) { sub(/^[0-9]+\. /, "", said); steps = add(steps, text(said)); continue }
+        date = day[tolower(substr(said, 1, 3))]
+        if (date == "") { if (tolower(said) ~ /groceries/) bought = 1; else left = add(left, text(said)); continue }
+        finish()
+        sub(/^[^ ]+ /, "", said); slot = "Dinner"
+        if (said ~ /^lunch /) { slot = "Lunch"; sub(/^lunch /, "", said) }
+        if (said ~ /eating out/) { out = add(out, text(date)); continue }
+        kind = "Unclear"; more = ",\"note\":\"This could be many things.\""
+        for (r = 1; r <= recipes; r++) if (index(tolower(saved[r]), tolower(said))) { kind = "Saved"; more = ",\"savedName\":" text(saved[r]) }
+        if (said ~ /^leftovers/) { kind = "Leftovers"; more = "" }
+        else if (match(said, /https?:[^ ]*/)) { kind = "Link"; more = ",\"url\":" text(substr(said, RSTART, RLENGTH)) }
+        else if (said ~ / from the web$/) { kind = "Web"; more = ",\"url\":\"http://" site "/lemon-chicken\"" }
+        else if (said ~ / recipe:$/) { kind = "Pasted"; more = ""; title = said; sub(/ recipe:$/, "", title) }
+        meal = "\"date\":" text(date) ",\"slot\":" text(slot) ",\"wrote\":" text(said) ",\"kind\":" text(kind) more
+      }
+      finish()
+      printf "{\"type\":\"result\",\"structured_output\":{\"meals\":[%s],\"diningOut\":[%s],\"groceriesBought\":%s,\"leftOut\":[%s]}}\n", meals, out, bought ? "true" : "false", left
+    }'
+  exit 0 ;;
+esac
 day=$(printf '%s\n' "$2" | sed -n 's/.*Week starts \([0-9-]*\).*/\1/p' | head -n 1)
 page=$(printf '%s\n' "$2" | sed -n 's/^IMPORTANT one-off instructions.*Use \(http[^ ]*\).*/\1/p' | head -n 1)
 dinner='"name":"Stand-In Stew"'

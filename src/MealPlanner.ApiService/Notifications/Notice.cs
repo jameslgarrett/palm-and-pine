@@ -22,6 +22,12 @@ public sealed record Notice(string Title, string Body, string Page, string Topic
     public static Notice NotPlanned(DateOnly week) =>
         new($"The week of {Day(week)} could not be planned", "Nothing was changed. Open the app to try again.", "/", $"week-{week:yyyy-MM-dd}");
 
+    public static Notice OwnPlanRead(DateOnly week) =>
+        new($"Check your plan for the week of {Day(week)}", "See what was understood. Nothing changes until you save it.", $"/own-plan?week={week:yyyy-MM-dd}", $"week-{week:yyyy-MM-dd}");
+
+    public static Notice OwnPlanNotRead(DateOnly week) =>
+        new($"Your plan for the week of {Day(week)} could not be read", "Nothing was changed. Open the app to try again.", $"/own-plan?week={week:yyyy-MM-dd}", $"week-{week:yyyy-MM-dd}");
+
     public static Notice ReadyToReview(DateOnly week) =>
         new($"Review the week of {Day(week)}", "See what’s for dinner, and swap what you don’t like.", "/review", $"week-{week:yyyy-MM-dd}");
 

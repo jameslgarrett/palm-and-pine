@@ -433,12 +433,17 @@ public sealed class ApiTests(MealPlannerApp app)
 
     internal static async Task<JsonElement> WhenPlannedAsync(HttpClient client, DateOnly weekStart)
     {
+        await WhenClaudeIsDoneAsync(client);
+        return await client.GetFromJsonAsync<JsonElement>($"/api/plans/week/{weekStart:yyyy-MM-dd}", Ct);
+    }
+
+    internal static async Task WhenClaudeIsDoneAsync(HttpClient client)
+    {
         for (var tries = 0; tries < 60; tries++)
         {
             if (!(await client.GetFromJsonAsync<JsonElement>("/api/plans/generation-status", Ct)).GetProperty("generating").GetBoolean()) break;
             await Task.Delay(500, Ct);
         }
-        return await client.GetFromJsonAsync<JsonElement>($"/api/plans/week/{weekStart:yyyy-MM-dd}", Ct);
     }
 
     /// <summary>Every line of a plan's grocery list, by name.</summary>

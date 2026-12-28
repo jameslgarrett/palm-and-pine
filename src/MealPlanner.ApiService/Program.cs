@@ -60,6 +60,10 @@ builder.Services.AddHostedService<PlanningScheduler>();
 builder.Services.AddClaudeMealWriter(builder.Configuration);
 // Who suggests the drinks for a dish: the same `claude` command. Another AI is another ISommelier, chosen here and nowhere else.
 builder.Services.AddClaudeSommelier();
+// Who reads a week that somebody planned themselves: the same `claude` command. Another AI is another IPlanReader, chosen here and nowhere else.
+builder.Services.AddClaudePlanReader();
+builder.Services.AddSingleton<OwnPlans>();
+builder.Services.AddScoped<OwnPlanReading>();
 builder.Services.AddScoped<MealPlanner.ApiService.Planning.IDraftPlanner,
     MealPlanner.ApiService.Planning.WeekPlanner>();
 builder.Services.AddSingleton<MealPlanner.ApiService.Planning.RecipeImageEnricher>();
@@ -160,6 +164,7 @@ app.MapDrinks();
 
 // Adding, editing and deleting recipes.
 app.MapRepeatWeek();
+app.MapOwnPlans();
 app.MapPlannedMeals();
 app.MapFoodWarnings();
 app.MapUseUp();
