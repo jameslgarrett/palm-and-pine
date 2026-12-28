@@ -154,6 +154,39 @@ public sealed class AccountWebTests(MealPlannerApp app)
     }
 
     [Fact]
+    public async Task The_sign_in_page_says_to_wait_after_too_many_wrong_passwords()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var email = await app.RegisterMemberAsync("demo");
+        var address = MealPlannerApp.PretendAddress();
+        using var guesser = app.CreateApiClient(address);
+        for (var guess = 0; guess < 9; guess++)
+            await guesser.PostAsJsonAsync("/auth/login", new { email = $"guess-{guess}@example.com", password = "Not!TheRight1" }, Ct);
+        var page = await Browser.NewPageAsync(browser, app.WebUrl);
+        // This browser comes from this computer, as those of all tests do. Its sign-ins go straight to the API, from that other address.
+        await page.RouteAsync("**/auth/login", async route => await route.FulfillAsync(new()
+        {
+            Response = await route.FetchAsync(new()
+            {
+                Url = new Uri(guesser.BaseAddress!, "/auth/login").ToString(),
+                Headers = new Dictionary<string, string>(route.Request.Headers) { ["x-forwarded-for"] = address },
+            }),
+        }));
+
+        await page.GotoAsync("/");
+        await page.GetByLabel("Email").FillAsync(email);
+        await page.GetByLabel("Password").FillAsync("Not!TheRight1");
+        await SignInButton(page).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Invalid email or password.");
+        await Browser.SaveStepAsync(page, "too-many-1-the-last-guess");
+        await page.GetByLabel("Password").FillAsync(MealPlannerApp.NewAccountPassword);
+        await SignInButton(page).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Too many wrong passwords from your network. Wait five minutes, then try again.");
+        await Browser.SaveStepAsync(page, "too-many-2-wait");
+    }
+
+    [Fact]
     public async Task Changing_the_password_keeps_this_device_signed_in()
     {
         const string newPassword = "Changed!Pass456";
@@ -177,7 +210,7 @@ public sealed class AccountWebTests(MealPlannerApp app)
         await Assertions.Expect(page.GetByText("The current password is not right.")).ToBeVisibleAsync();
         await Browser.SaveWholePageAsync(page, "password-1-wrong-current");
         await FillAsync(MealPlannerApp.NewAccountPassword, "short", "short");
-        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("The new password still needs at least 6 characters, a capital letter, a number and a symbol.");
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("The new password still needs at least 8 characters, a capital letter, a number and a symbol.");
         await FillAsync(MealPlannerApp.NewAccountPassword, newPassword, newPassword);
         await Assertions.Expect(page.GetByText("Password changed.")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByLabel("Current Password")).ToHaveValueAsync("");
@@ -237,7 +270,7 @@ public sealed class AccountWebTests(MealPlannerApp app)
         }
         await FillAsync(newPassword, "Something!Else7");
         await Assertions.Expect(phone.GetByRole(AriaRole.Alert)).ToHaveTextAsync("The two passwords are not the same.");
-        await FillAsync("Short!", "Short!");
+        await FillAsync("Numberless!", "Numberless!");
         await Assertions.Expect(phone.GetByRole(AriaRole.Alert)).ToHaveTextAsync("The new password still needs a number.");
         await Browser.SaveStepAsync(phone, "forgot-3-new-password");
         await FillAsync(newPassword, newPassword);
@@ -504,7 +537,7 @@ public sealed class AccountWebTests(MealPlannerApp app)
         await Browser.SaveStepAsync(phone, "invite-2-opened");
         var email = $"robin-{Guid.NewGuid().ToString("N")[..6]}@example.com";
         await phone.GetByLabel("Email").FillAsync(email);
-        await phone.GetByLabel("Password").FillAsync("simple");
+        await phone.GetByLabel("Password").FillAsync("toosimple");
         await phone.GetByRole(AriaRole.Button, new() { Name = "Create Account" }).ClickAsync();
         await Assertions.Expect(phone.GetByRole(AriaRole.Alert)).ToHaveTextAsync("The new password still needs a capital letter, a number and a symbol.");
         await Browser.SaveStepAsync(phone, "invite-3-weak-password");

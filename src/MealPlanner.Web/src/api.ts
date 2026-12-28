@@ -107,6 +107,7 @@ export async function login(email: string, password: string): Promise<void> {
     throw new Error('unreachable') // network/proxy error — not a credential problem
   }
   if (res.status === 400 || res.status === 401) throw new Error('invalid')
+  if (res.status === 429) throw new Error('too many')
   if (!res.ok) throw new Error('unreachable')
   startSignIn(email, await res.json())
 }
