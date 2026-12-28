@@ -3,12 +3,13 @@ import { api, type RecipeFilters, type RecipeSummary } from './api'
 import { useAnswer } from './useAnswer'
 
 /**
- * The recipes that fit a search, and the proteins to choose from. `found` is missing until there is an answer. When none comes,
+ * The recipes that fit a search, and the proteins and tags to choose from. `found` is missing until there is an answer. When none comes,
  * `unreachable` says so, because then nobody knows whether a recipe fits. `tries` counts how often `again` was asked for.
  */
 export function useRecipeSearch(search: RecipeFilters) {
   const [answer, setAnswer] = useState<{ found?: RecipeSummary[]; unreachable?: boolean }>({})
   const [proteins, setProteins] = useState<string[]>([])
+  const [tags, setTags] = useState<string[]>([])
   const [tries, setTries] = useState(0)
   const wanted = JSON.stringify(search)
 
@@ -19,11 +20,14 @@ export function useRecipeSearch(search: RecipeFilters) {
     }, 200)
     return () => { ignore = true; clearTimeout(t) }
   }, [wanted, tries])
-  useEffect(() => { api.recipeProteins().then(setProteins).catch(() => {}) }, [tries])
+  useEffect(() => {
+    api.recipeProteins().then(setProteins).catch(() => {})
+    api.recipeTags().then(setTags).catch(() => {})
+  }, [tries])
 
   /** Recipes that are on screen stay there until the new answer comes. */
   const again = useCallback(() => { setAnswer((a) => (a.unreachable ? {} : a)); setTries((n) => n + 1) }, [])
-  return { ...answer, proteins, tries, again }
+  return { ...answer, proteins, tags, tries, again }
 }
 
 const NONE: ReadonlySet<string> = new Set()

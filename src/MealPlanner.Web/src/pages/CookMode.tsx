@@ -198,7 +198,9 @@ export default function CookMode() {
         {r.notes && <Group title="Notes"><p className="px-4 py-3 whitespace-pre-line">{r.notes}</p></Group>}
         {r.tags.length > 0 && (
           <ul aria-label="Tags" className="flex flex-wrap gap-2">
-            {r.tags.map((t) => <li key={t} className="rounded-full bg-fill px-3 py-1 text-footnote font-medium">{t}</li>)}
+            {r.tags.map((t) => (
+              <li key={t}><Link to={`/recipes?tag=${encodeURIComponent(t)}`} aria-label={`Recipes with the tag ${t}`} className="btn bg-fill px-4 text-footnote font-medium">{t}</Link></li>
+            ))}
           </ul>
         )}
         {r.sourceUrl && (

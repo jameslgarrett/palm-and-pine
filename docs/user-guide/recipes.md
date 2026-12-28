@@ -5,7 +5,7 @@
 <img src="images/recipes.jpg" width="260" alt="Recipes with search, filters and a heart on each recipe">
 
 **Recipes** (`/recipes`) holds the recipes you added and every recipe Claude has found for your household, including ones it
-looked at but didn't plan. Filter by protein, total time (preparation plus cooking), your favorites, or the
+looked at but didn't plan. Filter by protein, total time (preparation plus cooking), [tag](#tags), your favorites, or the
 days you cooked it (**Date Cooked**). Sort by name, quickest, fewest carbs, recently
 cooked or most cooked. **Fewest Carbs** is there once a recipe [says how many it has](#nutrition-per-serving).
 
@@ -18,7 +18,7 @@ Recipes with the word in their name come first. A soup with chicken broth isn't 
 **Use Up First** shows the recipes that use the food you [want to use up](planning.md#use-up-whats-left), and which food that is.
 The ones that use the most of it come first. The button is there while that list has something on it.
 
-Both also work where you [pick a week](planning.md#start-a-week) yourself, add a meal or swap one.
+The search, **Use Up First** and the tags also work where you [pick a week](planning.md#start-a-week) yourself, add a meal or swap one.
 
 Each recipe says how often you [cooked it](#what-you-cooked), and when you last did.
 
@@ -29,6 +29,16 @@ Tap the heart to make a recipe your favorite. Each person has their own, and the
 If recipes are missing their cooking times, or the app hasn't looked for their nutrition yet, **Fill In Missing Details** looks for
 both on the recipes' own web pages.
 A recipe with its whole time saved as preparation gets both times, if its page says how long each takes.
+
+### Tags
+
+<img src="images/recipes-tag.jpg" width="260" alt="Recipes with the tag easy: the filter All Tags now says easy, and only the recipes with that tag are there">
+
+Tags are your own labels, such as "kid-friendly" or "freezer". Type them when you [change a recipe](#change-or-delete-a-recipe), with commas
+between them. [Claude Desktop](claude-desktop.md) can add some too when it saves a recipe. **All Tags** lists every tag in your recipes. It is
+there once a recipe has one.
+
+Capital letters make no difference: "Kid-Friendly" and "kid-friendly" are the same tag. On a recipe, tap a tag to see all the others with it.
 
 ## Add a recipe
 
@@ -101,7 +111,7 @@ picture from the web page, if there was one. [Claude](claude-desktop.md#a-photo-
 Open the recipe and tap the pencil at the top (`/recipes/edit`). The change shows wherever the recipe is used, in past weeks
 too. The [grocery lists](groceries.md) change with it, except for weeks that are over.
 
-**Notes** are for what the page didn't say, and tags are your own labels. Both are shown below the ingredients.
+**Notes** are for what the page didn't say, and [tags](#tags) are your own labels. Both are shown below the ingredients.
 
 **Delete Recipe** is at the bottom of the form. It asks first, and it can't be undone. If plans use the recipe, the question
 lists those meals, and **Delete Recipe and 2 Meals** takes them off the plans as well. **Keep Recipe** changes nothing. To

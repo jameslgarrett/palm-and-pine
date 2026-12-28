@@ -480,6 +480,54 @@ public sealed class PlanningWebTests(MealPlannerApp app)
     }
 
     [Fact]
+    public async Task Recipes_are_found_by_their_tags()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var alex = await app.SignInAsync(seeded.Email, seeded.Password);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await Browser.LaunchAsync(playwright);
+        var page = await Browser.SignInAsync(browser, app, seeded.Email, seeded.Password);
+        ILocator tag = page.GetByLabel("Tag", new() { Exact = true }), chili = page.GetByRole(AriaRole.Link, new() { NameRegex = new("Seeded Bean Chili") });
+        await page.GotoAsync("/recipes");
+        await Assertions.Expect(chili).ToBeVisibleAsync();
+        await Assertions.Expect(tag).ToHaveCountAsync(0);   // no recipe has a tag
+
+        var soup = await RecipeEditingTests.AddAsync(alex, new("Taco Soup") { Tags = ["Kid-Friendly", "freezer"], Steps = [new("Cook it.")] });
+        await RecipeEditingTests.AddAsync(alex, new("Pancakes") { Tags = ["kid-friendly"], Steps = [new("Cook it.")] });
+        await RecipeEditingTests.AddAsync(alex, new("Toast") { Tags = ["kid-friendly"], Steps = [new("Cook it.")] });
+
+        // From a recipe to the others with its tag, although they write it in another way.
+        await page.GotoAsync($"/cook/{soup}");
+        var link = page.GetByRole(AriaRole.Link, new() { Name = "Recipes with the tag Kid-Friendly" });
+        await link.ScrollIntoViewIfNeededAsync();
+        await Browser.SaveStepAsync(page, "tags-1-on-a-recipe");
+        await link.ClickAsync();
+        await Assertions.Expect(page.GetByText("3 recipes")).ToBeVisibleAsync();
+        await Assertions.Expect(tag).ToHaveValueAsync("kid-friendly");
+        await Assertions.Expect(chili).ToHaveCountAsync(0);
+        await Browser.SaveStepAsync(page, "tags-2-found");
+        await tag.SelectOptionAsync("freezer");
+        await Assertions.Expect(page.GetByText("1 recipe", new() { Exact = true })).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Clear", Exact = true }).ClickAsync();
+        await Assertions.Expect(chili).ToBeVisibleAsync();
+        await Assertions.Expect(tag).ToHaveValueAsync("");
+
+        // The same when a week is picked by hand, and when a meal is swapped.
+        await page.GotoAsync($"/pick?week={seeded.WeekStart.AddDays(7):yyyy-MM-dd}");
+        await tag.SelectOptionAsync("freezer");
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Taco Soup") })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Pancakes") })).ToHaveCountAsync(0);
+        await Browser.SaveStepAsync(page, "tags-3-pick");
+        await page.GotoAsync("/review");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Swap") }).First.ClickAsync();
+        var sheet = page.GetByRole(AriaRole.Dialog);
+        await sheet.GetByLabel("Tag", new() { Exact = true }).SelectOptionAsync("freezer");
+        await Assertions.Expect(sheet.GetByRole(AriaRole.Button, new() { NameRegex = new("^Taco Soup") })).ToBeVisibleAsync();
+        await Assertions.Expect(sheet.GetByRole(AriaRole.Button, new() { NameRegex = new("^Pancakes") })).ToHaveCountAsync(0);
+        await Browser.SaveStepAsync(page, "tags-4-swap");
+    }
+
+    [Fact]
     public async Task Food_that_could_not_be_saved_stays_in_the_box()
     {
         var seeded = await app.SeedAsync(Scenario.PlannedWeek);
