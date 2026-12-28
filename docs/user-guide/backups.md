@@ -31,6 +31,8 @@ the ones from that day too.
   nothing until you tap **Replace Without Saving**. Without Backblaze, it offers to download what is there now.
 - **It works or it changes nothing.** The app first builds a second database from the backup, and only swaps it in when all of it
   is right. A file that is damaged or isn't a backup is refused.
+- **The [log](household.md#the-log) isn't undone.** It keeps what master admins did since the backup, and gets an entry for the restore.
+  Entries that were only in the file are added, and say that they came from it.
 - **Older backups work.** They are brought up to date on the way. A backup from a newer version of the app is refused: update the
   app first.
 
