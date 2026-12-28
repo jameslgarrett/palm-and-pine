@@ -66,6 +66,28 @@ public sealed class SignedInAsTests(MealPlannerApp app)
         Assert.Contains(Changes(asked), c => c.GetProperty("table").GetString() == "Recipes");
     }
 
+    [Fact]
+    public async Task A_week_that_is_replaced_for_them_is_in_the_log_too()
+    {
+        var seeded = await app.SeedAsync(Scenario.PlannedWeek);
+        using var admin = await app.SignInAsync();
+        using var asAlex = await StartAsync(admin, seeded.Email);
+
+        var own = await OwnPlanTests.ReadAsync(asAlex, seeded.WeekStart, """
+            Fri Bean Stew recipe:
+            - 2 cups dried beans
+            1. Simmer the beans.
+            We already have the groceries.
+            """);
+        await OwnPlanTests.SaveAsync(asAlex, seeded.WeekStart, OwnPlanTests.Agreed(own, seeded.PlanId));
+
+        var log = await LogAsync(admin, seeded.Email);
+        Assert.Empty(Changes(Assert.Single(log, e => What(e) == "POST /api/own-plans/{weekStart}")));   // reading it changes nothing yet
+        var saved = Changes(Assert.Single(log, e => What(e) == "POST /api/own-plans/{weekStart}/save"));
+        Assert.Equal("Bean Stew", Assert.Single(saved, c => c.GetProperty("table").GetString() == "Recipes").GetProperty("name").GetString());
+        foreach (var table in new[] { "MealPlans", "MealPlanEntries", "ShoppingLists" }) Assert.Contains(saved, c => c.GetProperty("table").GetString() == table);
+    }
+
     [Theory]
     [InlineData("it was ended")]
     [InlineData("its hour is over")]

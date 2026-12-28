@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using MealPlanner.ApiService.Planning;
+using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Data;
 using MealPlanner.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,7 @@ public static class OwnPlanEndpoints
         var own = app.MapGroup("/api/own-plans/{weekStart}").RequireHousehold();
 
         // Has the text read in the background, with the same progress and the same lock as planning.
-        own.MapPost("", async (OwnPlans plans, GenerationQueue queue, GenerationStatus status, ITenantContext tenant, ClaimsPrincipal user, DateOnly weekStart, Written written, CancellationToken ct) =>
+        own.MapPost("", async (OwnPlans plans, GenerationQueue queue, GenerationStatus status, ITenantContext tenant, AuditContext audit, ClaimsPrincipal user, DateOnly weekStart, Written written, CancellationToken ct) =>
         {
             if (weekStart.DayOfWeek != DayOfWeek.Monday) return Problem("A week starts on a Monday.");
             if (written.Text?.Trim() is not { Length: > 0 } text) return Problem("Write down what you planned.");
@@ -30,7 +31,7 @@ public static class OwnPlanEndpoints
             await status.SetAsync(household, weekStart.ToString("yyyy-MM-dd"), ct);
             var plan = new OwnPlan(Guid.NewGuid(), text);
             await plans.SaveAsync(household, weekStart, plan, ct);
-            await queue.EnqueueAsync(new GenerationJob(household, weekStart, user.FindFirstValue(ClaimTypes.NameIdentifier)!, null, OwnPlanId: plan.Id), ct);
+            await queue.EnqueueAsync(new GenerationJob(household, weekStart, user.FindFirstValue(ClaimTypes.NameIdentifier)!, null, OwnPlanId: plan.Id) { Behind = audit.Entry }, ct);
             return Results.Accepted();
         });
 

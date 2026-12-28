@@ -359,7 +359,7 @@ public sealed class OwnPlanTests(MealPlannerApp app)
     }
 
     /// <summary>What the page sends when they agree without a correction.</summary>
-    private static object Agreed(JsonElement own, Guid? replaces)
+    internal static object Agreed(JsonElement own, Guid? replaces)
     {
         var preview = own.GetProperty("preview");
         return new
@@ -372,7 +372,7 @@ public sealed class OwnPlanTests(MealPlannerApp app)
         };
     }
 
-    private static async Task<Guid> SaveAsync(HttpClient who, DateOnly week, object agreed)
+    internal static async Task<Guid> SaveAsync(HttpClient who, DateOnly week, object agreed)
     {
         var answer = await who.PostAsJsonAsync($"{Address(week)}/save", agreed, Ct);
         Assert.True(answer.IsSuccessStatusCode, await answer.Content.ReadAsStringAsync(Ct));
