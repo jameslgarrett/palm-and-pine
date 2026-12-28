@@ -211,9 +211,17 @@ than one household, they are for the one you have open.
 If other households use your profile because you [come there for dinner](#a-guest-who-has-palm--pine-too), **Dinner Guest At** lists
 them. Tap **Stop** next to one, and it no longer sees what you like, dislike and can't eat, or what you drink.
 
-To change your password, fill in your current one and the new one twice, and tap **Change Password**. You stay signed in on this
+To change your password, fill in your current one and the new one twice, and tap **Change Password**. A new one needs at least 8
+characters, with a capital letter, a small letter, a number and a symbol. You stay signed in on this
 device. Your other devices are signed out within an hour, and a [shortcut](../apple-shortcut.md) that signs in with the old
 password needs the new one. A [Claude Desktop key](claude-desktop.md#who-can-use-it) keeps working until you turn it off.
+
+### After too many wrong passwords
+
+After five wrong passwords in a row, nobody can sign in to that account for five minutes. The page then says "Invalid email or
+password", also for the right one. After ten from one network within five minutes, whichever accounts they were for, it says "Too many
+wrong passwords from your network". Wait five minutes, then try again. Right passwords don't count, so any number of people can sign
+in from the same Wi-Fi. A device that is signed in stays signed in.
 
 ### If you forgot your password
 

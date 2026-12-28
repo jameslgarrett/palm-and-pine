@@ -10,6 +10,7 @@ using MealPlanner.ApiService.Scheduling;
 using MealPlanner.Domain.Auth;
 using MealPlanner.Domain.Tenancy;
 using MealPlanner.ServiceDefaults;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -40,8 +41,16 @@ builder.Services.AddDbContext<AppIdentityDbContext>((services, o) =>
 builder.EnrichNpgsqlDbContext<AppIdentityDbContext>();
 
 builder.Services.AddAuthorization();
-builder.Services.AddIdentityApiEndpoints<AppUser>()
+// Whoever changes the rules for a password also changes them in passwords.ts, which tells people about them.
+builder.Services.AddIdentityApiEndpoints<AppUser>(o => o.Password.RequiredLength = 8)
     .AddEntityFrameworkStores<AppIdentityDbContext>();
+
+// Wrong passwords are counted for the address they come from. Every request comes from the program in front of the API, which says
+// whom it is for. On a server Aspire has the API believe that (ASPNETCORE_FORWARDEDHEADERS_ENABLED). At home it is the web app's
+// server, and ASP.NET Core only believes programs on this computer.
+builder.Services.AddSingleton<WrongPasswords>();
+if (builder.Environment.IsDevelopment())
+    builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = ForwardedHeaders.XForwardedFor);
 
 // External SSO — registered only when credentials are configured (see docs/sso.md).
 // Apple additionally needs AspNet.Security.OAuth.Apple + a .p8 key (documented in docs/sso.md).
@@ -115,6 +124,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+if (app.Environment.IsDevelopment()) app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseSignedInAs();
@@ -125,7 +135,9 @@ if (app.Configuration.CountsVisits()) app.UseRateLimiter();
 
 // Identity endpoints: /auth/register, /auth/login, /auth/refresh, etc.
 var authGroup = app.MapGroup("/auth");
-authGroup.MapIdentityApi<AppUser>().OnlyWithInvitation().OnlyTheOwner("change how they sign in");
+var identity = authGroup.MapIdentityApi<AppUser>();
+identity.OnlyWithInvitation().OnlyTheOwner("change how they sign in");
+identity.LimitWrongPasswords();
 
 // Which SSO providers are configured (drives the login screen's buttons).
 authGroup.MapGet("/providers", (IConfiguration cfg) =>

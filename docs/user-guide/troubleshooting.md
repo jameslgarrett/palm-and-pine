@@ -21,6 +21,7 @@
 | What you see | What to do |
 | --- | --- |
 | "Invalid email or password" on a new copy | Sign in as `admin@home.local` with the [password from the dashboard](getting-started.md#sign-in). It works until you change the email or password in the app |
+| "Too many wrong passwords from your network" | Wait five minutes. Until then the right one doesn't work there either. [Why](household.md#after-too-many-wrong-passwords), and what to do if you [forgot yours](household.md#if-you-forgot-your-password) |
 | "Could not reach the server" when signing in | Check that `apiservice` is healthy in the dashboard, then reload the page |
 | "Couldn't Load Your Account" | You are still signed in. The connection dropped, or the server was restarting. Tap **Try Again** |
 | A page says "No Connection" | Nothing is lost: the app couldn't ask what there is. Tap **Try Again**. If it stays, check that the computer that runs the app is on, and that this phone can reach it |

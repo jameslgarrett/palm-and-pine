@@ -48,6 +48,9 @@ sudo docker exec -it palm-and-pine-app claude
 Follow what it says, then leave with `/exit`. The sign-in stays in a Docker volume and survives updates. The app never sees it, and it
 is in no backup. Without it everything works except planning and drink suggestions.
 
+Claude reads web pages while it plans, so it gets none of the app's settings, such as the database's password. A list in
+[ClaudeCli.cs](../../src/MealPlanner.ApiService/Planning/ClaudeCli.cs) says what it does get.
+
 ## Bring your plans along
 
 1. At home, [download a backup](backups.md#download-one).
@@ -76,13 +79,16 @@ can be published. `aspire publish` then writes the Compose file and the list of 
 aspire publish --apphost src/MealPlanner.AppHost --output-path tmp/server
 ```
 
-Three things are different from what `aspire run` starts:
+Four things are different from what `aspire run` starts:
 
 - **The web app has no server of its own.** `PublishWithContainerFiles` builds the pages and puts them into the image of `apiservice`,
   which hands them out next to its API ([BuiltWebApp.cs](../../src/MealPlanner.ApiService/BuiltWebApp.cs)).
 - **The `claude` command comes along.** `ClaudeCommand` is a resource that is only there to be copied from, in the same way
   ([ClaudeCommand.cs](../../src/MealPlanner.AppHost/ClaudeCommand.cs)). Its version is fixed there. The command isn't ours to pass on, so
   don't put the finished image in a public registry.
+- **The API knows where a request really comes from.** Everything reaches it through Caddy, so everybody would seem to be at one
+  address, and [ten wrong passwords](household.md#after-too-many-wrong-passwords) by one person would keep everyone out. Caddy says whom a
+  request is for. For a .NET project that is published, Aspire sets `ASPNETCORE_FORWARDEDHEADERS_ENABLED`, and then the API believes it.
 - **Each service gets a limit, a check and a restart** through `PublishAsDockerComposeService`. A server often runs other apps too, and
   one of them mustn't take all the memory. The volume of `postgres` has a fixed name there: at home the name depends on the folder of the
   checkout, and an update from another folder would have started with an empty database.

@@ -28,7 +28,7 @@ public sealed class PasswordTests(MealPlannerApp app)
 
     [Theory]
     [InlineData("Not!TheRight1", New, "PasswordMismatch")]
-    [InlineData(Old, "short", "PasswordTooShort")]
+    [InlineData(Old, "Short!7", "PasswordTooShort")]   // one too few, and nothing else is wrong with it
     public async Task A_refused_change_says_why_and_keeps_the_password(string current, string next, string reason)
     {
         var email = await app.RegisterAsync();
@@ -40,6 +40,41 @@ public sealed class PasswordTests(MealPlannerApp app)
         Assert.True((await answer.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors").TryGetProperty(reason, out _));
         using var visitor = app.CreateApiClient();
         Assert.Equal(HttpStatusCode.OK, (await SignInAsync(visitor, email, Old)).StatusCode);
+    }
+
+    /// <summary>Five wrong passwords close one account. Somebody who tries one password on every account never gets that far.</summary>
+    [Fact]
+    public async Task Guessing_on_many_accounts_is_soon_over_for_that_address_only()
+    {
+        var email = await app.RegisterAsync();
+        var address = MealPlannerApp.PretendAddress();
+        using var guesser = app.CreateApiClient(address);
+
+        // All at the same moment, because then none of them has been found wrong yet when the last one comes in.
+        var guesses = await Task.WhenAll(Enumerable.Range(0, 30).Select(n => SignInAsync(guesser, $"guess-{n}@example.com", "Not!TheRight1")));
+
+        Assert.Equal(10, guesses.Count(g => g.StatusCode == HttpStatusCode.Unauthorized));
+        var refused = guesses.Where(g => g.StatusCode == HttpStatusCode.TooManyRequests).ToList();
+        Assert.Equal(20, refused.Count);
+        Assert.All(refused, r => Assert.InRange(r.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 1, 300));
+        foreach (var sameAddress in new[] { "/auth/login", "/auth/login/", "/AUTH/Login", "/auth/logi%6e" })
+            Assert.Equal(HttpStatusCode.TooManyRequests, (await guesser.PostAsJsonAsync(sameAddress, new { email, password = Old }, Ct)).StatusCode);
+
+        using var visitor = app.CreateApiClient();
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(visitor, email, Old)).StatusCode);
+        // The web app's server says where somebody really comes from, so nobody gets another address by naming one. Here that is
+        // this computer, which has not guessed too often.
+        using var web = new HttpClient { BaseAddress = new(app.WebUrl) };
+        web.DefaultRequestHeaders.Add("X-Forwarded-For", address);
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(web, email, Old)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_whole_party_can_sign_in_from_one_address()
+    {
+        var email = await app.RegisterAsync();
+        using var visitor = app.CreateApiClient();
+        for (var person = 0; person < 15; person++) Assert.Equal(HttpStatusCode.OK, (await SignInAsync(visitor, email, Old)).StatusCode);
     }
 
     [Fact]

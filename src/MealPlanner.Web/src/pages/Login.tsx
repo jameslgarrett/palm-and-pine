@@ -69,8 +69,9 @@ export function SignInForm({ invitation }: { invitation?: string }) {
       await login(email, password)
       await auth.refresh()
     } catch (e) {
-      setError(e instanceof Error && e.message === 'invalid'
-        ? 'Invalid email or password.'
+      const why = e instanceof Error ? e.message : ''
+      setError(why === 'invalid' ? 'Invalid email or password.'
+        : why === 'too many' ? 'Too many wrong passwords from your network. Wait five minutes, then try again.'
         : 'Could not reach the server. Make sure the app is running and reload this page.')
     } finally {
       setBusy(false)

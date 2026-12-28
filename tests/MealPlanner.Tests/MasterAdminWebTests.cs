@@ -143,7 +143,7 @@ public sealed class MasterAdminWebTests(MealPlannerApp app)
         await page.GotoAsync("/admin/log");
         await page.GetByRole(AriaRole.Searchbox).FillAsync(seeded.Email);
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Went back to their own account" })).ToBeVisibleAsync();
-        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Tried to invite someone to sign in" })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Tried to invite someone to sign in" })).ToHaveCountAsync(1);   // until the search answers, other tests' are here too
         var added = page.GetByRole(AriaRole.Listitem).Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Added member “Robin”", Level = 2 }) });
         await Expect(added.GetByText(own.Email)).ToBeVisibleAsync();
         await Expect(added.GetByText(seeded.Email)).ToBeVisibleAsync();
