@@ -33,11 +33,11 @@ JSON
 esac
 case "$2" in *"Take your time"*) sleep 5 ;; esac
 # A plan that somebody wrote themselves is sorted line by line. The first word is the day. After it, "leftovers", "eating out" and a link
-# are what they say, "… recipe:" starts a pasted one, "… from the web" is the lemon chicken of the tests' own recipe pages, and part of
-# the name of a saved recipe is that recipe. It understands nothing else. "Answer: {…}" is a meal exactly as it should answer it,
+# are what they say, "… recipe:" starts a pasted one, "… from the web (127.0.0.1:1234)" is the lemon chicken of the tests' own recipe
+# pages there, and part of the name of a saved recipe is that recipe. It understands nothing else. "Answer: {…}" is a meal exactly as it should answer it,
 # right or wrong, and "Opened: https://…" a page that claude reports to have opened.
 case "$2" in *"Sort a plan that a household wrote"*)
-  printf '%s\n' "$2" | awk -v site="$RecipePages__TestSite" '
+  printf '%s\n' "$2" | awk '
     function text(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return "\"" s "\"" }
     function add(list, item) { return list == "" ? item : list "," item }
     function finish() {
@@ -69,7 +69,7 @@ case "$2" in *"Sort a plan that a household wrote"*)
         for (r = 1; r <= recipes; r++) if (index(tolower(saved[r]), tolower(said))) { kind = "Saved"; more = ",\"savedName\":" text(saved[r]) }
         if (said ~ /^leftovers/) { kind = "Leftovers"; more = "" }
         else if (match(said, /https?:[^ ]*/)) { kind = "Link"; more = ",\"url\":" text(substr(said, RSTART, RLENGTH)) }
-        else if (said ~ / from the web$/) { kind = "Web"; more = ",\"url\":\"http://" site "/lemon-chicken\"" }
+        else if (match(said, / from the web \([0-9.:]+\)$/)) { kind = "Web"; more = ",\"url\":\"http://" substr(said, RSTART + 15, RLENGTH - 16) "/lemon-chicken\"" }
         else if (said ~ / recipe:$/) { kind = "Pasted"; more = ""; title = said; sub(/ recipe:$/, "", title) }
         meal = "\"date\":" text(date) ",\"slot\":" text(slot) ",\"wrote\":" text(said) ",\"kind\":" text(kind) more
       }

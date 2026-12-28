@@ -136,7 +136,7 @@ public sealed class OwnPlanTests(MealPlannerApp app)
 
         var own = await ReadAsync(alex, seeded.WeekStart, $"""
             Mon {app.RecipeSite.Url("moved")}
-            Tue pancakes from the web
+            Tue pancakes from the web ({app.RecipeSite.HostAndPort})
             """);
 
         Assert.All(MealsOf(own), meal => Assert.Equal(("Saved", saved), (meal.GetProperty("source").GetString(), meal.GetProperty("recipeId").GetGuid())));
@@ -153,8 +153,8 @@ public sealed class OwnPlanTests(MealPlannerApp app)
         var own = await ReadAsync(alex, seeded.WeekStart, $"""
             {Stew}
             {Stew.Replace("Fri", "Sun")}
-            Mon chicken from the web
-            Tue chicken from the web
+            Mon chicken from the web ({app.RecipeSite.HostAndPort})
+            Tue chicken from the web ({app.RecipeSite.HostAndPort})
             """);
         await SaveAsync(alex, seeded.WeekStart, Agreed(own, seeded.PlanId));
 
