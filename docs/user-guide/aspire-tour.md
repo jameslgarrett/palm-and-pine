@@ -323,7 +323,7 @@ run /login" from `claude`. The app itself only says that planning didn't work, s
 A step takes one line, in [`GenerationService.cs`](../../src/MealPlanner.ApiService/Planning/GenerationService.cs):
 
 ```csharp
-using var trace = PlanningTrace.Start("plan a week", job.AskedBy);
+using var trace = PlanningTrace.Start(…, job.AskedBy);   // … is "plan a week", "change a week" or "read a week"
 ```
 
 `AskedBy` is where the request was in its trace when it put the job in the queue. That is what ties the two together. The steps
