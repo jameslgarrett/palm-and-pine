@@ -270,7 +270,6 @@ public sealed class MasterAdminWebTests(MealPlannerApp app)
         await person.ClickAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Edit Profile", Level = 1 })).ToBeVisibleAsync();
         await Expect(page.GetByLabel("Email")).ToHaveValueAsync(seeded.Email);
-        await Expect(page.GetByLabel("Email")).ToBeDisabledAsync();
         await Browser.SaveWholePageAsync(page, "profiles-2-before-computer");
 
         await page.GetByLabel("Photo file").SetInputFilesAsync(new FilePayload { Name = "notes.jpg", MimeType = "image/jpeg", Buffer = "Not a photo"u8.ToArray() });
@@ -346,7 +345,16 @@ public sealed class MasterAdminWebTests(MealPlannerApp app)
         await Button(page, "Save Profile").ClickAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Robin" })).ToBeVisibleAsync();
         await Expect(page.GetByLabel("Likes", new() { Exact = true })).ToHaveCountAsync(0);
+        await page.GetByLabel("Email").FillAsync(both);   // somebody else's
+        await Button(page, "Save Profile").ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Could not save — the email may already be in use.");
+        var moved = $"moved-{nobody}";
+        await page.GetByLabel("Email").FillAsync(moved);
+        await Button(page, "Save Profile").ClickAsync();
+        await Expect(page.GetByText("Saved", new() { Exact = true })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Alert)).ToHaveCountAsync(0);
         await Browser.SaveWholePageAsync(page, "profiles-9-in-no-household-phone");
+        using var robin = await app.SignInAsync(moved, MealPlannerApp.NewAccountPassword);
 
         // From the household's page, their card in that household is the one that opens.
         var home = await HouseholdAdminTests.HouseholdAsync(admin, "My Household");
@@ -360,7 +368,7 @@ public sealed class MasterAdminWebTests(MealPlannerApp app)
         await Browser.SaveWholePageAsync(page, "profiles-10-two-households-phone");
         await household.SelectOptionAsync("Demo Household");
         await Expect(page.GetByLabel("Email")).ToHaveValueAsync(both);
-        await Expect(page.GetByLabel("Likes", new() { Exact = true })).ToHaveValueAsync("");
+        await Expect(page.GetByLabel("Likes", new() { Exact = true })).ToHaveValueAsync("Soup");   // as it was
         await household.SelectOptionAsync("My Household");
         await Expect(page.GetByLabel("Likes", new() { Exact = true })).ToHaveValueAsync("Ramen");
 

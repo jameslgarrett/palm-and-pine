@@ -105,6 +105,30 @@ public sealed class ProfileAdminTests(MealPlannerApp app)
     }
 
     [Fact]
+    public async Task With_a_new_email_they_sign_in_with_that_one_and_no_longer_with_the_old_one()
+    {
+        var (email, next) = (await app.RegisterMemberAsync("demo"), $"moved-{Guid.NewGuid():N}@example.com");
+        using var admin = await app.SignInAsync();
+        using var visitor = app.CreateApiClient();
+        var earlier = await (await visitor.PostAsJsonAsync("/auth/login", new { email, password = MealPlannerApp.NewAccountPassword }, Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+
+        (await admin.PutAsJsonAsync(await AddressAsync(admin, email), new { firstName = "Robin", email = $" {next} " }, Ct)).EnsureSuccessStatusCode();
+
+        using var person = await app.SignInAsync(next, MealPlannerApp.NewAccountPassword);   // the password stays the same
+        Assert.Equal((next, "Robin"), (Text(await MeAsync(person), "email"), Text(await MeAsync(person), "firstName")));
+        Assert.Single((await person.GetFromJsonAsync<JsonElement>("/api/my-tenants", Ct)).EnumerateArray());
+        var renewal = await visitor.PostAsJsonAsync("/auth/refresh", new { refreshToken = Text(earlier, "refreshToken") }, Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, renewal.StatusCode);
+        using var another = await app.SignInAsync(await app.RegisterAsync(email), MealPlannerApp.NewAccountPassword);   // the old one is free again
+        Assert.Empty((await another.GetFromJsonAsync<JsonElement>("/api/my-tenants", Ct)).EnumerateArray());
+
+        var entry = (await SignedInAsTests.LogAsync(admin, next))[^1];
+        Assert.Equal((MealPlannerApp.DemoEmail, email, "Changed somebody’s profile"), (Text(entry, "actor"), Text(entry, "account"), SignedInAsTests.What(entry)));
+        var change = Assert.Single(entry.GetProperty("changes").EnumerateArray());
+        Assert.Equal((email, next), (Text(change.GetProperty("before"), "Email"), Text(change.GetProperty("after"), "Email")));
+    }
+
+    [Fact]
     public async Task What_can_not_be_saved_is_refused_and_changes_nothing()
     {
         var seeded = await app.SeedAsync(Scenario.PlannedWeek);
@@ -116,9 +140,14 @@ public sealed class ProfileAdminTests(MealPlannerApp app)
         var before = await alex.GetStringAsync("/api/me", Ct);
         async Task<HttpStatusCode> PutAsync(string path, object body) => (await admin.PutAsJsonAsync(path, body, Ct)).StatusCode;
 
-        // How they sign in stays theirs, and nothing else is saved along with it.
-        foreach (var path in new[] { address, $"{address}/households/{household}" })
-            Assert.Equal(HttpStatusCode.Forbidden, await PutAsync(path, new { firstName = "Changed", email = "taken-over@example.com", likes = new[] { "Changed" } }));
+        // An email that somebody else signs in with, or that is none. Nothing else is saved along with it, also not by its owner.
+        foreach (var email in new[] { MealPlannerApp.HomeEmail, MealPlannerApp.HomeEmail.ToUpperInvariant(), "nobody" })
+        {
+            var changed = new { firstName = "Changed", email, likes = new[] { "Changed" } };
+            Assert.Equal(HttpStatusCode.BadRequest, await PutAsync(address, changed));
+            Assert.Equal(HttpStatusCode.BadRequest, await PutAsync($"{address}/households/{household}", changed));
+            Assert.Equal(HttpStatusCode.BadRequest, (await alex.PutAsJsonAsync("/api/me", changed, Ct)).StatusCode);
+        }
         foreach (var photo in new[] { "data:image/png;base64,iVBORw0KGgo=", "data:image/jpeg;base64,AAAA", "https://example.com/me.jpg", null, $"data:image/jpeg;base64,{Convert.ToBase64String(new byte[5_300_000])}" })
             Assert.Equal(HttpStatusCode.BadRequest, await PutAsync($"{address}/photo", new { photo }));
         Assert.Equal(HttpStatusCode.BadRequest, await PutAsync($"{address}/households/{household}/reminders", new { start = "EveryDinner", minutesEarly = 9999, takeOut = true, takeOutTime = "20:00" }));

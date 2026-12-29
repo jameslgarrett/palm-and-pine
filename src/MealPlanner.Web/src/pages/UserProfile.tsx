@@ -23,7 +23,7 @@ export default function UserProfile() {
   return (
     <Page title="Your Profile">
       <ProfileForm own photo={auth.photo} onPhoto={auth.savePhoto} load={api.me} save={save}
-        emailNote={somebodyElse ? `Only ${theirName} can change the email they sign in with.` : undefined} />
+        emailLocked={!!somebodyElse} emailNote={somebodyElse ? `Only ${theirName} can change the email they sign in with.` : undefined} />
 
       {somebodyElse ? (
         <>

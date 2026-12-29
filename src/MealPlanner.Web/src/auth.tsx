@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { profilePhoto, shownPhoto } from './photoFile'
 import { api, getActiveTenant, setActiveTenant as storeActive, type Tenant } from './api'
 import { leaveTo, somebodyElse } from './signedInAs'
@@ -17,9 +17,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [outOfUse, setOutOfUse] = useState<string[]>([])
   const [active, setActive] = useState(getActiveTenant())
   const [loadFailed, setLoadFailed] = useState(false)
+  const changes = useRef(0)   // of their own account, here. An answer from before one must not undo it.
 
   /** Goes by the sign-in as it is now, and loads the account. Answers whether that worked. */
   async function refresh() {
+    changes.current++
     if (!isLoggedIn()) {
       if (somebodyElse) leaveTo('/')   // signed out in another tab
       setAuthed(false); setTenants([]); setEmail(undefined); setPhoto(undefined); setIsAdmin(false); setActive(''); setOutOfUse([])
@@ -84,7 +86,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     // A phone keeps the app open for days, and a master admin can have changed the name or the photo meanwhile.
     const back = () => {
-      if (document.visibilityState === 'visible' && isLoggedIn()) api.me().then((m) => { if (isLoggedIn()) show(m) }).catch(() => {})
+      if (document.visibilityState !== 'visible' || !isLoggedIn()) return
+      const before = changes.current
+      api.me().then((m) => { if (isLoggedIn() && changes.current === before) show(m) }).catch(() => {})
     }
     signInEvents.addEventListener('ended', ended)
     signInEvents.addEventListener('unreachable', unreachable)
@@ -108,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function savePhoto(file: File | null) {
     const photo = file && await profilePhoto(file)
     await api.savePhoto(photo)
+    changes.current++
     setPhoto(photo ?? undefined)
   }
 

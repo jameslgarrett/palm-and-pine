@@ -17,7 +17,7 @@ export function People() {
   useEffect(() => { show(api.accounts()).catch(() => setError('Could not load the people. Reload this page to try again.')) }, [show])
 
   return (
-    <Group title="People" footer="Everybody who can sign in. Open somebody to change their photo, their name, and what they eat and drink.">
+    <Group title="People" footer="Everybody who can sign in. Open somebody to change their photo, name, email, and what they eat and drink.">
       {!accounts && !error && <p className="px-4 py-3 text-subhead text-secondary">Loading…</p>}
       {accounts?.map((a) => (
         <Link key={a.id} to={`/admin/people/${a.id}`} className="flex min-h-13 items-center gap-3 px-4 py-2">

@@ -74,7 +74,7 @@ function Person({ person, onChange }: { person: Person; onChange: (part: Partial
       ) : <p className="px-4 text-subhead text-secondary">In no household, so there is nothing about food, drinks or reminders to change.</p>}
 
       <ProfileForm key={household?.id} own={false} photo={shownPhoto(person.photo)} onPhoto={savePhoto} load={load} save={save}
-        emailNote="Only they can change the email they sign in with, under Your Profile." />
+        emailNote="They sign in with this email. If you change it, tell them, because the app doesn’t. Within an hour they have to sign in again with the new one." />
 
       {reminders && <ReminderSettings key={`reminders-${household.id}`} of={reminders} />}
       <p className="px-4 text-footnote text-secondary">

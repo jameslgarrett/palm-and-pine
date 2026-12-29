@@ -9,8 +9,9 @@ namespace MealPlanner.ApiService.MasterAdmin;
 
 /// <summary>
 /// The profile of every account, for the master admin: also of somebody in no household, and of another master admin. It is what
-/// its owner changes under Your Profile, and the same code saves it. How they sign in is not in here, and neither is what is for
-/// them to decide (where they are a dinner guest) or belongs to one device (notifications).
+/// its owner changes under Your Profile, and the same code saves it, also the email they sign in with. Their password is not in
+/// here (see <see cref="PasswordLinkEndpoints"/>), and neither is what is for them to decide (where they are a dinner guest) or
+/// belongs to one device (notifications).
 /// </summary>
 public static class ProfileAdminEndpoints
 {
@@ -81,11 +82,6 @@ public static class ProfileAdminEndpoints
         });
     }
 
-    private static async Task<IResult> SaveAsync(AppDbContext db, UserManager<AppUser> users, string account, HouseholdMember? card, AccountEndpoints.MeUpdateDto dto)
-    {
-        var user = (await users.FindByIdAsync(account))!;
-        return AccountEndpoints.ChangesEmail(user, dto)
-            ? Results.Problem($"Only {user.Email} can change the email they sign in with.", statusCode: StatusCodes.Status403Forbidden)
-            : await AccountEndpoints.SaveAsync(users, db, user, card, dto);
-    }
+    private static async Task<IResult> SaveAsync(AppDbContext db, UserManager<AppUser> users, string account, HouseholdMember? card, AccountEndpoints.MeUpdateDto dto) =>
+        await AccountEndpoints.SaveAsync(users, db, (await users.FindByIdAsync(account))!, card, dto);
 }

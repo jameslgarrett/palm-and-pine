@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using MealPlanner.ApiService.MasterAdmin;
 using MealPlanner.Domain.Auth;
@@ -35,7 +36,7 @@ public static class AccountEndpoints
     /// <summary>What a profile shows, of its owner and of their card in one household.</summary>
     internal static object Shown(AppUser user, HouseholdMember? card) => new { user.FirstName, user.LastName, user.Email, drinks = OwnDrinks(card), food = OwnFood(card) };
 
-    /// <summary>The email is what they sign in with, so not everybody who can change a profile can change that.</summary>
+    /// <summary>The email is what they sign in with, so somebody who is signed in as them can't change that.</summary>
     internal static bool ChangesEmail(AppUser user, MeUpdateDto dto) =>
         dto.Email?.Trim() is { Length: > 0 } email && !string.Equals(email, user.Email, StringComparison.OrdinalIgnoreCase);
 
@@ -44,8 +45,16 @@ public static class AccountEndpoints
     {
         user.FirstName = string.IsNullOrWhiteSpace(dto.FirstName) ? null : dto.FirstName.Trim();
         user.LastName = string.IsNullOrWhiteSpace(dto.LastName) ? null : dto.LastName.Trim();
-        var updateResult = await users.UpdateAsync(user);
-        if (!updateResult.Succeeded) return Results.BadRequest(updateResult.Errors.Select(e => e.Description));
+        IdentityResult saved;
+        if (ChangesEmail(user, dto))
+        {
+            var email = dto.Email!.Trim();
+            if (!new EmailAddressAttribute().IsValid(email)) return Results.BadRequest(new[] { $"'{email}' is not an email address." });
+            user.UserName = email;   // it is what they sign in with, so nobody else can have it. Everything is saved at once, or nothing.
+            saved = await users.SetEmailAsync(user, email);
+        }
+        else saved = await users.UpdateAsync(user);
+        if (!saved.Succeeded) return Results.BadRequest(saved.Errors.Select(e => e.Description));
 
         // Kept in one place: their own card, where the rest of the household sees it, the week is planned from and the
         // drinks are chosen from.
@@ -56,15 +65,6 @@ public static class AccountEndpoints
             (card.Likes, card.Dislikes, card.DietaryRestrictions) =
                 (Typed(dto.Likes, card.Likes), Typed(dto.Dislikes, card.Dislikes), Typed(dto.DietaryRestrictions, card.DietaryRestrictions));
             await db.SaveChangesAsync();   // nothing, when everything was left out
-        }
-
-        if (ChangesEmail(user, dto))
-        {
-            var newEmail = dto.Email!.Trim();
-            var setEmail = await users.SetEmailAsync(user, newEmail);
-            if (!setEmail.Succeeded) return Results.BadRequest(setEmail.Errors.Select(e => e.Description));
-            await users.SetUserNameAsync(user, newEmail);   // username == email in this app
-            await users.UpdateAsync(user);
         }
         return Results.Ok(Shown(user, card));
     }

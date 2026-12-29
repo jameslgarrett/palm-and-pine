@@ -380,7 +380,7 @@ export type OrderDecision = { itemName: string; store: string; choseStoreBrand: 
 export type OrderRun = { runId: string; status: string; startedAt: string; finishedAt?: string | null; summary?: string | null; decisions: OrderDecision[] }
 
 const accountPath = (id: string, household?: string) => `/admin/accounts/${id}${household ? `/households/${household}` : ''}`
-/** As the server takes it. What is null is left out, and stays as it is. */
+/** As the server takes it. Without a card, its part is left out. */
 const inOneRow = ({ drinks, food, ...account }: PersonProfile) => ({ ...account, ...drinks, ...food })
 
 export const api = {
