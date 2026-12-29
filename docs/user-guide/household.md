@@ -194,11 +194,15 @@ who can sign in sees and changes the same one. It holds up to 150 things.
 
 <img src="images/profile.jpg" width="260" alt="Your profile with photo, name and email, What You Eat with likes, dislikes and dietary restrictions, and What You Drink with 21+ ticked and drink notes"> <img src="images/change-password.jpg" width="260" alt="The Change Password form with fields for the current password and twice the new one">
 
-**Your Profile** (`/me`), in the account menu, has your name, photo and the email you sign in with. Of a photo, only the picture is
+**Your Profile** (`/me`), in the account menu, has your name, photo and the email you sign in with. Tap the photo to choose another
+one. **Remove Photo** takes it away, and your initials show instead. Of a photo, only the picture is
 kept: not where and when it was taken, or with which phone. A JPEG photo from before the app did this is cleaned when the app
 starts. Another kind keeps its data until you choose a photo again.
 
-After changing the email you have to sign in again within an hour, with the new one.
+After changing the email you have to sign in again within an hour, with the new one. An email that another account signs in with
+can't be yours too.
+
+A master admin can [change all of this for you](#change-somebodys-profile), except your password.
 
 **What You Eat** has your own **Likes**, **Dislikes** and **Dietary Restrictions**, with commas between them. **What You
 Drink** has your own **21+** box and **Drink Notes**. **Save Profile** saves them with the rest.
@@ -301,11 +305,12 @@ under **Household**, less the recipe's preparation and cooking time. A recipe th
 
 ## Master admin
 
-<img src="images/master-admin.jpg" width="260" alt="Master Admin with the list of households and the log">
+<img src="images/master-admin.jpg" width="260" alt="Master Admin with the list of households, the people who can sign in, and the log">
 
 Administrators also see **Master Admin** (`/admin`) in the account menu. It has:
 
-- The [households](#add-and-manage-households) in this copy of the app, and the [log](#the-log).
+- The [households](#add-and-manage-households) in this copy of the app, [everybody who can sign in](#change-somebodys-profile), and
+  the [log](#the-log).
 - The list of appliances every household can choose from.
 - **Forgotten Password**, to help someone who [can't sign in](#if-you-forgot-your-password).
 - [Backups](backups.md) of everything in the app.
@@ -316,7 +321,7 @@ The first account is the only master admin. The app has no way to make a second 
 
 ### Add and manage households
 
-<img src="images/add-household.jpg" width="260" alt="Add a Household, with a name for the household and for the first person in it"> <img src="images/manage-household.jpg" width="260" alt="Manage Household for The Example Family: its name, Robin with the email they sign in with, and the button Sign In as Robin">
+<img src="images/add-household.jpg" width="260" alt="Add a Household, with a name for the household and for the first person in it"> <img src="images/manage-household.jpg" width="260" alt="Manage Household for The Example Family: its name, Robin with the email they sign in with, and the buttons Edit Robin's Profile and Sign In as Robin">
 
 1. Under **Households**, tap **Add Household**. Type its name and the name of the first person in it.
 2. Send the link to that person only. It works like any [invitation](#let-someone-sign-in): once, for 7 days, and it is shown only
@@ -338,9 +343,29 @@ who is in no other household reads **Out of Use** when they open the app. With *
 
 There is no button that deletes a household for good.
 
+### Change somebody's profile
+
+<img src="images/people.jpg" width="260" alt="People in Master Admin: everybody who can sign in, with their photo or initials, their email and their household"> <img src="images/edit-profile.jpg" width="260" alt="Edit Profile for Robin Example: the photo with Remove Photo, the household, and the name and email they sign in with">
+
+**People** lists everybody who can sign in, also those in no household and other master admins. Tap somebody to open **Edit Profile**
+(`/admin/people`). In **Manage Household**, the link under their name, such as **Edit Robin’s Profile**, opens the same page.
+
+It is the form they have under [Your Profile](#your-profile), and you can change what they can:
+
+- **Their photo.** Tap it to choose one, or tap **Remove Photo**. Both are saved right away.
+- **Their name and email.** They sign in with the email. If you change it, tell them, because the app doesn't. Their password stays
+  the same, and within an hour they have to sign in again with the new email.
+- **What they eat and drink, and their [reminders](#reminders).** These are kept in each household. For somebody who is in more than
+  one, choose the **Household** first. Somebody in no household doesn't have them.
+
+They see the change when they next open the app or come back to it.
+
+Some things stay theirs alone: their password, notifications, and where they [come for dinner](#a-guest-who-has-palm--pine-too). For a
+forgotten password, [make a link](#if-you-forgot-your-password).
+
 ### Sign in as somebody
 
-<img src="images/sign-in-as.jpg" width="260" alt="Sign In as Robin? with what you can do as them, how long it lasts and what is logged"> <img src="images/signed-in-as.jpg" width="260" alt="Robin's week with a bar at the top: Signed In as robin@example.com, until when, and the button Back to My Account">
+<img src="images/sign-in-as.jpg" width="260" alt="Sign In as Robin? with what you can do as them, how long it lasts and what is logged"> <img src="images/signed-in-as.jpg" width="260" alt="Robin's week with a bar at the top: Signed In as Robin Example, until when, and the button Back to My Account">
 
 When somebody needs help, you can use the app as they do. In **Manage Household**, tap **Sign In as** under their name, and confirm. You
 don't need their password, and they aren't told.
@@ -368,7 +393,8 @@ Nobody can sign in as a master admin.
 
 - When somebody signed in as another person, as whom, and when they went back.
 - Everything they changed meanwhile, and what was refused. **By** is the real person, and **As** is the account they used.
-- What they changed in **Master Admin**, such as households, members, links and backups.
+- What they changed in **Master Admin**, such as households, members, profiles, links and backups. For a profile, **Account** is whose it
+  is.
 - Who joined a household with a master admin's link, and who chose a new password with one.
 
 **Show What Changed** has the values before and after. Passwords, keys, links and photos are never in it: it says only that they
