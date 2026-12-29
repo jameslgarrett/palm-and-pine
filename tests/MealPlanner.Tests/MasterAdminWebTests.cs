@@ -309,7 +309,7 @@ public sealed class MasterAdminWebTests(MealPlannerApp app)
         await Expect(person.GetByText("Alexandra Example")).ToBeVisibleAsync();
         await person.ClickAsync();
         await Button(page, "Remove Photo").ClickAsync();
-        await Expect(picture).ToHaveCountAsync(0);
+        await Expect(page.Locator("img")).ToHaveCountAsync(0);   // not `picture`: its button has another name while it works
         await Browser.SaveStepAsync(page, "profiles-6-photo-removed-computer");
         await alex.ReloadAsync();
         await Expect(alex.GetByLabel("First Name")).ToHaveValueAsync("Alexandra");
