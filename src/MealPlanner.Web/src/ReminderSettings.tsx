@@ -52,8 +52,8 @@ export default function ReminderSettings({ of }: { of?: Store }) {
             </select>
           </Row>
           {mine.start !== 'Off' && (
-            <Row label="Remind Me">
-              <select aria-label="Remind me" value={mine.minutesEarly} onChange={(e) => change({ minutesEarly: Number(e.target.value) })} className={VALUE}>
+            <Row label={of ? 'Remind Them' : 'Remind Me'}>
+              <select aria-label={of ? 'Remind them' : 'Remind me'} value={mine.minutesEarly} onChange={(e) => change({ minutesEarly: Number(e.target.value) })} className={VALUE}>
                 {EARLY.map((e) => <option key={e.minutes} value={e.minutes}>{e.label}</option>)}
               </select>
             </Row>

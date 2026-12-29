@@ -207,7 +207,7 @@ public sealed class SignedInAsTests(MealPlannerApp app)
 
         Assert.Empty(allowed);
         var tried = (await LogAsync(admin, seeded.Email)).Where(e => What(e) != "Signed in as this person").ToList();
-        Assert.Equal(Math.Min(requests.Count, 49), tried.Count);   // the last page of the log
+        Assert.Equal(Math.Min(requests.Count, 50), tried.Count);   // as many as a page of the log has
         Assert.All(tried, e => Assert.True(e.GetProperty("refused").GetBoolean()));
         Assert.All(tried, e => Assert.Empty(Changes(e)));
         Assert.Contains("Tried to change how they sign in", tried.Select(What));

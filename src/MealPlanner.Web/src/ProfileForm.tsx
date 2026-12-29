@@ -21,7 +21,7 @@ export function ProfileForm({ own, photo, onPhoto, load, save, emailNote }: {
   const [email, setEmail] = useState('')
   const [drinks, setDrinks] = useState<Drinks | null>(null) // on their card under Family Members. Null: no household, so no card
   const [food, setFood] = useState<Typed | null>(null)      // the same card's three lists, as text with commas
-  const [loaded, setLoaded] = useState(false) // saving before that would erase the name
+  const [loaded, setLoaded] = useState(false) // what is typed or saved before that would be lost
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
@@ -55,9 +55,9 @@ export function ProfileForm({ own, photo, onPhoto, load, save, emailNote }: {
       <PhotoField own={own} photo={photo} initials={initials} onChange={onPhoto} />
 
       <Group footer={emailNote}>
-        <Row label="First Name"><input value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete={own ? 'given-name' : 'off'} className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>
-        <Row label="Last Name"><input value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete={own ? 'family-name' : 'off'} className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>
-        <Row label="Email"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete={own ? 'email' : 'off'} disabled={!!emailNote} className="min-h-12 min-w-0 flex-1 bg-transparent disabled:text-secondary" /></Row>
+        <Row label="First Name"><input value={firstName} onChange={(e) => setFirstName(e.target.value)} disabled={!loaded} autoComplete={own ? 'given-name' : 'off'} className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>
+        <Row label="Last Name"><input value={lastName} onChange={(e) => setLastName(e.target.value)} disabled={!loaded} autoComplete={own ? 'family-name' : 'off'} className="min-h-12 min-w-0 flex-1 bg-transparent" /></Row>
+        <Row label="Email"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete={own ? 'email' : 'off'} disabled={!loaded || !!emailNote} className="min-h-12 min-w-0 flex-1 bg-transparent disabled:text-secondary" /></Row>
       </Group>
 
       {food && (

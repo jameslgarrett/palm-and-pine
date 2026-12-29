@@ -242,7 +242,7 @@ public sealed class MasterAdminWebTests(MealPlannerApp app)
         Assert.Equal(1, await app.ExecuteSqlAsync("""UPDATE "AspNetUsers" SET "IsAdmin" = true WHERE "Email" = $1""", seeded.Email));
         await page.ReloadAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Master Admin" }).ClickAsync();
-        await page.GetByRole(AriaRole.Link, new() { Name = seeded.Household }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new($"^{Regex.Escape(seeded.Household)}") }).ClickAsync();   // the people in it say its name too
         await Button(page, "Put Back in Use").ClickAsync();
         await Expect(Button(page, "Take Out of Use")).ToBeVisibleAsync();
         await page.GotoAsync("/");
@@ -338,7 +338,7 @@ public sealed class MasterAdminWebTests(MealPlannerApp app)
 
         await page.GotoAsync("/admin");
         await Expect(Person(nobody).GetByText("In no household")).ToBeVisibleAsync();
-        await Expect(Person(MealPlannerApp.HomeEmail).GetByText("Master Admin")).ToBeVisibleAsync();   // another one
+        await Expect(Person(MealPlannerApp.HomeEmail).GetByText("Master admin · My Household")).ToBeVisibleAsync();   // another one
         await Person(nobody).ScrollIntoViewIfNeededAsync();
         await Browser.SaveStepAsync(page, "profiles-8-people-phone");
         await Person(nobody).ClickAsync();

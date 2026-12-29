@@ -25,9 +25,8 @@ export function People() {
           <span className="min-w-0 flex-1">
             <span className="block font-medium break-words">{nameOf(a) || a.email}</span>
             {nameOf(a) && <span className="block text-footnote break-words text-secondary">{a.email}</span>}
-            <span className="block text-footnote break-words text-secondary">{a.households.map((h) => h.name).join(', ') || 'In no household'}</span>
+            <span className="block text-footnote break-words text-secondary">{a.isMasterAdmin && 'Master admin · '}{a.households.map((h) => h.name).join(', ') || 'In no household'}</span>
           </span>
-          {a.isMasterAdmin && <span className="shrink-0 rounded-full bg-fill px-3 py-1 text-footnote font-medium">Master Admin</span>}
           <Icon name="right" className="size-4 shrink-0 text-secondary" />
         </Link>
       ))}
