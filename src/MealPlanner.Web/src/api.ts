@@ -298,9 +298,14 @@ export type ManagedMember = {
   id: string; name: string; accountId: string | null; signInEmail: string | null; isMasterAdmin: boolean; invitedUntil: string | null
 }
 export type ManagedHousehold = { id: string; name: string; subdomain: string; outOfUseSince: string | null; members: ManagedMember[] }
+/** An account as the master admin sees it, also one in no household. */
+export type Account = { id: string; photo: string | null; isMasterAdmin: boolean; households: { id: string; name: string; outOfUseSince: string | null }[] }
+export type ListedAccount = Account & { email: string; firstName: string | null; lastName: string | null }
+/** What somebody changes under Your Profile. `drinks` and `food` are on their card in one household. Null: no household, so no card. */
+export type PersonProfile = { firstName: string | null; lastName: string | null; email: string | null; drinks: Drinks | null; food: Preferences | null }
 /** One row that changed, with only the columns that are different. Without `before` it is new, and without `after` it is gone. */
 export type LogChange = { id: string; table: string; name: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null }
-/** `actor` is the real person. `account`: whose account it was done as, or done to when there is no actor. */
+/** `actor` is the real person. `account`: whose account it was done as, or done to when there is no session. */
 export type LogEntry = {
   id: string; at: string; actor: string | null; account: string | null; sessionId: string | null; sessionEndsAt: string | null
   household: string | null; what: string; refused: boolean; fromBackup: string | null; changes: LogChange[]; moreChanges: number
@@ -373,6 +378,10 @@ export type RegularItem = { id: string; name: string; amount: string | null; sto
 export type SuggestedItem = { name: string; weeks: number }
 export type OrderDecision = { itemName: string; store: string; choseStoreBrand: boolean; price?: number | null; reason: string }
 export type OrderRun = { runId: string; status: string; startedAt: string; finishedAt?: string | null; summary?: string | null; decisions: OrderDecision[] }
+
+const accountPath = (id: string, household?: string) => `/admin/accounts/${id}${household ? `/households/${household}` : ''}`
+/** As the server takes it. What is null is left out, and stays as it is. */
+const inOneRow = ({ drinks, food, ...account }: PersonProfile) => ({ ...account, ...drinks, ...food })
 
 export const api = {
   myTenants: () => http<Tenant[]>('/my-tenants', { signal: AbortSignal.timeout(10_000) }),   // with a weak signal, no answer comes at all
@@ -571,12 +580,9 @@ export const api = {
     { method: 'POST', body: JSON.stringify({ names, mealId }) }),
   addAway: (id: string, date: string) => http(`/members/${id}/away`, { method: 'POST', body: JSON.stringify({ date }) }),
   removeAway: (id: string, date: string) => http(`/members/${id}/away/${date}`, { method: 'DELETE' }),
-  // `drinks` and `food`: what the person's own card under Family Members says. Null: no household, so no card.
-  me: () => http<{ tenantId: string | null; authenticated: boolean; email: string | null; photo: string | null; isAdmin: boolean; firstName: string | null; lastName: string | null; drinks: Drinks | null; food: Preferences | null; outOfUse: string[] }>('/me', { signal: AbortSignal.timeout(10_000) }),
-  updateMe: (firstName: string, lastName: string, email: string, drinks?: Drinks | null, food?: Preferences | null) =>
-    http<{ firstName: string | null; lastName: string | null; email: string | null; drinks: Drinks | null; food: Preferences | null }>('/me',
-      { method: 'PUT', body: JSON.stringify({ firstName, lastName, email, ...drinks, ...food }) }),
-  uploadPhoto: (dataUrl: string) => http('/me/photo', { method: 'PUT', body: JSON.stringify({ photo: dataUrl }) }),
+  me: () => http<PersonProfile & { tenantId: string | null; authenticated: boolean; photo: string | null; isAdmin: boolean; outOfUse: string[] }>('/me', { signal: AbortSignal.timeout(10_000) }),
+  updateMe: (p: PersonProfile) => http<PersonProfile>('/me', { method: 'PUT', body: JSON.stringify(inOneRow(p)) }),
+  savePhoto: (dataUrl: string | null) => http('/me/photo', { method: 'PUT', body: JSON.stringify({ photo: dataUrl }) }),
   appliances: () => http<ApplianceItem[]>('/appliances'),
   addAppliance: (name: string) => http('/appliances', { method: 'POST', body: JSON.stringify({ name }) }),
   deleteAppliance: (id: string) => http(`/appliances/${id}`, { method: 'DELETE' }),
@@ -590,6 +596,16 @@ export const api = {
   inviteHouseholdMember: async (id: string, member: string) =>   // also replaces an earlier link
     explained<InvitationLink>(await send(`/api/admin/households/${id}/members/${member}/invitation`, { method: 'POST' })),
   cancelHouseholdInvitation: (id: string, member: string) => http(`/admin/households/${id}/members/${member}/invitation`, { method: 'DELETE' }),
+  // The same as `me` and what goes with it, of any account. Without a household it is only about the account itself.
+  accounts: () => http<ListedAccount[]>('/admin/accounts'),
+  account: (id: string, household?: string) => http<Account & { profile: PersonProfile }>(accountPath(id, household)),
+  updateAccount: (id: string, household: string | undefined, p: PersonProfile) =>
+    http<PersonProfile>(accountPath(id, household), { method: 'PUT', body: JSON.stringify(inOneRow(p)) }),
+  saveAccountPhoto: (id: string, dataUrl: string | null) =>
+    http(`${accountPath(id)}/photo`, dataUrl ? { method: 'PUT', body: JSON.stringify({ photo: dataUrl }) } : { method: 'DELETE' }),
+  accountReminders: (id: string, household: string) => http<Reminders & { dinnerTime: string }>(`${accountPath(id, household)}/reminders`),
+  saveAccountReminders: (id: string, household: string, r: Reminders) =>
+    http<void>(`${accountPath(id, household)}/reminders`, { method: 'PUT', body: JSON.stringify(r) }),
   signInAs: async (account: string) => explained<{ session: string; email: string; name: string; expiresIn: number }>(
     await send(`/api/admin/accounts/${account}/sign-in-as`, { method: 'POST' })),
   log: (about: string, before?: string) => http<{ entries: LogEntry[]; hasMore: boolean }>(

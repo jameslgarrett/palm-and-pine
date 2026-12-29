@@ -10,7 +10,7 @@ public static class Tracked
     public static readonly IReadOnlyList<string> Pages =
     [
         SignIn, "/", "/recipes", "/recipes/new", "/recipes/edit/:id", "/cook/:id", "/review", "/groceries", "/order", "/pick", "/own-plan", "/settings",
-        "/guests", "/bar", "/stores", "/regular-items", "/spending", "/admin", "/admin/households/:id", "/admin/log", "/me", "/join", "/new-password", "/guest",
+        "/guests", "/bar", "/stores", "/regular-items", "/spending", "/admin", "/admin/households/:id", "/admin/people/:id", "/admin/log", "/me", "/join", "/new-password", "/guest",
         "/print/plan/:id", "/print/grocery/:id", "/print/recipe/:id",
     ];
 

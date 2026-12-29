@@ -61,7 +61,7 @@ function Entry({ entry: e }: { entry: LogEntry }) {
       </div>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-subhead">
         <Line name="By">{e.actor ?? 'Somebody with a link, without a sign-in'}</Line>
-        {e.account && <Line name={e.actor ? 'As' : 'Account'}>{e.account}</Line>}
+        {e.account && <Line name={e.sessionId ? 'As' : 'Account'}>{e.account}</Line>}
         {e.household && <Line name="Household">{e.household}</Line>}
         {e.sessionEndsAt && <Line name="Until">{clock(e.sessionEndsAt)} at the latest</Line>}
         {isRequest && <Line name="Request">{e.what}</Line>}

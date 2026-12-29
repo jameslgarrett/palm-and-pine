@@ -98,6 +98,13 @@ public sealed class AccountWebTests(MealPlannerApp app)
 
         await page.ReloadAsync();
         await Assertions.Expect(picture).ToHaveAttributeAsync("src", kept);
+
+        // It can be taken away again, and the initials are back.
+        page.Dialog += (_, dialog) => _ = dialog.AcceptAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove Photo" }).ClickAsync();
+        await Assertions.Expect(page.Locator("img")).ToHaveCountAsync(0);
+        await Browser.SaveStepAsync(page, "profile-photo-3-removed");
+        Assert.Equal(JsonValueKind.Null, (await client.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("photo").ValueKind);
     }
 
     /// <summary>Your Profile has the three lists of the person's own card, so either page can change them.</summary>

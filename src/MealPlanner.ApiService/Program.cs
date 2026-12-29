@@ -201,8 +201,9 @@ app.MapReminders();
 // Backups of everything, for the master admin.
 app.MapBackups();
 
-// Every household, for the master admin, who can also use the app as somebody else. The log has all of it.
+// Every household and every profile, for the master admin, who can also use the app as somebody else. The log has all of it.
 app.MapHouseholdAdmin();
+app.MapProfileAdmin();
 app.MapSignedInAs();
 app.MapAuditLog();
 

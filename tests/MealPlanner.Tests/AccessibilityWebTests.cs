@@ -53,6 +53,7 @@ public sealed partial class AccessibilityWebTests(MealPlannerApp app)
             ("me", "/me", member, "Your Profile", "Reminders"),
             ("admin", "/admin", admin, "Master Admin", "Make Link"),
             ("admin/households/:id", $"/admin/households/{household.GetProperty("id").GetGuid()}", admin, "Manage Household", "Casey"),
+            ("admin/people/:id", $"/admin/people/{await SignedInAsTests.AccountIdAsync(master, seeded.Email)}", admin, "Edit Profile", "Reminders"),
             ("admin/log", "/admin/log", admin, "Log", "Added a member to a household"),
             ("/join", $"/join#{invitation}", nobody, "You’re Invited", "I Have One"),
             ("/new-password", "/new-password#not-a-link", nobody, "Can’t Continue", "Open Palm & Pine"),

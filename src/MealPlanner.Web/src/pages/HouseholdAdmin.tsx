@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { api, HttpError, type InvitationLink, type ManagedHousehold, type ManagedMember } from '../api'
 import { shortDay } from '../dates'
 import { LinkToSend } from '../LinkActions'
@@ -114,6 +114,7 @@ function MemberCard({ household, member: m, onChange }: Part & { member: Managed
         <button type="button" onClick={remove} disabled={busy} aria-label={`Remove ${m.name}`} className="tap text-subhead text-red">Remove</button>
       </div>
       <Problem className="px-4 py-3">{error}</Problem>
+      {m.accountId && <Link to={`/admin/people/${m.accountId}?household=${household.id}`} className="flex min-h-12 items-center px-4 text-tint">Edit {m.name}’s Profile</Link>}
       {m.accountId && !m.isMasterAdmin && <button type="button" onClick={() => setAsking(true)} className={`${row} text-tint`}>Sign In as {m.name}…</button>}
       {!m.accountId && !household.outOfUseSince && (
         <>

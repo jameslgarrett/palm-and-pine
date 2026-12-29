@@ -40,7 +40,7 @@ public static class MasterAdminRequirement
     /// <summary>
     /// For what only a master admin can do, with their own account. Every change is in the log, in the words of
     /// <see cref="Logged"/> if there are any, so one that is added later can't be forgotten. With a <c>{household}</c> in the
-    /// address, the request is about that household, whoever is a member of it.
+    /// address, the request is about that household, whoever is a member of it. With an <c>{account}</c>, the log says whose it is.
     /// </summary>
     public static TBuilder RequireMasterAdmin<TBuilder>(this TBuilder endpoints) where TBuilder : IEndpointConventionBuilder =>
         endpoints.RequireAuthorization().OnlyTheOwner("use Master Admin").AddEndpointFilter(async (context, next) =>
@@ -56,6 +56,11 @@ public static class MasterAdminRequirement
                     return Results.NotFound();
                 http.RequestServices.GetRequiredService<TenantContext>().SetTenant(household);
                 (entry.HouseholdId, entry.Household) = (found.Id, found.Name);
+            }
+            if (http.GetRouteValue("account") is string accountId)
+            {
+                if (await http.RequestServices.GetRequiredService<UserManager<AppUser>>().FindByIdAsync(accountId) is not { } account) return Results.NotFound();
+                (entry.AccountId, entry.Account) = (account.Id, account.Email);
             }
 
             var words = http.GetEndpoint()?.Metadata.GetMetadata<LoggedAs>();

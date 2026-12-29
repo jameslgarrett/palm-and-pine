@@ -21,8 +21,12 @@ public static class MemberEndpoints
     internal static async Task<HouseholdMember?> CurrentMemberAsync(HttpContext ctx, AppDbContext db)
     {
         var uid = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return uid is null ? null : await db.Members.FirstOrDefaultAsync(m => m.IdentityUserId == uid);
+        return uid is null ? null : await MemberOfAccountAsync(db, uid);
     }
+
+    /// <summary>The card of this account in the household that the request is about.</summary>
+    internal static Task<HouseholdMember?> MemberOfAccountAsync(AppDbContext db, string account, CancellationToken ct = default) =>
+        db.Members.FirstOrDefaultAsync(m => m.IdentityUserId == account, ct);
 
     /// <summary>Removes somebody from the household that the request is about, with the invitations they made.</summary>
     internal static async Task<IResult> RemoveAsync(AppDbContext db, Guid id, CancellationToken ct)
