@@ -291,6 +291,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
     private async Task CaptureOwnPlanAsync(IPage page)
     {
         var text = """
+            We already have the groceries.
             Mon the chicken from https://recipes.example.com/lemon-chicken
             Tue leftovers
             Wed Greek Salad
@@ -300,14 +301,15 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
             - 1½ cups dried beans
             - 2 carrots, sliced
             1. Soak the beans overnight.
-            2. Add the carrots, and simmer for 2 hours.
-            We already have the groceries.
+            2. Add carrots and simmer 2 hours.
             """;
         await OpenAsync(page, "/", "This Week");
         await page.GetByRole(AriaRole.Link, new() { Name = "Replace with Your Own Plan" }).ClickAsync();
         var typed = page.GetByLabel("What did you plan?");
         await typed.FillAsync(text);
         await typed.BlurAsync();
+        // Filling it in leaves it at the end of the text.
+        await typed.EvaluateAsync("field => { field.scrollTop = 0; }");
         await SaveAsync(page, "own-plan");
 
         await typed.FillAsync(text.Replace("https://recipes.example.com/lemon-chicken", app.RecipeSite.Url("lemon-chicken")));
