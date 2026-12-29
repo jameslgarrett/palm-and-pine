@@ -431,9 +431,9 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
     /// <summary>Robin shops for the same list on another phone: one of them takes the meat, the other one the produce.</summary>
     private async Task CaptureShoppingTogetherAsync(IBrowser browser, IPage page)
     {
-        var email = await app.RegisterMemberAsync("demo");
-        using (var robin = await app.SignInAsync(email, MealPlannerApp.NewAccountPassword))
-            (await robin.PutAsJsonAsync("/api/me", new { firstName = "Robin" })).EnsureSuccessStatusCode();
+        const string email = "robin.shops@example.com";   // Master Admin lists it later
+        using (var robin = await app.SignInAsync(await app.RegisterMemberAsync("demo"), MealPlannerApp.NewAccountPassword))
+            (await robin.PutAsJsonAsync("/api/me", new { firstName = "Robin", email })).EnsureSuccessStatusCode();
         var robinsPhone = await Browser.SignInAsync(browser, app, email, MealPlannerApp.NewAccountPassword);
         await OpenGroceriesAsync(robinsPhone);
         await OpenGroceriesAsync(page);
