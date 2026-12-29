@@ -1,18 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { smallPhoto } from './photoFile'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { profilePhoto, shownPhoto } from './photoFile'
 import { api, getActiveTenant, setActiveTenant as storeActive, type Tenant } from './api'
 import { leaveTo, somebodyElse } from './signedInAs'
 import { isLoggedIn, rememberPerson, signInEvents, signOut } from './signIn'
 import { AuthContext } from './useAuth'
-
-function fileToDataUrl(file: Blob) {
-  return new Promise<string>((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => resolve(r.result as string)
-    r.onerror = reject
-    r.readAsDataURL(file)
-  })
-}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [authed, setAuthed] = useState(isLoggedIn())
@@ -26,9 +17,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [outOfUse, setOutOfUse] = useState<string[]>([])
   const [active, setActive] = useState(getActiveTenant())
   const [loadFailed, setLoadFailed] = useState(false)
+  const changes = useRef(0)   // of their own account, here. An answer from before one must not undo it.
 
   /** Goes by the sign-in as it is now, and loads the account. Answers whether that worked. */
   async function refresh() {
+    changes.current++
     if (!isLoggedIn()) {
       if (somebodyElse) leaveTo('/')   // signed out in another tab
       setAuthed(false); setTenants([]); setEmail(undefined); setPhoto(undefined); setIsAdmin(false); setActive(''); setOutOfUse([])
@@ -54,14 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const m = await api.me()
       if (!isLoggedIn()) return false
-      if (m.email && !somebodyElse) rememberPerson(m.email) // it can have changed since signing in
-      setEmail(m.email ?? undefined)
-      setFirst(m.firstName ?? undefined)
-      setLast(m.lastName ?? undefined)
-      setName([m.firstName, m.lastName].filter(Boolean).join(' ') || undefined)
-      // Guard against malformed/truncated data URLs so a bad value falls back to initials (no broken-img console error).
-      setPhoto(m.photo && m.photo.startsWith('data:image/') && m.photo.length > 100 ? m.photo : undefined)
-      setIsAdmin(m.isAdmin)
+      show(m)
       setOutOfUse(m.outOfUse)
       setLoadFailed(false)
       return true
@@ -72,6 +58,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (isLoggedIn()) setLoadFailed(true)
       return false
     }
+  }
+
+  function show(m: Awaited<ReturnType<typeof api.me>>) {
+    if (m.email && !somebodyElse) rememberPerson(m.email) // it can have changed since signing in
+    setEmail(m.email ?? undefined)
+    setFirst(m.firstName ?? undefined)
+    setLast(m.lastName ?? undefined)
+    setName([m.firstName, m.lastName].filter(Boolean).join(' ') || undefined)
+    setPhoto(shownPhoto(m.photo))
+    setIsAdmin(m.isAdmin)
   }
 
   async function retry() {
@@ -88,14 +84,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!isLoggedIn()) refresh()
       else if (!e.oldValue) window.location.reload() // signed in, maybe as someone else
     }
+    // A phone keeps the app open for days, and a master admin can have changed the name or the photo meanwhile.
+    const back = () => {
+      if (document.visibilityState !== 'visible' || !isLoggedIn()) return
+      const before = changes.current
+      api.me().then((m) => { if (isLoggedIn() && changes.current === before) show(m) }).catch(() => {})
+    }
     signInEvents.addEventListener('ended', ended)
     signInEvents.addEventListener('unreachable', unreachable)
     window.addEventListener('storage', inAnotherTab)
+    document.addEventListener('visibilitychange', back)
     if (isLoggedIn()) load()   // otherwise there is nothing to load
     return () => {
       signInEvents.removeEventListener('ended', ended)
       signInEvents.removeEventListener('unreachable', unreachable)
       window.removeEventListener('storage', inAnotherTab)
+      document.removeEventListener('visibilitychange', back)
     }
   }, [])
 
@@ -105,16 +109,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.location.reload()
   }
 
-  async function uploadPhoto(file: File) {
-    const dataUrl = await fileToDataUrl(await smallPhoto(file, 512)) // it is shown small
-    await api.uploadPhoto(dataUrl)
-    setPhoto(dataUrl)
+  async function savePhoto(file: File | null) {
+    const photo = file && await profilePhoto(file)
+    await api.savePhoto(photo)
+    changes.current++
+    setPhoto(photo ?? undefined)
   }
 
   const initials = (((first?.[0] ?? '') + (last?.[0] ?? '')) || (email ?? '?').slice(0, 2)).toUpperCase()
 
   return (
-    <AuthContext.Provider value={{ authed, email, name, initials, photo, isAdmin, tenants, outOfUse, active, loadFailed, refresh, retry, switchTenant, uploadPhoto, signOut }}>
+    <AuthContext.Provider value={{ authed, email, name, initials, photo, isAdmin, tenants, outOfUse, active, loadFailed, refresh, retry, switchTenant, savePhoto, signOut }}>
       {children}
     </AuthContext.Provider>
   )

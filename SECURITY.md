@@ -18,6 +18,7 @@ open the sign-in page. Before you give it a public address, know that:
 - Claude reads web pages and what guests typed while it plans. It can only search and read the web, and it gets none of the app's
   settings, such as the database's password. It does run as the same user as the API.
 - A master admin can make a link to choose a new password for any account, and so can whoever opens the Aspire dashboard.
+- A master admin can [change anybody's profile](docs/user-guide/household.md#change-somebodys-profile), also the email they sign in with.
 - A master admin can also [use the app as somebody else](docs/user-guide/household.md#sign-in-as-somebody), except another master admin, for
   up to an hour. A log says who it really was and what they changed. The app can't change or delete that log, but whoever can get into the
   database can.

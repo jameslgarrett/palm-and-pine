@@ -6,6 +6,7 @@ import { Households } from '../Households'
 import { Icon } from '../Icon'
 import { MasterAdminPage } from '../MasterAdminPage'
 import { PasswordLinks } from '../PasswordLinks'
+import { People } from '../People'
 import { isUnreachable } from '../offline'
 import { Group } from '../ui'
 import { useAnswer } from '../useAnswer'
@@ -54,6 +55,8 @@ function Areas() {
   return (
     <>
       <Households />
+
+      <People />
 
       <Group title="Log" footer="Who did what in Master Admin, and everything a master admin changed while signed in as somebody else.">
         <Link to="/admin/log" className="flex min-h-13 items-center gap-3 px-4 py-2">

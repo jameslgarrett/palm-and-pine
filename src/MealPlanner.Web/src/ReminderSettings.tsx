@@ -8,8 +8,12 @@ const EARLY = [{ minutes: 0, label: 'When It’s Time' }, { minutes: 15, label: 
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
-// Profile card: what this person's phone reminds them of. Each change is saved right away.
-export default function ReminderSettings() {
+type Store = { load: () => Promise<Reminders & { dinnerTime: string }>; save: (r: Reminders) => Promise<void> }
+const OWN: Store = { load: api.reminders, save: api.saveReminders }
+
+/** Profile card: what this person's phone reminds them of. Each change is saved right away. `of`: somebody else's, whom a master admin helps. */
+export default function ReminderSettings({ of }: { of?: Store }) {
+  const { load, save } = of ?? OWN
   const [mine, setMine] = useState<Reminders>()
   const [dinnerTime, setDinnerTime] = useState('')
   const [error, setError] = useState('')
@@ -17,21 +21,24 @@ export default function ReminderSettings() {
 
   useEffect(() => {
     let left = false   // an answer that comes late must not undo a choice
-    api.reminders().then(({ dinnerTime, ...r }) => { if (!left) { setDinnerTime(dinnerTime); setMine(r) } })
-      .catch(() => { if (!left) setError('Could not load your reminders. Reload this page to try again.') })
+    load().then(({ dinnerTime, ...r }) => { if (!left) { setDinnerTime(dinnerTime); setMine(r) } })
+      .catch(() => { if (!left) setError('Could not load the reminders. Reload this page to try again.') })
     return () => { left = true }
-  }, [])
+  }, [load])
 
   function change(part: Partial<Reminders>) {
     if (!mine) return
     const next = { ...mine, ...part }
     setMine(next); setError('')
     // One after the other, so that the last choice is the one that stays.
-    saving.current = saving.current.then(() => api.saveReminders(next)).catch(() => setError('That wasn’t saved. Check your connection, and choose it again.'))
+    saving.current = saving.current.then(() => save(next)).catch(() => setError('That wasn’t saved. Check your connection, and choose it again.'))
   }
 
   return (
-    <Group title="Reminders" footer={<>
+    <Group title="Reminders" footer={of ? <>
+      Each change is saved right away. They come to the devices where this person’s own notifications are on, and only they can turn those on.
+      {dinnerTime && <> Dinner is at {fmtTime(dinnerTime)}.</>}
+    </> : <>
       They come to every device where your notifications are on. Those for dinner come only when you’re home for it.
       {dinnerTime && <> Dinner is at {fmtTime(dinnerTime)}. Change that under <Link to="/settings" className="link">Household</Link>.</>}
     </>}>
@@ -45,8 +52,8 @@ export default function ReminderSettings() {
             </select>
           </Row>
           {mine.start !== 'Off' && (
-            <Row label="Remind Me">
-              <select aria-label="Remind me" value={mine.minutesEarly} onChange={(e) => change({ minutesEarly: Number(e.target.value) })} className={VALUE}>
+            <Row label={of ? 'Remind Them' : 'Remind Me'}>
+              <select aria-label={of ? 'Remind them' : 'Remind me'} value={mine.minutesEarly} onChange={(e) => change({ minutesEarly: Number(e.target.value) })} className={VALUE}>
                 {EARLY.map((e) => <option key={e.minutes} value={e.minutes}>{e.label}</option>)}
               </select>
             </Row>

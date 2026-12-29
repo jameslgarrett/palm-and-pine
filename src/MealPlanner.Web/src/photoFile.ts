@@ -23,3 +23,17 @@ export async function smallPhoto(file: Blob, longestSide = 1600): Promise<Blob> 
     URL.revokeObjectURL(address)
   }
 }
+
+/** A photo for somebody's account, small because it is shown small, in the form that the server keeps. */
+export async function profilePhoto(file: File): Promise<string> {
+  const photo = await smallPhoto(file, 512)
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = reject
+    reader.readAsDataURL(photo)
+  })
+}
+
+/** The photo of an account, or nothing for one that was cut off or isn't a picture. Then their initials show, and not a broken picture. */
+export const shownPhoto = (photo: string | null) => (photo?.startsWith('data:image/') && photo.length > 100 ? photo : undefined)

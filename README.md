@@ -146,8 +146,9 @@ marketing, with pretend visitors to learn on. [flagd](https://flagd.dev) adds A/
 - **Backups** — download everything as one file, restore it on this or another computer, and have one a day sent to your own
   Backblaze B2 storage. See [Backups](docs/user-guide/backups.md).
 - **Multi-tenant** — households, members with their own prefs/away-days, tenant switcher, master-admin section.
-- **Many households** — a master admin adds, renames and closes them, manages their members, and can sign in as somebody to help
-  them for an hour. A log that only grows says who it really was and what changed, written by Postgres itself.
+- **Many households** — a master admin adds, renames and closes them, manages their members, changes anybody's profile and photo,
+  and can sign in as somebody to help them for an hour. A log that only grows says who it really was and what changed, written by
+  Postgres itself.
 - **Invitations** — a member makes a link for one family member, which works once and expires after 7 days.
 - **Favorites** per member. Each new week gets one or two, first the ones the family hasn't had for the longest.
 - **How was it?** — one tap after dinner: again, fine or not again. The planner brings back the hits and leaves out the misses.

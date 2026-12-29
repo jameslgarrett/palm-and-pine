@@ -267,6 +267,21 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByRole(AriaRole.Link, new() { NameRegex = new("^The Example Family") }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign In as Robin…" }).WaitForAsync();
         await SaveAsync(page, "manage-household");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Edit Robin’s Profile" }).ClickAsync();
+        await page.GetByLabel("Photo file").SetInputFilesAsync(new FilePayload { Name = "robin.jpg", MimeType = "image/jpeg", Buffer = await PretendPhoto.TakeAsync(page.Context.Browser!) });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove Photo" }).WaitForAsync();
+        await page.GetByLabel("First Name").FillAsync("Robin");
+        await page.GetByLabel("Last Name").FillAsync("Example");
+        await page.GetByLabel("Likes", new() { Exact = true }).FillAsync("Salmon, Thai food");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save Profile" }).ClickAsync();
+        await page.GetByText("Saved", new() { Exact = true }).WaitForAsync();
+        await page.EvaluateAsync("scrollTo(0, 0)");
+        await SaveAsync(page, "edit-profile");
+        await OpenAsync(page, "/admin", "Master Admin");
+        await page.GetByText("Master admin ·").First.WaitForAsync();
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { Name = "People" }));
+        await SaveAsync(page, "people");
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new("^The Example Family") }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign In as Robin…" }).ClickAsync();
         await SaveAsync(page, "sign-in-as");
         await sheet.GetByRole(AriaRole.Button, new() { Name = "Sign In as Robin" }).ClickAsync();
@@ -416,9 +431,9 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
     /// <summary>Robin shops for the same list on another phone: one of them takes the meat, the other one the produce.</summary>
     private async Task CaptureShoppingTogetherAsync(IBrowser browser, IPage page)
     {
-        var email = await app.RegisterMemberAsync("demo");
-        using (var robin = await app.SignInAsync(email, MealPlannerApp.NewAccountPassword))
-            (await robin.PutAsJsonAsync("/api/me", new { firstName = "Robin" })).EnsureSuccessStatusCode();
+        const string email = "robin.shops@example.com";   // Master Admin lists it later
+        using (var robin = await app.SignInAsync(await app.RegisterMemberAsync("demo"), MealPlannerApp.NewAccountPassword))
+            (await robin.PutAsJsonAsync("/api/me", new { firstName = "Robin", email })).EnsureSuccessStatusCode();
         var robinsPhone = await Browser.SignInAsync(browser, app, email, MealPlannerApp.NewAccountPassword);
         await OpenGroceriesAsync(robinsPhone);
         await OpenGroceriesAsync(page);

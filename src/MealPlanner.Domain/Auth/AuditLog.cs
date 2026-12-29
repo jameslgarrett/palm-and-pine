@@ -16,7 +16,7 @@ public sealed class AuditEntry
     public string? ActorId { get; set; }
     public string? Actor { get; set; }
 
-    /// <summary>The account it was done as, or done to when somebody chose a new password with a link. Null: their own.</summary>
+    /// <summary>With a session, the account it was done as. Without one, the account it was done to. Null: it was about no account.</summary>
     public string? AccountId { get; set; }
     public string? Account { get; set; }
 

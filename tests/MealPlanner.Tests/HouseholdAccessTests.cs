@@ -380,7 +380,7 @@ public sealed class HouseholdAccessTests(MealPlannerApp app)
                          where ownAccountToo || (method.Name, path.Name) != TheSameForEverybody
                          select (method.Name.ToUpperInvariant(), path.Name
                              .Replace("{weekStart}", HouseholdData.Week).Replace("{date}", HouseholdData.Week)
-                             .Replace("{id}", $"{Guid.NewGuid()}").Replace("{household}", $"{Guid.NewGuid()}").Replace("{entryId}", $"{Guid.NewGuid()}").Replace("{memberId}", $"{Guid.NewGuid()}")
+                             .Replace("{id}", $"{Guid.NewGuid()}").Replace("{household}", $"{Guid.NewGuid()}").Replace("{account}", $"{Guid.NewGuid()}").Replace("{entryId}", $"{Guid.NewGuid()}").Replace("{memberId}", $"{Guid.NewGuid()}")
                              .Replace("{name}", "2026-12-25T120000Z_1a2b3c4d.zip"))).ToList();
         Assert.True(addresses.Count > 40, $"Only {addresses.Count} addresses found.");
         Assert.DoesNotContain(addresses, a => a.Item2.Contains('{'));

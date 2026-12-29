@@ -15,7 +15,7 @@ type AuthState = {
   refresh: () => Promise<boolean>
   retry: () => Promise<void>
   switchTenant: (subdomain: string) => void
-  uploadPhoto: (file: File) => Promise<void>
+  savePhoto: (file: File | null) => Promise<void>   // null takes it away
   signOut: () => void
 }
 

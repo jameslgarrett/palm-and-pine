@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using MealPlanner.ApiService.MasterAdmin;
 using MealPlanner.Domain.Auth;
@@ -31,6 +32,52 @@ public static class AccountEndpoints
     /// <summary>A list as somebody typed it, without the empty places. Left out, it stays as it is.</summary>
     private static List<string> Typed(string[]? words, List<string> asItIs) =>
         words is null ? asItIs : [.. words.Select(w => (w ?? "").Trim()).Where(w => w.Length > 0)];
+
+    /// <summary>What a profile shows, of its owner and of their card in one household.</summary>
+    internal static object Shown(AppUser user, HouseholdMember? card) => new { user.FirstName, user.LastName, user.Email, drinks = OwnDrinks(card), food = OwnFood(card) };
+
+    /// <summary>The email is what they sign in with, so somebody who is signed in as them can't change that.</summary>
+    internal static bool ChangesEmail(AppUser user, MeUpdateDto dto) =>
+        dto.Email?.Trim() is { Length: > 0 } email && !string.Equals(email, user.Email, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Saves a profile, for its owner and for a master admin who helps them. Whether they may is looked at before.</summary>
+    internal static async Task<IResult> SaveAsync(UserManager<AppUser> users, AppDbContext db, AppUser user, HouseholdMember? card, MeUpdateDto dto)
+    {
+        user.FirstName = string.IsNullOrWhiteSpace(dto.FirstName) ? null : dto.FirstName.Trim();
+        user.LastName = string.IsNullOrWhiteSpace(dto.LastName) ? null : dto.LastName.Trim();
+        IdentityResult saved;
+        if (ChangesEmail(user, dto))
+        {
+            var email = dto.Email!.Trim();
+            if (!new EmailAddressAttribute().IsValid(email)) return Results.BadRequest(new[] { $"'{email}' is not an email address." });
+            user.UserName = email;   // it is what they sign in with, so nobody else can have it. Everything is saved at once, or nothing.
+            saved = await users.SetEmailAsync(user, email);
+        }
+        else saved = await users.UpdateAsync(user);
+        if (!saved.Succeeded) return Results.BadRequest(saved.Errors.Select(e => e.Description));
+
+        // Kept in one place: their own card, where the rest of the household sees it, the week is planned from and the
+        // drinks are chosen from.
+        if (card is not null)
+        {
+            card.IsOfDrinkingAge = dto.IsOfDrinkingAge ?? card.IsOfDrinkingAge;
+            card.DrinkNotes = dto.DrinkNotes is { } notes ? GuestWords.Tidy(notes, GuestWords.MaxNotesLength) : card.DrinkNotes;
+            (card.Likes, card.Dislikes, card.DietaryRestrictions) =
+                (Typed(dto.Likes, card.Likes), Typed(dto.Dislikes, card.Dislikes), Typed(dto.DietaryRestrictions, card.DietaryRestrictions));
+            await db.SaveChangesAsync();   // nothing, when everything was left out
+        }
+        return Results.Ok(Shown(user, card));
+    }
+
+    /// <summary>Keeps this photo instead of the one there was, without what a camera saved with it. Null: no photo any more.</summary>
+    internal static async Task<IResult> SavePhotoAsync(UserManager<AppUser> users, AppUser user, string? dataUrl)
+    {
+        var (photo, problem) = dataUrl is null ? (null, null) : ProfilePhoto.Ready(dataUrl);
+        if (problem is not null) return Results.Problem(problem, statusCode: StatusCodes.Status400BadRequest);
+        user.PhotoBase64 = photo;
+        var saved = await users.UpdateAsync(user);   // refused when somebody else changed the account at the same moment
+        return saved.Succeeded ? Results.Ok() : Results.Problem("The photo was not saved. Please try again.", statusCode: StatusCodes.Status409Conflict);
+    }
 
     public static IEndpointRouteBuilder MapAccount(this IEndpointRouteBuilder app)
     {
@@ -66,36 +113,9 @@ public static class AccountEndpoints
             var user = await users.FindByIdAsync(userId);
             if (user is null) return Results.NotFound();
 
-            // The email is what they sign in with. Looked at first, so nothing else is saved either.
-            var newEmail = dto.Email?.Trim();
-            var hasNewEmail = !string.IsNullOrWhiteSpace(newEmail) && !string.Equals(newEmail, user.Email, StringComparison.OrdinalIgnoreCase);
-            if (hasNewEmail && audit is { IsAsSomebodyElse: true, Entry: { } entry }) return SignedInAs.NotTheOwner(entry);
-
-            user.FirstName = string.IsNullOrWhiteSpace(dto.FirstName) ? null : dto.FirstName.Trim();
-            user.LastName = string.IsNullOrWhiteSpace(dto.LastName) ? null : dto.LastName.Trim();
-            var updateResult = await users.UpdateAsync(user);
-            if (!updateResult.Succeeded) return Results.BadRequest(updateResult.Errors.Select(e => e.Description));
-
-            // Kept in one place: their own card, where the rest of the household sees it, the week is planned from and the
-            // drinks are chosen from.
-            var card = await MemberEndpoints.CurrentMemberAsync(ctx, db);
-            if (card is not null)
-            {
-                card.IsOfDrinkingAge = dto.IsOfDrinkingAge ?? card.IsOfDrinkingAge;
-                card.DrinkNotes = dto.DrinkNotes is { } notes ? GuestWords.Tidy(notes, GuestWords.MaxNotesLength) : card.DrinkNotes;
-                (card.Likes, card.Dislikes, card.DietaryRestrictions) =
-                    (Typed(dto.Likes, card.Likes), Typed(dto.Dislikes, card.Dislikes), Typed(dto.DietaryRestrictions, card.DietaryRestrictions));
-                await db.SaveChangesAsync();   // nothing, when everything was left out
-            }
-
-            if (hasNewEmail)
-            {
-                var setEmail = await users.SetEmailAsync(user, newEmail);
-                if (!setEmail.Succeeded) return Results.BadRequest(setEmail.Errors.Select(e => e.Description));
-                await users.SetUserNameAsync(user, newEmail);   // username == email in this app
-                await users.UpdateAsync(user);
-            }
-            return Results.Ok(new { user.FirstName, user.LastName, user.Email, drinks = OwnDrinks(card), food = OwnFood(card) });
+            // Looked at first, so nothing else is saved either.
+            if (ChangesEmail(user, dto) && audit is { IsAsSomebodyElse: true, Entry: { } entry }) return SignedInAs.NotTheOwner(entry);
+            return await SaveAsync(users, db, user, await MemberEndpoints.CurrentMemberAsync(ctx, db), dto);
         });
 
         account.MapPut("/me/photo", async (HttpContext ctx, UserManager<AppUser> users, PhotoDto dto) =>
@@ -104,11 +124,7 @@ public static class AccountEndpoints
             if (userId is null) return Results.Unauthorized();
             var user = await users.FindByIdAsync(userId);
             if (user is null) return Results.NotFound();
-            var (photo, problem) = dto.Photo is null ? (null, null) : ProfilePhoto.Ready(dto.Photo);
-            if (problem is not null) return Results.Problem(problem, statusCode: StatusCodes.Status400BadRequest);
-            user.PhotoBase64 = photo;
-            await users.UpdateAsync(user);
-            return Results.Ok();
+            return await SavePhotoAsync(users, user, dto.Photo);
         });
 
         // Households the signed-in user belongs to (for the tenant switcher).

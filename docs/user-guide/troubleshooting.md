@@ -28,6 +28,7 @@
 | The sign-in page appears although you didn't sign out | Your sign-in could not be renewed, usually because you hadn't opened the app for two weeks. [Sign in again](getting-started.md#sign-in). Nothing is lost, and your household is still chosen |
 | "You're Not in a Household" | That account isn't a member of any household, or was removed from it. Ask a member to [invite you](household.md#let-someone-sign-in), or tap **Sign Out** and use the account that is |
 | "Out of Use" instead of your week | A master admin closed your household. Nothing is deleted. Ask them to [put it back in use](household.md#add-and-manage-households) |
+| "Invalid email or password" for what worked until now | After five wrong passwords [nobody can sign in](household.md#after-too-many-wrong-passwords) for five minutes. Or a master admin [changed your email](household.md#change-somebodys-profile): ask them which one it is now |
 | "No Longer Signed In" while you help somebody | [Signing in as somebody](household.md#sign-in-as-somebody) ends after an hour. What you saved is kept. Tap **Back to My Account**, and sign in as them again |
 | "Only … can do this, not somebody who is signed in as them" | Some things are [theirs alone](household.md#sign-in-as-somebody), such as their password. Ask them to do it |
 | "This invitation no longer works" | It was used, cancelled or replaced, or is more than 7 days old. Ask for [a new link](household.md#let-someone-sign-in) |

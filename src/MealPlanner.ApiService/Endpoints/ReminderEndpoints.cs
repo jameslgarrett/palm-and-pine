@@ -16,29 +16,32 @@ public static class ReminderEndpoints
     /// <param name="PlanTime">An app that was open since before there was such a reminder leaves it out, and then nothing about it changes.</param>
     public sealed record Reminders(StartReminder Start, int MinutesEarly, bool TakeOut, TimeOnly TakeOutTime, DayOfWeek? PlanDay = null, TimeOnly? PlanTime = null);
 
+    /// <summary>What this member chose, and the dinner time of the household that it counts back from.</summary>
+    internal static async Task<IResult> ShowAsync(AppDbContext db, HouseholdMember? member, CancellationToken ct) => member is null ? Results.NotFound()
+        : Results.Ok(new
+        {
+            start = member.StartReminder, minutesEarly = member.StartReminderMinutes, takeOut = member.ThawReminder, takeOutTime = member.ThawReminderTime,
+            planDay = member.PlanReminderDay, planTime = member.PlanReminderTime,
+            dinnerTime = await db.Profiles.Select(p => (TimeOnly?)p.DinnerTime).FirstOrDefaultAsync(ct) ?? HouseholdProfile.UsualDinnerTime,
+        });
+
+    internal static async Task<IResult> SaveAsync(AppDbContext db, HouseholdMember? member, Reminders wish, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(wish.Start) || wish.PlanDay is { } day && !Enum.IsDefined(day) || wish.MinutesEarly is < 0 or > MostMinutesEarly)
+            return Results.Problem("There is no such reminder.", statusCode: StatusCodes.Status400BadRequest);
+        if (member is null) return Results.NotFound();
+        (member.StartReminder, member.StartReminderMinutes, member.ThawReminder, member.ThawReminderTime) = (wish.Start, wish.MinutesEarly, wish.TakeOut, wish.TakeOutTime);
+        if (wish.PlanTime is { } at) (member.PlanReminderDay, member.PlanReminderTime) = (wish.PlanDay, at);
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
+    }
+
     public static IEndpointRouteBuilder MapReminders(this IEndpointRouteBuilder app)
     {
         var mine = app.MapGroup("/api/reminders").RequireHousehold();
 
-        mine.MapGet("", async (HttpContext ctx, AppDbContext db, CancellationToken ct) => await MemberEndpoints.CurrentMemberAsync(ctx, db) is { } me
-            ? Results.Ok(new
-            {
-                start = me.StartReminder, minutesEarly = me.StartReminderMinutes, takeOut = me.ThawReminder, takeOutTime = me.ThawReminderTime,
-                planDay = me.PlanReminderDay, planTime = me.PlanReminderTime,
-                dinnerTime = await db.Profiles.Select(p => (TimeOnly?)p.DinnerTime).FirstOrDefaultAsync(ct) ?? HouseholdProfile.UsualDinnerTime,
-            })
-            : Results.NotFound());
-
-        mine.MapPut("", async (HttpContext ctx, AppDbContext db, Reminders wish, CancellationToken ct) =>
-        {
-            if (!Enum.IsDefined(wish.Start) || wish.PlanDay is { } day && !Enum.IsDefined(day) || wish.MinutesEarly is < 0 or > MostMinutesEarly)
-                return Results.Problem("There is no such reminder.", statusCode: StatusCodes.Status400BadRequest);
-            if (await MemberEndpoints.CurrentMemberAsync(ctx, db) is not { } me) return Results.NotFound();
-            (me.StartReminder, me.StartReminderMinutes, me.ThawReminder, me.ThawReminderTime) = (wish.Start, wish.MinutesEarly, wish.TakeOut, wish.TakeOutTime);
-            if (wish.PlanTime is { } at) (me.PlanReminderDay, me.PlanReminderTime) = (wish.PlanDay, at);
-            await db.SaveChangesAsync(ct);
-            return Results.NoContent();
-        });
+        mine.MapGet("", async (HttpContext ctx, AppDbContext db, CancellationToken ct) => await ShowAsync(db, await MemberEndpoints.CurrentMemberAsync(ctx, db), ct));
+        mine.MapPut("", async (HttpContext ctx, AppDbContext db, Reminders wish, CancellationToken ct) => await SaveAsync(db, await MemberEndpoints.CurrentMemberAsync(ctx, db), wish, ct));
 
         return app;
     }
