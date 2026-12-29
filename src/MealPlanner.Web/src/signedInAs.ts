@@ -28,7 +28,7 @@ export const theirName = somebodyElse ? somebodyElse.name || somebodyElse.email 
 export const personal = somebodyElse ? sessionStorage : localStorage
 
 export function startAs(who: Omit<SomebodyElse, 'ends' | 'from'> & { expiresIn: number }, household: string) {
-  sessionStorage.clear()   // the app keeps nothing else there
+  sessionStorage.clear()   // the only other thing there is what the master admin corrected in a plan of their own and didn’t save (CheckOwnPlan.tsx)
   const { session, email, name, expiresIn } = who
   sessionStorage.setItem(KEY, JSON.stringify({ session, email, name, ends: Date.now() + expiresIn * 1000, from: window.location.pathname } satisfies SomebodyElse))
   sessionStorage.setItem('activeTenant', household)

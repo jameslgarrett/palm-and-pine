@@ -32,6 +32,7 @@ export default function Home() {
   const [eaten, setEaten] = useState<DinnerToRate[]>([])   // the dinners to ask "How was it?" about
   const [nutrition, setNutrition] = useState<WeekNutrition>()   // what the meals of each day come to
   const [earlier, setEarlier] = useState<EarlierWeek[]>([])   // weeks to repeat, only while this one has no plan
+  const [ownPlanRead, setOwnPlanRead] = useState(false)   // what somebody wrote about this week waits for them to check it
   const [repeating, setRepeating] = useState(false)
   const [changing, setChanging] = useState('')   // the day whose meals are being changed
   const [busy, setBusy] = useState(false)
@@ -58,10 +59,10 @@ export default function Home() {
       const r = p ? await api.planRevisions(p.id).catch(() => []) : []
       const e = p ? [] : await api.earlierWeeks(week).catch(() => [])
       const sunday = iso(addDays(parseIso(week), 6))
-      const [g, w, h, n] = await Promise.all([api.guestsAtDinner(week, sunday).catch(() => []), p ? api.foodWarnings(week, sunday).catch(() => undefined) : undefined,
-        p ? api.howWasIt(week, sunday).catch(() => []) : [], p ? api.planNutrition(p.id).catch(() => undefined) : undefined])
+      const [g, w, h, n, own] = await Promise.all([api.guestsAtDinner(week, sunday).catch(() => []), p ? api.foodWarnings(week, sunday).catch(() => undefined) : undefined,
+        p ? api.howWasIt(week, sunday).catch(() => []) : [], p ? api.planNutrition(p.id).catch(() => undefined) : undefined, api.ownPlan(week).catch(() => undefined)])
       if (ignore) return
-      setPlan(p); setRevisions(r); setEarlier(e); setCompany(g); setWarnings(w); setEaten(h); setNutrition(n); setUnreachable(noAnswer); setLoaded(wanted)   // together, so the page never mixes two weeks
+      setPlan(p); setRevisions(r); setEarlier(e); setCompany(g); setWarnings(w); setEaten(h); setNutrition(n); setOwnPlanRead(!!own?.preview); setUnreachable(noAnswer); setLoaded(wanted)   // together, so the page never mixes two weeks
     }
     load()
     return () => { ignore = true }
@@ -125,6 +126,13 @@ export default function Home() {
       actions={!reloading && plan && <PrintActions printPath={`/print/plan/${plan.id}`} onPdf={() => api.planPdf(plan.id)} label="meal plan" />}>
       <WeekBar week={week} onChange={setWeek} />
 
+      {!loading && ownPlanRead && (
+        <div className="card flex items-center gap-3 p-4 print:hidden">
+          <p className="min-w-0 flex-1 text-subhead">The plan you wrote for this week is ready to check. Nothing changes until you save it.</p>
+          <Link to={`/own-plan?week=${week}`} className="btn shrink-0 bg-tint-fill text-white">Check It</Link>
+        </div>
+      )}
+
       {loading ? (
         <Note>Loading…</Note>
       ) : unreachable ? (
@@ -145,6 +153,7 @@ export default function Home() {
               {working ? <><Spinner />{workLabel}</> : <><Icon name="sparkle" />Plan This Week for Me</>}
             </button>
             <Link to={`/pick?week=${week}`} className="btn bg-fill">Pick Meals Myself</Link>
+            <Link to={`/own-plan?week=${week}`} className="btn bg-fill">Enter Your Own Plan</Link>
             {earlier.length > 0 && (
               <button type="button" onClick={() => setRepeating(true)} disabled={working} className="btn bg-fill">Repeat an Earlier Week</button>
             )}
@@ -213,6 +222,9 @@ export default function Home() {
                 <Problem>{problemAt('plan')}</Problem>
               </div>
             </details>
+            <Link to={`/own-plan?week=${week}`} className="flex min-h-12 items-center justify-between px-4">
+              Replace with Your Own Plan<Icon name="right" className="size-5 text-secondary" />
+            </Link>
             <button type="button" onClick={remove} disabled={busy || reloading || gen.active} className="block min-h-12 w-full px-4 text-left text-red disabled:opacity-40">
               Delete Week &amp; Start Over
             </button>

@@ -12,7 +12,7 @@ with one command.
 ## Using the app
 
 1. [Getting started](getting-started.md): start it, sign in, find your way around
-2. [Planning a week](planning.md): let Claude plan, or pick meals yourself, then adjust
+2. [Planning a week](planning.md): let Claude plan, pick meals yourself or write down your own plan, then adjust
 3. [Recipes and cooking](recipes.md): find, add, change, scale, cook, pair a drink and print
 4. [Groceries and ordering](groceries.md): the combined list, shopping together, what you already have, the order trail
 5. [Your household](household.md): preferences, family members, away days, guests, the home bar, accounts, notifications, and managing

@@ -65,7 +65,8 @@ times, servings, nutrition, ingredients and steps. Check it, change what you lik
 - Enter after an ingredient's name starts the next ingredient.
 - A recipe without a picture shows a food symbol that fits its name, or [a photo of your own](#use-your-own-photo).
 
-You can also ask [Claude Desktop](claude-desktop.md) to save a recipe.
+You can also ask [Claude Desktop](claude-desktop.md) to save a recipe. When you [enter your own plan](planning.md#enter-your-own-plan), the
+recipes you link to or paste are saved with the week.
 
 ## Nutrition per serving
 

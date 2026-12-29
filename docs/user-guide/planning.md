@@ -4,7 +4,7 @@
 
 ## Start a week
 
-<img src="images/no-plan.jpg" width="260" alt="A week with no plan, offering Plan This Week for Me, Pick Meals Myself and Repeat an Earlier Week"> <img src="images/pick-meals.jpg" width="260" alt="Picking meals: days across the top, recipes below, and the chosen meals in a panel">
+<img src="images/no-plan.jpg" width="260" alt="A week with no plan, offering Plan This Week for Me, Pick Meals Myself, Enter Your Own Plan and Repeat an Earlier Week"> <img src="images/pick-meals.jpg" width="260" alt="Picking meals: days across the top, recipes below, and the chosen meals in a panel">
 
 **Plan This Week for Me** asks Claude for the whole week. Add anything it should know this time, such as fish on Friday.
 What is left in the fridge or freezer goes under [**Use Up First**](#use-up-whats-left). It works from your
@@ -14,7 +14,8 @@ comes from a real web page, which also gives the preparation and cooking times. 
 
 **One or two dinners are favorites,** the recipes somebody in the family marked with [the heart](recipes.md#find-a-recipe) or
 [would have again](#say-how-it-was). Those you haven't had for the longest come first, on a day when somebody whose favorite it is,
-is home. What you just had isn't planned again so soon, and what somebody doesn't want again stays out.
+is home. What you just had isn't planned again so soon, and what somebody doesn't want again stays out. When a week was planned more
+than once, only its latest plan counts for this.
 
 While it plans, Claude can search and read the web, and nothing else. It can't open files, run commands or use anything you
 connected to your own Claude, whatever a web page or a guest's note says. To [pair a drink](recipes.md#pair-a-drink) it can't even
@@ -37,6 +38,46 @@ again. If it keeps happening, tell the person who runs Palm & Pine for you: [the
 
 Search by name or ingredient, or filter by protein, total time, a family member's favorites, or the food to
 [use up first](recipes.md#find-a-recipe).
+
+### Enter your own plan
+
+<img src="images/own-plan.jpg" width="260" alt="Enter Your Own Plan: a week written down in plain words, with a link, leftovers, eating out and a whole recipe"> <img src="images/check-own-plan.jpg" width="260" alt="Check Your Plan: Monday's chicken comes from the link, Tuesday is its leftovers, and under each day is what comes off the plan"> <img src="images/choose-own-meal.jpg" width="260" alt="Something quick has no recipe yet: choose one of your recipes or leftovers, paste a link, or use only a name"> <img src="images/own-plan-groceries.jpg" width="260" alt="The end of the page: Saturday's recipe as it was written, and We already have the groceries turned on">
+
+Did you plan the week yourself, and maybe shop for it already? Write it down, and cook from it here. Tap **Enter Your Own Plan** on an
+empty week, or **Replace with Your Own Plan** at the end of a planned one (`/own-plan`).
+
+1. Under **What did you plan?**, type or paste it the way you would tell somebody: days, dishes, links, leftovers, eating out. Whole recipes
+   can go in too.
+2. Tap **Read My Plan**. Claude sorts what you wrote, which takes about a minute. You can leave the page. The week then says that your plan is
+   ready, and **Check It** brings you back. It waits there for a day.
+3. **Check Your Plan** shows what was understood for each day. Correct what isn't right, and tap **Replace This Week**, or **Save This Week**
+   when it was empty.
+
+**Your week changes only with that last tap.** **Cancel** leaves it as it was, and so does a plan that couldn't be read or saved. If somebody
+else plans the same week meanwhile, you see that first.
+
+Every meal says where its recipe comes from:
+
+| It says | The recipe is |
+| --- | --- |
+| **From Your Recipes** | One you have, when it fits what you wrote |
+| **From Your Link** | The one on the page behind your link |
+| **Found on the Web** | One that Claude found for the dish you named. Open its page to see whether it's the kind you meant |
+| **As You Wrote It** | The one you pasted, without a link you didn't give. If a line isn't word for word yours, a note says which |
+| **Leftovers** | The meal you cook earlier that week, which then is cooked for both days |
+| **No Recipe Yet** | Up to you. Tap **Choose**: one of your recipes, leftovers, another link, or only a name |
+
+- **A page has to be real.** A recipe from the web is used only if Palm & Pine or Claude really opened its page. If only Claude could, a note
+  asks you to compare the recipe with the page before you cook.
+- **You get what you wrote, and nothing else.** No dish is swapped and no meal is added, even if it doesn't fit your diet or your
+  [carb goal](#carbs-and-calories). What [somebody can't eat](#when-somebody-cant-eat-a-meal) is marked once the week is saved.
+- **A day you don't write about gets no meal.** Under each day you see what comes off the plan. **Keep It** keeps that day's meals. A day
+  that was marked as dining out stays that way.
+- **We already have the groceries** checks off everything these meals need on the [grocery list](groceries.md). It turns itself on when you
+  write that you did the shopping. [Regular items](groceries.md#regular-items) and last-minute items stay to buy.
+
+Tap **Change** on a meal to move it to another day, give it another recipe or remove it. New recipes are saved in **Recipes** together with
+the week, and work like all others.
 
 ### Repeat a week
 
@@ -89,9 +130,10 @@ found in "coconut milk". If a meal uses something and the list doesn't notice, r
   have no place any more, or would come before their dinner, it says that they come off the plan.
 - **Eating out?** Tap **Mark as Dining Out** on the day. Its meals are removed, and **Plan This Day Instead** opens the
   day again, without the old meals.
-- **Start over.** **Re-plan This Week from Scratch** asks Claude for a new plan and keeps the week's
+- **Start over.** **Re-plan This Week from Scratch** asks Claude for a new plan, and
+  [**Replace with Your Own Plan**](#enter-your-own-plan) takes one that you made yourself. Both keep the week's
   [last-minute items](groceries.md#add-something-else). **Delete Week & Start Over** leaves the week empty, also when it
-  was planned more than once. Either way, recipes stay in your library.
+  was planned more than once. In all three cases, recipes stay in your library.
 
 The [grocery list](groceries.md) follows every change by itself. If a change can't be saved, the page says so at that day or
 under that button, and the week stays as it was.

@@ -77,10 +77,11 @@ public sealed class GenerationStatus(IDistributedCache cache)
         cache.RemoveAsync(Key(tenantId), ct);
 }
 
-/// <summary>A generation job. When RefinePlanId is set it's a refine (tweak); otherwise a fresh generate.</summary>
+/// <summary>A generation job. When RefinePlanId is set it's a refine (tweak), and when OwnPlanId is set it reads a week that somebody
+/// planned themselves (see <see cref="OwnPlan"/>); otherwise a fresh generate.</summary>
 /// <param name="AskedByUserId">Who is told on their phone when it is done.</param>
 public sealed record GenerationJob(Guid TenantId, DateOnly WeekStart, string AskedByUserId, string? Instructions,
-    Guid? RefinePlanId = null, string? Feedback = null)
+    Guid? RefinePlanId = null, string? Feedback = null, Guid? OwnPlanId = null)
 {
     /// <summary>The request that asked for it, so the work that comes later is part of the same trace.</summary>
     public ActivityContext AskedBy { get; } = Activity.Current?.Context ?? default;
@@ -126,8 +127,8 @@ public sealed class GenerationWorker(
     {
         await foreach (var job in queue.ReadAllAsync(stoppingToken))
         {
-            using var trace = PlanningTrace.Start(job.RefinePlanId is null ? "plan a week" : "change a week", job.AskedBy);
-            var done = Notice.NotPlanned(job.WeekStart);
+            using var trace = PlanningTrace.Start(job.OwnPlanId is not null ? "read a week" : job.RefinePlanId is null ? "plan a week" : "change a week", job.AskedBy);
+            var done = job.OwnPlanId is null ? Notice.NotPlanned(job.WeekStart) : Notice.OwnPlanNotRead(job.WeekStart);
             Task Report(string msg) => UntracedAsync(() => progress.AddAsync(job.TenantId, msg, CancellationToken.None));
             try
             {
@@ -137,7 +138,13 @@ public sealed class GenerationWorker(
                 if (!await scope.ServiceProvider.GetRequiredService<AppDbContext>().HouseholdsInUse.AnyAsync(h => h.Id == job.TenantId, stoppingToken))
                     throw new InvalidOperationException("The household was taken out of use before its turn came.");
                 var planner = scope.ServiceProvider.GetRequiredService<IDraftPlanner>();
-                if (job.RefinePlanId is { } planId)
+                if (job.OwnPlanId is { } ownId)
+                {
+                    // Nobody waits for it when they cancelled in the meantime.
+                    done = await scope.ServiceProvider.GetRequiredService<OwnPlanReading>().ReadAsync(job.TenantId, job.WeekStart, ownId, Report, stoppingToken)
+                        ? Notice.OwnPlanRead(job.WeekStart) : null;
+                }
+                else if (job.RefinePlanId is { } planId)
                 {
                     await planner.RefineAsync(job.TenantId, planId, job.Feedback ?? "", Report, stoppingToken);
                     groceries.Changed(planId);
@@ -159,7 +166,7 @@ public sealed class GenerationWorker(
             finally
             {
                 await status.ClearAsync(job.TenantId, CancellationToken.None);
-                notifier.TellMember(job.TenantId, job.AskedByUserId, done);   // after the rest, so the app shows it when they tap
+                if (done is not null) notifier.TellMember(job.TenantId, job.AskedByUserId, done);   // after the rest, so the app shows it when they tap
             }
         }
     }

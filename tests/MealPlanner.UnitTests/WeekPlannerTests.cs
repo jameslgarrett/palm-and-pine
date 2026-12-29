@@ -86,6 +86,42 @@ public sealed class WeekPlannerTests(EmptyDatabase database) : IClassFixture<Emp
         Assert.Equal(["Seeded Bean Chili", "Seeded Lemon Chicken"], asked.Recent.Order());
     }
 
+    /// <summary>A week that was planned again keeps its first plan. Those meals were never on the table, so they may be picked.</summary>
+    [Fact]
+    public async Task Meals_of_a_replaced_plan_are_not_recent()
+    {
+        var (mine, theirs) = (await database.SeedAsync(Scenario.PlannedWeek), await database.SeedAsync(Scenario.PlannedWeek));
+        await using var db = await database.OpenAsync(mine);
+        await using var other = await database.OpenAsync(theirs);
+        var monday = mine.WeekStart.AddDays(-7);
+        await PlanAsync(db, monday, new() { Name = "Replaced Soup" });
+        await PlanAsync(db, monday, new() { Name = "Curry" });
+        await PlanAsync(other, monday, new() { Name = "Their Stew" });   // later than both, and it replaces nothing here
+        var writer = new PretendWriter(_ => new([]));
+
+        await Planner(db, writer).GenerateDraftAsync(await HouseholdAsync(db), mine.WeekStart.AddDays(7), null, ct: Ct);
+
+        Assert.Equal(["Curry", "Seeded Bean Chili", "Seeded Lemon Chicken"], Assert.IsType<NewWeek>(writer.Asked).Recent.Order());
+    }
+
+    /// <summary>The favorites they haven't had for the longest come first. Nobody had either of these, so they are in order of their names.</summary>
+    [Fact]
+    public async Task A_favorite_of_a_replaced_plan_is_one_they_havent_had()
+    {
+        var mine = await database.SeedAsync(Scenario.PlannedWeek);
+        await using var db = await database.OpenAsync(mine);
+        var (alex, monday) = (await db.Members.SingleAsync(Ct), mine.WeekStart.AddDays(-7));
+        var (pie, soup) = (new Recipe { Name = "Apple Pie" }, new Recipe { Name = "Pea Soup" });
+        db.RecipeFavorites.AddRange(new() { MemberId = alex.Id, Recipe = pie }, new() { MemberId = alex.Id, Recipe = soup });
+        await PlanAsync(db, monday, pie);
+        await PlanAsync(db, monday, new() { Name = "Curry" });
+        var writer = new PretendWriter(_ => new([]));
+
+        await Planner(db, writer).GenerateDraftAsync(await HouseholdAsync(db), mine.WeekStart.AddDays(7), null, ct: Ct);
+
+        Assert.Equal(["Apple Pie", "Pea Soup"], writer.Asked!.Favorites.Select(f => f.Recipe));
+    }
+
     [Fact]
     public async Task With_a_carb_goal_it_is_told_the_carbs_of_their_recipes()
     {
@@ -194,6 +230,13 @@ public sealed class WeekPlannerTests(EmptyDatabase database) : IClassFixture<Emp
 
         var thisWeek = Assert.Single(writer.Asked!.Guests);
         Assert.Equal(("Sam", mine.WeekStart), (thisWeek.Name, thisWeek.Date));
+    }
+
+    /// <summary>Plans a week with one dinner. A second time for the same week replaces the first plan.</summary>
+    private static async Task PlanAsync(AppDbContext db, DateOnly monday, Recipe dinner)
+    {
+        db.MealPlans.Add(new() { WeekStart = monday, Entries = [new() { Recipe = dinner, Date = monday, Slot = MealSlot.Dinner }] });
+        await db.SaveChangesAsync(Ct);
     }
 
     private static string Day(DateOnly monday, int later) => monday.AddDays(later).ToString("yyyy-MM-dd");

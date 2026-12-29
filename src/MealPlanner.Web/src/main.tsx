@@ -13,6 +13,7 @@ import Review from './pages/Review.tsx'
 import ReviewGroceries from './pages/ReviewGroceries.tsx'
 import ReadyToOrder from './pages/ReadyToOrder.tsx'
 import PlanPicker from './pages/PlanPicker.tsx'
+import OwnPlan from './pages/OwnPlan.tsx'
 import Settings from './pages/Settings.tsx'
 import Admin from './pages/Admin.tsx'
 import HouseholdAdmin from './pages/HouseholdAdmin.tsx'
@@ -49,6 +50,7 @@ const router = createBrowserRouter([
           { path: 'groceries', element: <ReviewGroceries /> },
           { path: 'order', element: <ReadyToOrder /> },
           { path: 'pick', element: <PlanPicker /> },
+          { path: 'own-plan', element: <OwnPlan /> },
           { path: 'settings', element: <Settings /> },
           { path: 'guests', element: <Guests /> },
           { path: 'bar', element: <Bar /> },

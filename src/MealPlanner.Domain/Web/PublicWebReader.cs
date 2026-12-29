@@ -17,7 +17,8 @@ public sealed class PublicWebReader : IDisposable
 
     /// <param name="Address">Where the page was found, after redirects.</param>
     /// <param name="Problem">What went wrong, worded for the person who typed the address.</param>
-    public sealed record Page(Outcome Outcome, Uri Address, string Html = "", string? Problem = null);
+    /// <param name="IsMissing">The site answered that it has no such page.</param>
+    public sealed record Page(Outcome Outcome, Uri Address, string Html = "", string? Problem = null, bool IsMissing = false);
 
     public const string RefusedMessage = "That address can’t be used. Enter the address of a public web page, starting with https://.";
 
@@ -103,7 +104,7 @@ public sealed class PublicWebReader : IDisposable
             using var response = await (secret ? _untraced : _http).GetAsync(address, HttpCompletionOption.ResponseHeadersRead, limit.Token);
             var found = response.RequestMessage?.RequestUri ?? address;
             if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
-                return new(Outcome.Failed, found, Problem: $"{found.Host} has no page at that address. Check it for typing mistakes.");
+                return new(Outcome.Failed, found, Problem: $"{found.Host} has no page at that address. Check it for typing mistakes.", IsMissing: true);
             if (!response.IsSuccessStatusCode)
                 return new(Outcome.Failed, found, Problem: $"{found.Host} didn’t let Palm & Pine read that page (error {(int)response.StatusCode}).");
             if (!secret && response.Content.Headers.ContentType?.MediaType is { } type && !type.Contains("html", StringComparison.OrdinalIgnoreCase))

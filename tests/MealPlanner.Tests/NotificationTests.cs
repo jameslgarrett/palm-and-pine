@@ -57,6 +57,19 @@ public sealed class NotificationTests(MealPlannerApp app)
         Assert.Equal(["Your changes are ready", $"The week of {family.NextWeek:MMMM d} could not be planned"], await family.KimPhone.TitlesAsync(2));
     }
 
+    [Fact]
+    public async Task Who_wrote_down_their_own_week_hears_when_it_can_be_checked()
+    {
+        using var family = await FamilyAsync();
+        await OwnPlanTests.ReadAsync(family.Kim, family.NextWeek, "Mon bean chili");
+        var read = Assert.Single(await family.KimPhone.NoticesAsync(1));
+        Assert.Equal($"Check your plan for the week of {family.NextWeek:MMMM d}", read.GetProperty("title").GetString());
+        Assert.StartsWith($"/own-plan?week={family.NextWeek:yyyy-MM-dd}", read.GetProperty("page").GetString());
+
+        await OwnPlanTests.ReadAsync(family.Kim, family.NextWeek, "Pretend to fail");
+        Assert.Equal(["Nothing was changed. Open the app to try again."], (await family.KimPhone.NoticesAsync(2)).Skip(1).Select(n => n.GetProperty("body").GetString()));
+    }
+
     /// <summary>
     /// Dinner is in half an hour and takes an hour, so it should have been started half an hour ago. The app looks as if it had
     /// been off since yesterday, and catches up.

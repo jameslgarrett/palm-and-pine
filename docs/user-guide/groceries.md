@@ -31,6 +31,9 @@ an [away day](household.md), and the list changes too, also on the phone of some
 checked off stays checked off, even when no meal needs it any more. It only has to be bought again when the plan now needs more
 of it. Once a week is over, its list stays as it was.
 
+**Did you shop before you planned the week here?** [Enter your own plan](planning.md#enter-your-own-plan) and turn on **We already have the
+groceries**. Everything for those meals is then checked off from the start.
+
 **Refresh** starts the list over, for example after you changed your [pantry staples](household.md). What is in the cart and
 still needed stays checked off, and what you [removed](#take-something-off-the-list) stays off. What you checked off in
 [Order](#check-off-and-order) has to be checked off again.

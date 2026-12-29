@@ -24,6 +24,26 @@ internal static class WeekShoppingList
         finally { Building.Release(); }
     }
 
+    /// <summary>
+    /// Makes the list of a new plan whose groceries are in the house already: this person got everything that its meals need.
+    /// What anybody buys apart from the meals stays to buy, because nobody said anything about that. That is the regular items, the
+    /// last-minute items, and what was sent from a phone.
+    /// </summary>
+    internal static async Task BuildBoughtAsync(AppDbContext db, MealPlan plan, Guid? gotBy)
+    {
+        var (_, lines) = (await GetOrBuildAsync(db, plan.Id, rebuild: false))!.Value;
+        var ids = lines.Select(l => l.Id).ToList();
+        var fromPhones = (await db.NeededItems.Where(n => n.ShoppingListLineId != null && ids.Contains(n.ShoppingListLineId.Value)).Select(n => n.ShoppingListLineId!.Value).ToListAsync()).ToHashSet();
+        string[] apart = [
+            .. (await db.Staples.AsNoTracking().Where(s => s.IsActive).ToListAsync()).Where(s => s.IsDue(plan.WeekStart)).Select(s => s.Name),
+            .. await db.LastMinuteItems(plan.WeekStart).ToListAsync(),
+        ];
+        // As somebody who ticked them off in the store. Otherwise "Refresh" would forget it, and the week would be bought again.
+        foreach (var line in lines.Where(l => !l.AlreadyHave && !fromPhones.Contains(l.Id) && !apart.Any(name => GroceryName.IsSameThing(name, l.Name))))
+            (line.AlreadyHave, line.GotByMemberId) = (true, gotBy);
+        await db.SaveChangesAsync();
+    }
+
     internal static readonly SemaphoreSlim Building = new(1, 1);
 
     private static async Task<(Guid listId, List<ShoppingListLine> lines)?> BuildAsync(

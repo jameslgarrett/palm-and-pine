@@ -64,6 +64,7 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await page.GetByText("Crockpot Chicken Fajita Bowls").First.WaitForAsync();
         await SaveAsync(page, "this-week-dark");
         await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Light });
+        await CaptureOwnPlanAsync(page);
 
         var nextWeek = NextMonday();
         await page.GotoAsync($"/?week={nextWeek:yyyy-MM-dd}");
@@ -281,6 +282,49 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
         await OpenAsync(page, "/admin/log", "Log");
         await page.GetByRole(AriaRole.Heading, new() { Name = "Added regular item “Milk”" }).WaitForAsync();
         await SaveAsync(page, "log");
+    }
+
+    /// <summary>
+    /// This week, as somebody wrote it down themselves. Claude is the tests' stand-in for it here. It is cancelled at the end, so
+    /// every other picture shows the sample plan.
+    /// </summary>
+    private async Task CaptureOwnPlanAsync(IPage page)
+    {
+        var text = """
+            We already have the groceries.
+            Mon the chicken from https://recipes.example.com/lemon-chicken
+            Tue leftovers
+            Wed Greek Salad
+            Thu something quick
+            Fri eating out
+            Sat Nana's Bean Stew recipe:
+            - 1½ cups dried beans
+            - 2 carrots, sliced
+            1. Soak the beans overnight.
+            2. Add carrots and simmer 2 hours.
+            """;
+        await OpenAsync(page, "/", "This Week");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Replace with Your Own Plan" }).ClickAsync();
+        var typed = page.GetByLabel("What did you plan?");
+        await typed.FillAsync(text);
+        await typed.BlurAsync();
+        // Filling it in leaves it at the end of the text.
+        await typed.EvaluateAsync("field => { field.scrollTop = 0; }");
+        await SaveAsync(page, "own-plan");
+
+        await typed.FillAsync(text.Replace("https://recipes.example.com/lemon-chicken", app.RecipeSite.Url("lemon-chicken")));
+        await page.GetByRole(AriaRole.Button, new() { Name = "Read My Plan" }).ClickAsync();
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Check Your Plan" }).WaitForAsync();
+        await HideRecipeSiteAsync(page);
+        await SaveAsync(page, "check-own-plan");
+        await ScrollToAsync(page.GetByRole(AriaRole.Heading, new() { NameRegex = new("^Saturday") }));
+        await SaveAsync(page, "own-plan-groceries");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Choose dinner, something quick" }).ClickAsync();
+        await SaveAsync(page, "choose-own-meal");
+
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
+        await page.GetByText("Crockpot Chicken Fajita Bowls").First.WaitForAsync();
     }
 
     /// <summary>The aisles are cleared at the end, so every other picture shows a list without them.</summary>
@@ -968,7 +1012,8 @@ public sealed partial class GuideScreenshots(MealPlannerApp app)
 
     /// <summary>The recipe comes from the tests' own site on this computer. A reader's comes from a web page.</summary>
     private static Task HideRecipeSiteAsync(IPage page) => page.EvaluateAsync("""
-        for (const p of document.querySelectorAll('p')) p.textContent = p.textContent.replace('127.0.0.1', 'recipes.example.com')
+        const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+        while (texts.nextNode()) texts.currentNode.data = texts.currentNode.data.replace(/(http:\/\/)?127\.0\.0\.1(:\d+)?/, (_, http) => (http ? 'https://' : '') + 'recipes.example.com')
         """);
 
     private static async Task SaveAsync(IPage page, string name, ScreenshotAnimations animations = ScreenshotAnimations.Disabled)

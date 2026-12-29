@@ -97,6 +97,41 @@ public sealed class ClaudeMealWriterTests : IDisposable
         Assert.DoesNotContain("--allowedTools", started);
     }
 
+    /// <summary>
+    /// Whether Claude opened a page is what the command reports about it, and not what Claude says. A page that its site refused, or
+    /// that isn't there, was not opened.
+    /// </summary>
+    [Fact]
+    public async Task Claude_reads_a_plan_and_the_command_tells_which_pages_it_opened()
+    {
+        var command = await ScriptAsync("""
+            echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"WebFetch","input":{"url":"https://example.com/only-asked-for"}}]}}'
+            echo '{"type":"user","tool_use_result":{"code":200,"codeText":"OK","url":"https://example.com/opened","result":"A recipe"}}'
+            echo '{"type":"user","tool_use_result":{"code":403,"codeText":"Forbidden","url":"https://example.com/refused","result":""}}'
+            echo '{"type":"user","tool_use_result":"Error: Claude Code is unable to fetch from www.example.com"}'
+            echo '{"type":"user","tool_use_result":{"query":"tacos","results":[]}}'
+            echo '{"type":"result","structured_output":{"meals":[{"date":"2026-12-28","slot":"Dinner","wrote":"tacos","kind":"Web","url":"https://example.com/opened"}],"diningOut":["2026-12-31"],"groceriesBought":true,"leftOut":[]}}'
+            """);
+
+        var plan = await new ClaudePlanReader(Options.Create(OptionsFor(command))).ReadAsync(
+            new(new DateOnly(2026, 12, 28), "Mon tacos, Thu eating out", ["Bean Soup"], [new("https://example.com/salmon", null)]), report: null, Ct);
+
+        Assert.Equal(["https://example.com/opened"], plan.Opened);
+        var meal = Assert.Single(plan.Meals!);
+        Assert.Equal((UnderstoodKind.Web, "tacos", "https://example.com/opened"), (meal.Kind, meal.Wrote, meal.Url));
+        Assert.Equal(["2026-12-31"], plan.DiningOut!);
+        Assert.True(plan.GroceriesBought);
+
+        var started = await StartedWithAsync(command);
+        Assert.Equal("WebSearch,WebFetch", started[started.IndexOf("--tools") + 1]);
+        Assert.Contains("Mon tacos, Thu eating out", started);
+        Assert.Contains("- Bean Soup", started);
+        Assert.Contains("- https://example.com/salmon (the app could not read a recipe there)", started);
+        using var schema = JsonDocument.Parse(string.Join('\n', started.SkipWhile(line => line != "--json-schema").Skip(1).TakeWhile(line => !line.StartsWith("--"))));
+        Assert.Equal(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"], schema.RootElement.GetProperty("properties")
+            .GetProperty("meals").GetProperty("items").GetProperty("properties").GetProperty("date").GetProperty("enum").EnumerateArray().Select(d => d.GetString()));
+    }
+
     /// <summary>It would go on using somebody's Claude plan for an answer that nobody reads.</summary>
     [Fact]
     public async Task Claude_is_stopped_when_nobody_waits_for_it_any_more()
